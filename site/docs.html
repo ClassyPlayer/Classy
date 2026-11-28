@@ -92,6 +92,8 @@ pre code { background: none; padding: 0; font: inherit; }
 .side-head .bat::before { content: ""; position: absolute; inset: 1.5px; right: 35%; background: #34c759; border-radius: 1px; }
 .side-head .bat::after { content: ""; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
 .side ol { list-style: none; margin: 0; padding: 4px 0; }
+/* On a short window the list scrolls in the box (top 76 + margin 24 + head 26 + a gap of 24) */
+@media (min-width: 1081px) { .side ol { max-height: calc(100vh - 150px); overflow-y: auto; } }
 .side a { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 10px; color: var(--side-text); font-size: 15px; font-weight: 700; letter-spacing: -.005em; white-space: nowrap; }
 .side a:hover { text-decoration: none; background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .side a .chev { width: 7px; height: 11px; opacity: 0; }
@@ -359,7 +361,7 @@ footer p { margin: 6px 0; max-width: 62em; }
       <tr><td>HTTP 404 on a folder</td><td>The folder is not on the server. A sync puts its files on <a href="#webdav-deleted">Deleted on NAS</a>.</td></tr>
       <tr><td>HTTP 301 (or another 3xx)</td><td>The server sends Classy to a different address. Classy does not follow it, to keep the password safe. Use the final address as the Server URL.</td></tr>
       <tr><td>SD card not found</td><td>Put in a microSD card, or set Save To to Internal.</td></tr>
-      <tr><td>Cannot save the sync record</td><td>Classy cannot write <code>webdav_ledger.json</code> (for example, the storage is full). Nothing changed.</td></tr>
+      <tr><td>Cannot save the sync record</td><td>Classy cannot write <code>webdav_ledger.json</code> (for example, the storage is full). After Log Out, Reset or a Server URL change, nothing changed. During a sync, the files that the sync already downloaded or deleted stay as they are.</td></tr>
       <tr><td>Too many folders (a loop on the server?)</td><td>A ticked folder has more than 20,000 folders below it, or the server links back to a folder above it.</td></tr>
     </tbody>
   </table></div>
