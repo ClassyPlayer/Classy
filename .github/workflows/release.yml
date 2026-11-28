@@ -278,7 +278,7 @@ jobs:
           if [ "$CHANNEL" = "beta" ]; then
             cat << 'EOF' >> release_body.md
           > [!WARNING]
-          > **This is a beta.** It may have bugs that are not in the stable release. Players get it in **Settings → General → System Update → Update Channel → Beta**.
+          > **This is a beta.** It may have bugs that are not in the stable release. Players get it in **Settings → About → Update Channel → Beta**.
 
           EOF
           fi

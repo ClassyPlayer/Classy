@@ -36,6 +36,8 @@ import com.themoon.y1.managers.LastFmScrobbler
 import com.themoon.y1.managers.PowerMenu
 import com.themoon.y1.managers.SleepTimer
 import com.themoon.y1.managers.SleepTimerMath
+import com.themoon.y1.managers.WirelessAdbManager
+import com.themoon.y1.core.extensions.onOff
 import com.themoon.y1.managers.RadioSwitch
 import com.themoon.y1.managers.UpdateChannel
 import com.themoon.y1.managers.UsbDrive
@@ -55,7 +57,6 @@ import com.themoon.y1.sync.webdav.WebDavSyncProvider
 import com.themoon.y1.views.ListEdges
 import com.themoon.y1.views.ListItemViewFactory
 import com.themoon.y1.views.Notice
-import com.themoon.y1.views.TablerIcons
 import com.themoon.y1.views.ToggleStyle
 import java.util.Calendar
 import java.util.Locale
@@ -299,10 +300,7 @@ class SettingsController(
             },
         ), direct = true),
         SettingsGroup("General", listOf(
-            action("About") { onNavigateToScreen(MainActivity.STATE_STORAGE) },
             action("Language", { LanguageNames.of(LanguageManager.getInstance(activity).currentLangFileName) }, opens = true) { openPage("Language") },
-            action("System Update", { "v" + versionName() }, opens = true) { openPage("Update") },
-            action("Legal") { openPage("Legal") },
             action("Export Settings") { SettingsBackupUi.exportSettings(activity, localize) },
             action("Import Settings") { SettingsBackupUi.confirmImport(activity, localize) },
             action("Reset Settings") {
@@ -315,8 +313,22 @@ class SettingsController(
             // The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off), as a long press of the Power button opens it
             action("Power") { mainActivity?.showPowerMenu() },
         )),
-        // Developer options: shown after 7 pushes on System Update → Current Version (as Build number on Android)
+        // The player and the app, as About on Android: 7 quick pushes on Software Version turn on Developer
+        SettingsGroup("About", listOf(
+            SettingRow("Software Version") {
+                RowSpec(localize("Software Version"), RowLook.VALUE, value = "v" + versionName(), onClick = { versionPushed() })
+            },
+            // System Update: which releases it offers (Stable, Beta), and the check
+            action("Update Channel", { localize(UpdateChannel.label(updateChannel())) }, opens = true) { openPage("UpdateChannel") },
+            action("Check for Updates") { onOpenUpdateCheck() },
+            // The library counts, the storage and the player (StorageController)
+            action("Library & Storage") { onNavigateToScreen(MainActivity.STATE_STORAGE) },
+            action("Legal") { openPage("Legal") },
+        )),
+        // Developer options: shown after 7 pushes on About → Software Version (as Build number on Android)
         SettingsGroup("Developer", listOf(
+            // adb over Wi-Fi (root): Off, or the address for adb connect; a restart goes back to USB adb
+            action("Wireless ADB", { wirelessAdbValue() }, opens = false) { toggleWirelessAdb() },
             // The wheel's touch pads as a ring, with the mask and the position (WheelTestView)
             action("Wheel Test") { openPage("WheelTest") },
             toggle("Developer Options", Prefs.DEVELOPER_OPTIONS),
@@ -356,7 +368,6 @@ class SettingsController(
                 "VolumeLimit" -> return volumeLimitList()
                 "UsbDrive" -> return usbDriveList()
                 "Legal" -> return legalSpec()
-                "Update" -> return updateSpec()
                 "WheelTest" -> return ListSpec(localize("Wheel Test"),
                     listOf(RowSpec("wheel", RowLook.CUSTOM, view = com.themoon.y1.views.WheelTestView(activity))))
                 "UpdateChannel" -> return updateChannelList()
@@ -834,22 +845,25 @@ class SettingsController(
         return ListSpec(localize("Legal"), listOf(RowSpec("legal", RowLook.CUSTOM, view = tvLegal)))
     }
 
-    /** System Update: the version, a divider, and Check for Updates (selected). */
-    private fun updateSpec(): ListSpec {
-        val version = versionName()
-        return ListSpec(localize("System Update"), listOf(
-            RowSpec(localize("Current Version"), RowLook.VALUE, value = if (version.startsWith("v")) version else "v$version",
-                onClick = { versionPushed() }),
-            RowSpec(localize("Update Channel"), RowLook.VALUE, value = localize(UpdateChannel.label(updateChannel())),
-                opens = true, onClick = { openPage("UpdateChannel") }),
-            RowSpec("", RowLook.HEADER, key = "divider"),
-            RowSpec(localize("Check for Updates"), RowLook.ICON, icon = TablerIcons.REFRESH, checked = true, onClick = { onOpenUpdateCheck() })
-        ), focus = Focus.CHECKED)
-    }
-
     private val developerUnlock = DeveloperUnlock()
 
-    /** A push on Current Version: the seventh quick push turns on the Developer options (Settings → Developer). */
+    private fun wirelessAdbValue(): String = WirelessAdbManager.currentPort()
+        ?.let { WirelessAdbManager.address(it, WirelessAdbManager.wifiIp(activity)) } ?: onOff(false, localize)
+
+    private fun toggleWirelessAdb() {
+        val turnOn = WirelessAdbManager.currentPort() == null
+        // With no Wi-Fi address adbd would listen where nothing can reach it, and USB adb would stop
+        if (turnOn && WirelessAdbManager.wifiIp(activity) == null) {
+            Notice.error(activity, localize("Connect to a Wi-Fi network first."))
+            return
+        }
+        WirelessAdbManager.setOn(activity, turnOn) { port ->
+            refresh()
+            if ((port != null) != turnOn) Notice.error(activity, localize("Failed: Root access required."))
+        }
+    }
+
+    /** A push on About → Software Version: the seventh quick push turns on the Developer options (Settings → Developer). */
     private fun versionPushed() {
         if (!developerUnlock.push(android.os.SystemClock.uptimeMillis())) return
         Prefs.DEVELOPER_OPTIONS.set(prefs, true)

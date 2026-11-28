@@ -1,7 +1,7 @@
 package com.themoon.y1.controllers.settings
 
 /**
- * Settings → General → System Update → Current Version: [taps] pushes, each at most [gapMs] after the one before, turn
+ * Settings → About → Software Version: [taps] pushes, each at most [gapMs] after the one before, turn
  * on the Developer options (as Build number does on Android).
  */
 class DeveloperUnlock(private val taps: Int = TAPS, private val gapMs: Long = GAP_MS) {

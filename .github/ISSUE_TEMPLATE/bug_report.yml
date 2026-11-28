@@ -19,7 +19,7 @@ body:
       options:
         - label: I searched the [existing issues](https://github.com/ClassyPlayer/Classy/issues?q=is%3Aissue) and this bug is not reported yet.
           required: true
-        - label: The bug still happens on the newest release of my update channel (Settings → General → System Update).
+        - label: The bug still happens on the newest release of my update channel (Settings → About → Check for Updates).
           required: false
 
   - type: dropdown
@@ -37,7 +37,7 @@ body:
     id: version
     attributes:
       label: Classy version
-      description: Settings → General → About → Software Version. The same number is shown next to System Update.
+      description: Settings → About → Software Version.
       placeholder: e.g. 20261117 or 20261118-beta
     validations:
       required: true
@@ -46,7 +46,7 @@ body:
     id: channel
     attributes:
       label: Update channel
-      description: Settings → General → System Update → Update Channel.
+      description: Settings → About → Update Channel.
       options:
         - Stable
         - Beta

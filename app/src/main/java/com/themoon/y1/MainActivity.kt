@@ -1307,7 +1307,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
             STATE_WIFI -> t("Wi-Fi")
             STATE_WIFI_KEYBOARD -> t("Keyboard")
             STATE_BRIGHTNESS -> t("Brightness")
-            STATE_STORAGE -> t("About")
+            STATE_STORAGE -> t("Library & Storage")
             STATE_WEBSERVER -> t("Upload")
             STATE_QUIZ -> t("Music Quiz")
             STATE_VIDEOS -> t("Videos")

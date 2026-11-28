@@ -63,9 +63,10 @@ class SettingsSpecTest {
                 "Library" to listOf("Audiobook Series Cover Flow", "Clear Album Art & Info", "Jellyfin Sync", "WebDAV Sync", "No Duplicates in Playlists", "Sync Scrobbles to Last.fm", "Last.fm Account"),
                 "Date & Time" to listOf("Date & Time"),
                 "General" to listOf(
-                    "About", "Language", "System Update", "Legal", "Export Settings", "Import Settings", "Reset Settings", "Power"
+                    "Language", "Export Settings", "Import Settings", "Reset Settings", "Power"
                 ),
-                "Developer" to listOf("Wheel Test", "Developer Options"),
+                "About" to listOf("Software Version", "Update Channel", "Check for Updates", "Library & Storage", "Legal"),
+                "Developer" to listOf("Wireless ADB", "Wheel Test", "Developer Options"),
             ),
             specGroups()
         )
@@ -76,7 +77,8 @@ class SettingsSpecTest {
         val groups = specGroups()
         // 13 with Battery (2026-10-31): the top level as Settings of iOS and macOS; 15 with Photos (the slideshow)
         // and Books (the ebook reader)
-        assertTrue(groups.size in 6..15)
+        // 16 with About and Developer: Developer shows only after 7 pushes on Software Version
+        assertTrue(groups.count { it.first != "Developer" } in 6..15)
         for ((title, rows) in groups) {
             assertTrue("$title: label too long", title.length <= 12)
             // Controls: 12 with Wheel Mode and List Glide (Y2 only) and Hold Back for Now Playing; each switch keeps its setting row under it
