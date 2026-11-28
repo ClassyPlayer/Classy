@@ -162,10 +162,13 @@ class MusicQuizController(
 
     /**
      * The sleep timer ended: the clip stops (the quiz has its own gain, which the pause of the music does not reach),
-     * and a running game goes back to the start screen, so its countdown and next question start no new clip.
+     * and a running game goes back to the start screen, so its countdown and next question start no new clip. The
+     * music that played before the quiz does not resume when the player leaves it.
      */
     fun stopClipForSleepTimer() {
         engine.stopPreview()
+        // The timer ended the music too: leaving the quiz later must not start it again
+        wasPlayingBeforeStart = false
         if (currentScreenMode == MODE_GAME && layoutQuiz.visibility == View.VISIBLE) showStartHub()
     }
 
