@@ -230,6 +230,8 @@ class SettingsController(
             action("Cover Flow", { localize(CoverFlowAlbums.summary(CoverFlowAlbums.Filter.of(prefs))) }, opens = true) {
                 openPage("CoverFlow")
             },
+            // The Series Cover Flow item in the Audiobooks menu
+            toggle("Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
         )),
         // The rows that change the click sound or vibration give the click after the change: it plays the new value
         SettingsGroup("Controls", listOf(
@@ -280,7 +282,13 @@ class SettingsController(
             action("Battery") { openPage(BATTERY_USAGE) },
         ), direct = true),
         SettingsGroup("Library", listOf(
-            toggle("Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
+            action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
+            action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },
+            toggle("No Playlist Duplicates", Prefs.PLAYLIST_NO_DUPLICATES),
+            // The account first, then the switch that uses it
+            action("Last.fm Account", { lastFmAccountText() }, opens = true) { openLastFmAccount() },
+            toggle("Scrobble to Last.fm", { scrobbler().isEnabled() }, { scrobbler().setEnabled(it) }),
+            // It deletes data: last
             action("Clear Album Art & Info") {
                 ActionScreens.open(confirmScreen(
                     localize("Clear Album Art & Info"),
@@ -288,11 +296,6 @@ class SettingsController(
                     localize("Clear")
                 ) { onClearCacheConfirmed() })
             },
-            action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
-            action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },
-            toggle("No Playlist Duplicates", Prefs.PLAYLIST_NO_DUPLICATES),
-            toggle("Scrobble to Last.fm", { scrobbler().isEnabled() }, { scrobbler().setEnabled(it) }),
-            action("Last.fm Account", { lastFmAccountText() }, opens = true) { openLastFmAccount() },
         )),
         SettingsGroup("Date & Time", listOf(
             action("Date & Time") {
