@@ -160,7 +160,23 @@ class MusicQuizController(
     /** A grey row that the wheel skips. */
     private fun disabled(label: String) = RowSpec(label, RowLook.MENU, enabled = false)
 
+    /**
+     * The sleep timer ended: the clip stops (the quiz has its own gain, which the pause of the music does not reach),
+     * and a running game goes back to the start screen, so its countdown and next question start no new clip. The
+     * music that played before the quiz does not resume when the player leaves it.
+     */
+    fun stopClipForSleepTimer() {
+        engine.stopPreview()
+        // The timer ended the music too: leaving the quiz later must not start it again
+        wasPlayingBeforeStart = false
+        if (currentScreenMode == MODE_GAME && layoutQuiz.visibility == View.VISIBLE) showStartHub()
+    }
+
+    /** Raised when a game ends early (the start screen): a pending advance of the old game then does nothing. */
+    private var gameSession = 0
+
     fun showStartHub() {
+        gameSession++
         currentScreenMode = MODE_HUB
         cancelTimer()
         engine.stopPreview()
@@ -186,7 +202,7 @@ class MusicQuizController(
         currentScreenMode = MODE_GAME
         wasPlayingBeforeStart = AudioPlayerManager.getInstance().isPlaying()
         if (wasPlayingBeforeStart) {
-            AudioPlayerManager.getInstance().playOrPauseMusic()
+            AudioPlayerManager.getInstance().pauseMusic()
         }
 
         engine.coverArtPredicate = { hasCoverArt(it) }
@@ -322,8 +338,10 @@ class MusicQuizController(
 
         updateScoreLivesUI()
 
+        val session = gameSession
         handler.postDelayed({
-            if (layoutQuiz.visibility != View.VISIBLE) return@postDelayed
+            // Not after the game ended in the meantime (for example by the sleep timer), also when a new one started
+            if (layoutQuiz.visibility != View.VISIBLE || currentScreenMode != MODE_GAME || session != gameSession) return@postDelayed
             if (engine.isGameOver) {
                 showGameOver()
             } else if (engine.isRoundComplete()) {

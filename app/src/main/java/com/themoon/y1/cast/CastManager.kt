@@ -115,6 +115,8 @@ object CastManager {
     fun stop(stopRemote: Boolean = true, reason: String? = null) {
         val d = device ?: return
         val r = renderer
+        // A sleep timer fade: the speaker gets its volume back before the link closes
+        val fadeVolume = fadeBase.also { fadeBase = null }
         session++
         device = null
         renderer = null
@@ -126,6 +128,7 @@ object CastManager {
         log("stop", JSONObject().put("device", d.id).put("reason", reason ?: "user"))
         if (reason != null) notice("${d.name}: ${localize(reason)}", error = true)
         workerHandler().post {
+            if (fadeVolume != null) try { r?.setVolume(fadeVolume) } catch (e: Exception) { Log.w(TAG, "volume: $e") }
             if (stopRemote) try { r?.stop() } catch (e: Exception) { Log.w(TAG, "stop: $e") }
             try { r?.close() } catch (_: Exception) {}
             if (device == null) {
@@ -296,6 +299,32 @@ object CastManager {
         return true
     }
 
+    /** The speaker volume when the sleep timer's fade started; null = no fade. */
+    @Volatile private var fadeBase: Int? = null
+
+    /**
+     * The sleep timer's fade (1 = none, main thread): the speaker volume follows it down from its volume at the start
+     * of the fade, and 1 sets that volume again.
+     */
+    fun setFade(factor: Float) {
+        if (factor >= 1f) {
+            val base = fadeBase ?: return
+            fadeBase = null
+            if (isActive) sendVolumeNow(base)
+            return
+        }
+        if (!isActive) return
+        val base = fadeBase ?: (volumeTarget ?: volume ?: return).also { fadeBase = it }
+        sendVolumeNow(Math.round(base * factor.coerceIn(0f, 1f)))
+    }
+
+    private fun sendVolumeNow(target: Int) {
+        volumeTarget = target
+        val w = workerHandler()
+        w.removeCallbacks(sendVolume)
+        w.post(sendVolume)
+    }
+
     private val sendVolume = Runnable {
         val t = volumeTarget ?: return@Runnable
         try {
@@ -430,7 +459,7 @@ object CastManager {
     private fun pauseLocal(): Boolean {
         val apm = AudioPlayerManager.getInstance()
         if (!apm.isPlaying()) return false
-        apm.playOrPauseMusic()
+        apm.pauseMusic()
         return true
     }
 
