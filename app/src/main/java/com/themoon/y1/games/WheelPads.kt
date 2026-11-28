@@ -36,10 +36,10 @@ object WheelPads {
     val Y2 = WheelGeometry(15, 4.0, intArrayOf(9, 10, 15), valuePositions = 3, slopPositions = 2, jumpPositions = 4)
 
     /**
-     * The Y1 with the Classy wheel firmware: 8 pads (16 positions a turn, 22.5° each). Taps at 12, 3, 6 and 9 o'clock
-     * centre on pads 2, 3.5, 5.5 and 7.5. Its step keys give 8 rows a turn.
+     * The Y1 with the Classy wheel firmware: 8 pads (16 positions a turn, 22.5° each). Pad 2 is at 12 o'clock: checked
+     * with taps at 12, 3, 6 and 9 o'clock in Settings → Developer → Wheel Test. Its step keys give 8 rows a turn.
      */
-    val Y1 = WheelGeometry(8, 1.5, intArrayOf(8, 8, 16), valuePositions = 2, slopPositions = 1, jumpPositions = 2)
+    val Y1 = WheelGeometry(8, 2.0, intArrayOf(8, 8, 16), valuePositions = 2, slopPositions = 1, jumpPositions = 2)
 
     /** The wheel of this player ([use] at the start of the app); the Y2 until then. */
     @Volatile

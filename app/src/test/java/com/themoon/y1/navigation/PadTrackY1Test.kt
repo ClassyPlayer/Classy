@@ -27,13 +27,13 @@ class PadTrackY1Test {
     @Test
     fun knownPositions() {
         val r = PadDecoder.Reader()
-        // 12 o'clock is between pads 1 and 2; half a pad = one position
-        assertEquals(0, r.read(pads(1, 2), PadDecoder.NONE))
-        assertEquals(1, r.read(pads(2), PadDecoder.NONE))
-        assertEquals(15, r.read(pads(1), PadDecoder.NONE))
-        assertEquals(4, r.read(pads(3, 4), PadDecoder.NONE))
+        // Pad 2 is at 12 o'clock; half a pad = one position
+        assertEquals(0, r.read(pads(2), PadDecoder.NONE))
+        assertEquals(1, r.read(pads(2, 3), PadDecoder.NONE))
+        assertEquals(15, r.read(pads(1, 2), PadDecoder.NONE))
+        assertEquals(4, r.read(pads(4), PadDecoder.NONE))
         // Pad 8 is next to pad 1 (bits 7 and 0)
-        assertEquals(12, r.read(pads(7, 0), PadDecoder.NONE))
+        assertEquals(11, r.read(pads(7, 0), PadDecoder.NONE))
         assertEquals(PadDecoder.NONE, r.read(0, PadDecoder.NONE))
     }
 
@@ -77,9 +77,9 @@ class PadTrackY1Test {
 
     @Test
     fun turnsOfTheY1Pads() {
-        assertEquals(0.0, WheelPads.turns(pads(1, 2))!!, 1e-9)
-        assertEquals(0.25, WheelPads.turns(pads(3, 4))!!, 1e-9)
-        assertEquals(0.5, WheelPads.turns(pads(5, 6))!!, 1e-9)
-        assertEquals(0.75, WheelPads.turns(pads(7, 0))!!, 1e-9)
+        assertEquals(0.0, WheelPads.turns(pads(2))!!, 1e-9)
+        assertEquals(0.25, WheelPads.turns(pads(4))!!, 1e-9)
+        assertEquals(0.5, WheelPads.turns(pads(6))!!, 1e-9)
+        assertEquals(0.75, WheelPads.turns(pads(0))!!, 1e-9)
     }
 }
