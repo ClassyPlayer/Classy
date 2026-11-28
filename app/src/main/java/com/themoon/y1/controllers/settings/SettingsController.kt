@@ -183,13 +183,6 @@ class SettingsController(
             // The end of the sleep timer (Power screen → Sleep Timer): pause and screen off, or power off
             cycle("After Sleep Timer", Prefs.SLEEP_TIMER_END, arrayOf("Pause", "Power Off")),
         )),
-        SettingsGroup("Display", listOf(
-            action("Brightness") { onNavigateToScreen(MainActivity.STATE_BRIGHTNESS) },
-            cycle("Backlight", Prefs.BACKLIGHT_TIMER, BACKLIGHT_TIMER_LABELS) {
-                PowerBacklightManager.getInstance(activity).backlightTimerIndex = it
-                resetBacklightTimer()
-            },
-        )),
         // What Now Playing shows (the cover tilt is only on Now Playing: the group gives the place)
         SettingsGroup("Now Playing", listOf(
             toggle("Spectrum", { mainActivity?.isVisualizerShowing == true }, { mainActivity?.toggleVisualizer() }),
@@ -212,7 +205,13 @@ class SettingsController(
                 mainActivity?.batteryIconView?.setShowPercentage(it)
             },
         )),
-        SettingsGroup("Appearance", listOf(
+        // The screen and the look of the lists
+        SettingsGroup("Display", listOf(
+            action("Brightness") { onNavigateToScreen(MainActivity.STATE_BRIGHTNESS) },
+            cycle("Backlight", Prefs.BACKLIGHT_TIMER, BACKLIGHT_TIMER_LABELS) {
+                PowerBacklightManager.getInstance(activity).backlightTimerIndex = it
+                resetBacklightTimer()
+            },
             action("Theme", { AutoThemeManager.settingsRowValue(prefs, localize) }, opens = true) { openPage("Theme") },
             toggle("Toggle Style", { ToggleStyle.isSwitch(activity) }, { ToggleStyle.setSwitch(activity, it) }, { ToggleStyle.label(it, localize) }),
             toggle("List Edges", { ListEdges.isFade(activity) }, { ListEdges.setFade(activity, it) }, { localize(if (it) "Fade" else "Cut") }),
@@ -233,21 +232,8 @@ class SettingsController(
             // The Series Cover Flow item in the Audiobooks menu
             toggle("Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
         )),
-        // The rows that change the click sound or vibration give the click after the change: it plays the new value
-        SettingsGroup("Controls", listOf(
-            toggle("Button Sound", Prefs.BUTTON_SOUND, feedbackAfter = true) { applySoundSetting() },
-            // Grey, and the wheel skips it, while Button Sound is off
-            cycle("Click Volume", Prefs.CLICK_VOLUME, ClickVolume.LABELS, ClickVolume::validLevel,
-                enabled = { Prefs.BUTTON_SOUND.get(prefs) }, feedbackAfter = true),
-            toggle("Button Vibration", Prefs.VIBRATE, feedbackAfter = true) {
-                // Always off, as in MainActivity: else Android also vibrates on each key press
-                try {
-                    Settings.System.putInt(activity.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 0)
-                } catch (_: Exception) {}
-            },
-            // Grey, and the wheel skips it, while Button Vibration is off
-            cycle("Vibration Strength", Prefs.VIBRATE_STRENGTH, VIBE_STRENGTH_NAMES, { if (it in VIBE_STRENGTH_NAMES.indices) it else 1 },
-                enabled = { Prefs.VIBRATE.get(prefs) }, feedbackAfter = true),
+        SettingsGroup("Click Wheel", listOf(
+            // The Y2 wheel from its touch pads: Classic = its step keys, Smooth = 10 rows a turn, Quick = 15 (PadWheel)
             // The wheel from its touch pads (PadWheel): Classic = its step keys, Smooth and Quick = more rows a turn. A Y1
             // without the wheel kit of the Classy ROM (only the app updated) shows Classic, and a push tells how to get it.
             SettingRow("Wheel Mode", visible = { PadWheel.isSupported() || PadWheel.needsFirmware() }) {
@@ -261,6 +247,22 @@ class SettingsController(
             // How fast the turn must be (High: a slower turn starts it). Grey, and the wheel skips it, while Letter Jump is off
             cycle("Letter Jump Speed", Prefs.LETTER_JUMP_SENSITIVITY, LetterJump.Sensitivity.LABELS,
                 { LetterJump.Sensitivity.of(it).ordinal }, enabled = { Prefs.LETTER_JUMP.get(prefs) }),
+        )),
+        // The rows that change the click sound or vibration give the click after the change: it plays the new value
+        SettingsGroup("Buttons", listOf(
+            toggle("Button Sound", Prefs.BUTTON_SOUND, feedbackAfter = true) { applySoundSetting() },
+            // Grey, and the wheel skips it, while Button Sound is off
+            cycle("Click Volume", Prefs.CLICK_VOLUME, ClickVolume.LABELS, ClickVolume::validLevel,
+                enabled = { Prefs.BUTTON_SOUND.get(prefs) }, feedbackAfter = true),
+            toggle("Button Vibration", Prefs.VIBRATE, feedbackAfter = true) {
+                // Always off, as in MainActivity: else Android also vibrates on each key press
+                try {
+                    Settings.System.putInt(activity.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 0)
+                } catch (_: Exception) {}
+            },
+            // Grey, and the wheel skips it, while Button Vibration is off
+            cycle("Vibration Strength", Prefs.VIBRATE_STRENGTH, VIBE_STRENGTH_NAMES, { if (it in VIBE_STRENGTH_NAMES.indices) it else 1 },
+                enabled = { Prefs.VIBRATE.get(prefs) }, feedbackAfter = true),
             toggle("Screen-Off Control", Prefs.SCREEN_OFF_CONTROL),
             toggle("Double-Click to Favorite", Prefs.DOUBLE_CLICK_FAVORITE),
             toggle("Hold Back for Now Playing", Prefs.BACK_HOLD_NOW_PLAYING),

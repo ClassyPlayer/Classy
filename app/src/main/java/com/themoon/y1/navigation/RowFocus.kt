@@ -17,19 +17,19 @@ import com.themoon.y1.views.ListGlide
 /**
  * One wheel step in a list of rows, the same for all row lists: the next selectable row (visible and focusable,
  * so headers and info rows are skipped) in the wheel direction. At an end of the list the step goes round to the
- * other end when Settings → Controls → Wheel Loop Scroll is On, else it stays. With no selected row, the first
- * selectable row is selected. With Settings → Controls → List Glide On, a step glides ([ListGlide]).
+ * other end when Settings → Click Wheel → Wheel Loop Scroll is On, else it stays. With no selected row, the first
+ * selectable row is selected. With Settings → Click Wheel → List Glide On, a step glides ([ListGlide]).
  */
 object RowFocus {
 
     /**
-     * Settings → Controls → Wheel Loop Scroll (default On). With the Y2 pad wheel, a turn stops at the list end
+     * Settings → Click Wheel → Wheel Loop Scroll (default On). With the Y2 pad wheel, a turn stops at the list end
      * ([PadWheel.stepMayWrap]).
      */
     fun isLoopOn(context: Context): Boolean =
         Prefs.LOOP_SCROLL.get(AppPrefs.get(context)) && PadWheel.stepMayWrap
 
-    /** Settings → Controls → Letter Jump (default On) and Letter Jump Speed; null when Letter Jump is Off. */
+    /** Settings → Click Wheel → Letter Jump (default On) and Letter Jump Speed; null when Letter Jump is Off. */
     fun letterJumpSensitivity(context: Context): LetterJump.Sensitivity? {
         val prefs = AppPrefs.get(context)
         return LetterJump.sensitivity(Prefs.LETTER_JUMP.get(prefs), Prefs.LETTER_JUMP_SENSITIVITY.get(prefs))

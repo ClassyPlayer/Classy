@@ -41,22 +41,22 @@ class SettingsSpecTest {
         return out
     }
 
-    /** The groups, the rows, their order and labels as before the spec (SettingsGroups.GROUPS with RENAMES). */
+    /** The groups, the rows, their order and labels. */
     @Test
-    fun theGroupsAndTheirRowsAreAsBefore() {
+    fun theGroupsAndTheirRowsAreInTheirOrder() {
         assertEquals(
             listOf(
                 "Playback" to listOf("Shuffle", "Repeat", "Previous Restarts Song", "EQ", "Sound Check", "Mono Audio", "Volume Limit", "Playback Speed", "After Sleep Timer"),
-                "Display" to listOf("Brightness", "Backlight"),
                 "Now Playing" to listOf("Spectrum", "Total Time", "Lyrics Script", "Lyrics Keep Screen On", "Cover Tilt"),
                 "Photos" to listOf("Time Per Slide", "Repeat Slideshow", "Shuffle Photos", "Transitions"),
                 "Books" to listOf("Page Colors", "Font Size", "Line Spacing", "Font", "Wheel Scrolls", "Wheel Clicks per Page", "Keep Screen On"),
                 "Status Bar" to listOf("Clock", "Battery Icon", "Battery Percentage"),
-                "Appearance" to listOf("Theme", "Toggle Style", "List Edges", "Menu Cover Motion", "Fill Video Screen"),
+                "Display" to listOf("Brightness", "Backlight", "Theme", "Toggle Style", "List Edges", "Menu Cover Motion", "Fill Video Screen"),
                 "Menus" to listOf("Main Menu Items", "Music Menu Items", "Group Albums", "Cover Flow", "Series Cover Flow"),
-                "Controls" to listOf(
-                    "Button Sound", "Click Volume", "Button Vibration", "Vibration Strength", "Wheel Mode", "Wheel Loop Scroll",
-                    "List Glide", "Letter Jump", "Letter Jump Speed", "Screen-Off Control", "Double-Click to Favorite", "Hold Back for Now Playing"
+                "Click Wheel" to listOf("Wheel Mode", "Wheel Loop Scroll", "List Glide", "Letter Jump", "Letter Jump Speed"),
+                "Buttons" to listOf(
+                    "Button Sound", "Click Volume", "Button Vibration", "Vibration Strength", "Screen-Off Control", "Double-Click to Favorite",
+                    "Hold Back for Now Playing"
                 ),
                 "Connectivity" to listOf("Bluetooth", "Wi-Fi", "Web Server", "Auto USB Drive", "Use as USB Drive"),
                 "Battery" to listOf("Battery"),
@@ -78,12 +78,13 @@ class SettingsSpecTest {
         // 13 with Battery (2026-10-31): the top level as Settings of iOS and macOS; 15 with Photos (the slideshow)
         // and Books (the ebook reader)
         // 16 with About and Developer: Developer shows only after 7 pushes on Software Version
+        // Controls is now Click Wheel and Buttons, and Display has the rows of Appearance: still 15
         assertTrue(groups.count { it.first != "Developer" } in 6..15)
+        // The hidden Developer group is last
+        assertEquals("Developer", groups.last().first)
         for ((title, rows) in groups) {
             assertTrue("$title: label too long", title.length <= 12)
-            // Controls: 12 with Wheel Mode and List Glide (Y2 only) and Hold Back for Now Playing; each switch keeps its setting row under it
-            val most = if (title == "Controls") 12 else 10
-            assertTrue("$title: ${rows.size} rows", rows.size in 1..most)
+            assertTrue("$title: ${rows.size} rows", rows.size in 1..10)
         }
         val all = groups.flatMap { it.second }
         assertEquals(all.size, all.toSet().size)

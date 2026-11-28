@@ -20,7 +20,7 @@ import kotlin.math.exp
 import kotlin.math.min
 
 /**
- * Settings → Controls → List Glide (default On): at a wheel step the highlight glides to the new row, and the rows
+ * Settings → Click Wheel → List Glide (default On): at a wheel step the highlight glides to the new row, and the rows
  * glide when the list scrolls. Only a wheel step glides ([beforeStep]); a letter jump, a loop to the other end and
  * code that selects a row move at once. Each motion can change its target at the next step, so the wheel never waits.
  *

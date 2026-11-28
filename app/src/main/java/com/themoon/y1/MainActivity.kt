@@ -409,7 +409,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         // The app may have died during a game: the wheel then still reports pads, and no list would scroll
         com.themoon.y1.games.WheelSensor.resetTestMode()
-        // The Y2 wheel from its touch pads (Settings → Controls → Wheel Mode)
+        // The Y2 wheel from its touch pads (Settings → Click Wheel → Wheel Mode)
         com.themoon.y1.navigation.PadWheel.attach(this)
 
         window.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN)
