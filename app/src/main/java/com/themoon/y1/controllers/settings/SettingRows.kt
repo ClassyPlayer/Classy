@@ -14,8 +14,11 @@ import com.themoon.y1.lists.RowSpec
 /** [visible]: false hides the row now (its page is made again after a change). */
 class SettingRow(val label: String, val visible: () -> Boolean = { true }, val make: () -> RowSpec)
 
-/** A group of the Settings top level. A [direct] group has one row, and the top level shows that row itself (no group page). */
-class SettingsGroup(val title: String, val rows: List<SettingRow>, val direct: Boolean = false)
+/**
+ * A group of the Settings top level. A [direct] group has one row, and the top level shows that row itself (no group
+ * page). [visible]: false hides the group on the top level now.
+ */
+class SettingsGroup(val title: String, val rows: List<SettingRow>, val direct: Boolean = false, val visible: () -> Boolean = { true })
 
 /** One value of a value list ([SettingRows.valueList]). */
 class SettingValue(val label: String, val checked: Boolean, val choose: () -> Unit)

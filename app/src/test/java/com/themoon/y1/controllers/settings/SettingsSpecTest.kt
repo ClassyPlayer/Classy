@@ -65,6 +65,7 @@ class SettingsSpecTest {
                 "General" to listOf(
                     "About", "Language", "System Update", "Legal", "Export Settings", "Import Settings", "Reset Settings", "Power"
                 ),
+                "Developer" to listOf("Wheel Test", "Developer Options"),
             ),
             specGroups()
         )

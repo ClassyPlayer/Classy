@@ -315,6 +315,12 @@ class SettingsController(
             // The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off), as a long press of the Power button opens it
             action("Power") { mainActivity?.showPowerMenu() },
         )),
+        // Developer options: shown after 7 pushes on System Update → Current Version (as Build number on Android)
+        SettingsGroup("Developer", listOf(
+            // The wheel's touch pads as a ring, with the mask and the position (WheelTestView)
+            action("Wheel Test") { openPage("WheelTest") },
+            toggle("Developer Options", Prefs.DEVELOPER_OPTIONS),
+        ), visible = { Prefs.DEVELOPER_OPTIONS.get(prefs) }),
     ) } }
 
     /** The list that shows, as its route key: the top level, a group, or the screen of a row (a back-stack entry). */
@@ -351,6 +357,8 @@ class SettingsController(
                 "UsbDrive" -> return usbDriveList()
                 "Legal" -> return legalSpec()
                 "Update" -> return updateSpec()
+                "WheelTest" -> return ListSpec(localize("Wheel Test"),
+                    listOf(RowSpec("wheel", RowLook.CUSTOM, view = com.themoon.y1.views.WheelTestView(activity))))
                 "UpdateChannel" -> return updateChannelList()
                 "MainMenuItems" -> return mainMenuItemsSpec()
                 "MusicMenuItems" -> return musicMenuItemsSpec()
@@ -365,7 +373,7 @@ class SettingsController(
      * The top level: one menu row for each group that has rows in this build (a direct group: the row that opens its
      * screen), with the cover pane, as the main menu.
      */
-    private fun topLevelSpec(): ListSpec = ListSpec(localize("Settings"), groups.filter { it.rows.isNotEmpty() }.map { group ->
+    private fun topLevelSpec(): ListSpec = ListSpec(localize("Settings"), groups.filter { it.rows.isNotEmpty() && it.visible() }.map { group ->
         if (group.direct) group.rows.first().make().let { RowSpec(it.label, onClick = it.onClick) }
         else RowSpec(localize(group.title), onClick = {
             mainActivity?.changeScreen(ScreenState.Settings(SettingsSubMode.Group(group.title)))
@@ -830,12 +838,22 @@ class SettingsController(
     private fun updateSpec(): ListSpec {
         val version = versionName()
         return ListSpec(localize("System Update"), listOf(
-            RowSpec(localize("Current Version"), RowLook.VALUE, value = if (version.startsWith("v")) version else "v$version"),
+            RowSpec(localize("Current Version"), RowLook.VALUE, value = if (version.startsWith("v")) version else "v$version",
+                onClick = { versionPushed() }),
             RowSpec(localize("Update Channel"), RowLook.VALUE, value = localize(UpdateChannel.label(updateChannel())),
                 opens = true, onClick = { openPage("UpdateChannel") }),
             RowSpec("", RowLook.HEADER, key = "divider"),
             RowSpec(localize("Check for Updates"), RowLook.ICON, icon = TablerIcons.REFRESH, checked = true, onClick = { onOpenUpdateCheck() })
         ), focus = Focus.CHECKED)
+    }
+
+    private val developerUnlock = DeveloperUnlock()
+
+    /** A push on Current Version: the seventh quick push turns on the Developer options (Settings → Developer). */
+    private fun versionPushed() {
+        if (!developerUnlock.push(android.os.SystemClock.uptimeMillis())) return
+        Prefs.DEVELOPER_OPTIONS.set(prefs, true)
+        Notice.show(activity, localize("Developer options are on."))
     }
 
     private fun updateChannel(): String = UpdateChannel.current(prefs, versionName())

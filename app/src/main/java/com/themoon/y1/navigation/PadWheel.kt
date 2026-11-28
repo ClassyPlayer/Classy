@@ -99,6 +99,9 @@ object PadWheel {
     private const val SCREEN_LOCK_MS = 2000L
     const val SCAN_CODE = 0x7f01
 
+    /** True while the pad wheel reads the pads (the test mode is on). */
+    val isActive: Boolean get() = thread != null
+
     private val TEST_MODE = File("/proc/tpd_testAdcCh")
     private val main = Handler(Looper.getMainLooper())
 
