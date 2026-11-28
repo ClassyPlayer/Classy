@@ -217,7 +217,7 @@ object Prefs {
     val LETTER_JUMP_SENSITIVITY = add(IntPref("letter_jump_sensitivity", LetterJump.Sensitivity.DEFAULT.ordinal, PrefGroup.CONTROLS, resettable = true))
     /** Wheel Mode ([com.themoon.y1.navigation.PadWheel.MODE_LABELS]; 0 = Classic, the wheel's step keys). */
     val WHEEL_MODE = add(IntPref("wheel_mode", com.themoon.y1.navigation.PadWheel.DEFAULT_MODE, PrefGroup.CONTROLS, resettable = true))
-    /** Settings shows Developer (7 pushes on System Update → Current Version, [com.themoon.y1.controllers.settings.DeveloperUnlock]). */
+    /** Settings shows Developer (7 pushes on About → Software Version, [com.themoon.y1.controllers.settings.DeveloperUnlock]). */
     val DEVELOPER_OPTIONS = add(BoolPref("developer_options", false, PrefGroup.GENERAL))
     val SCREEN_OFF_CONTROL = add(BoolPref("screen_off_control", false, PrefGroup.CONTROLS, resettable = true))
     val DOUBLE_CLICK_FAVORITE = add(BoolPref("double_click_favorite", true, PrefGroup.CONTROLS, resettable = true))

@@ -66,7 +66,7 @@ class SettingsSpecTest {
                     "Language", "Export Settings", "Import Settings", "Reset Settings", "Power"
                 ),
                 "About" to listOf("Software Version", "Update Channel", "Check for Updates", "Library & Storage", "Legal"),
-                "Developer" to listOf("Wireless ADB", "Wheel Test", "Developer Options"),
+                "Developer" to listOf("Developer Options", "Wireless ADB", "Wheel Test"),
             ),
             specGroups()
         )

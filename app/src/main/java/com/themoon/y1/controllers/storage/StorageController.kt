@@ -23,7 +23,7 @@ import java.util.HashSet
 import java.util.Locale
 
 /**
- * Controller for storage and device info screen ("About"):
+ * Controller for Settings → About → Library & Storage:
  * Song, video, album, artist counts, internal and SD card storage stats,
  * and software version.
  */
@@ -63,7 +63,7 @@ class StorageController(
 
     private fun showColours() {
         layoutStorage.setBackgroundColor(ThemeManager.getOverlayBackgroundColor())
-        tvStorageHeader?.text = localize("About")
+        tvStorageHeader?.text = localize("Library & Storage")
         tvStorageHeader?.setTextColor(ThemeManager.getTextColorPrimary())
     }
 
@@ -106,14 +106,9 @@ class StorageController(
             row("SD Card", localize("Not Inserted"))
         }
 
-        var versionName = ""
-        try {
-            versionName = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: ""
-        } catch (ignored: Exception) {}
-        row("Software Version", versionName)
         row("Model", Build.MODEL)
         row("Format", "FAT32")
-        return ListSpec(localize("About"), rows)
+        return ListSpec(localize("Library & Storage"), rows)
     }
 
     private fun formatSize(bytes: Long): String {

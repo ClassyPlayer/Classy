@@ -181,11 +181,11 @@ class OtaUpdateManager(
         return net.isConnected
     }
 
-    /** System Update → Check for Updates: a progress screen, then the result screen. Back cancels. */
+    /** About → Check for Updates: a progress screen, then the result screen. Back cancels. */
     fun checkForUpdates() {
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
         val key = ActionScreens.open(ActionScreens.Spec(
-            localize("System Update"),
+            localize("Check for Updates"),
             listOf(localize("Connecting to Wi-Fi...")),
             onCancel = { cancelled.set(true) }
         ))

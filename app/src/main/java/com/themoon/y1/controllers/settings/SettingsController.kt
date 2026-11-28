@@ -37,7 +37,6 @@ import com.themoon.y1.managers.PowerMenu
 import com.themoon.y1.managers.SleepTimer
 import com.themoon.y1.managers.SleepTimerMath
 import com.themoon.y1.managers.WirelessAdbManager
-import com.themoon.y1.core.extensions.onOff
 import com.themoon.y1.managers.RadioSwitch
 import com.themoon.y1.managers.UpdateChannel
 import com.themoon.y1.managers.UsbDrive
@@ -316,10 +315,10 @@ class SettingsController(
         // The player and the app, as About on Android: 7 quick pushes on Software Version turn on Developer
         SettingsGroup("About", listOf(
             SettingRow("Software Version") {
-                RowSpec(localize("Software Version"), RowLook.VALUE, value = "v" + versionName(), onClick = { versionPushed() })
+                RowSpec(localize("Software Version"), RowLook.VALUE, value = versionName().removePrefix("v"), onClick = { versionPushed() })
             },
-            // System Update: which releases it offers (Stable, Beta), and the check
-            action("Update Channel", { localize(UpdateChannel.label(updateChannel())) }, opens = true) { openPage("UpdateChannel") },
+            // Which releases Check for Updates offers: a push goes Stable ↔ Beta (Beta asks first)
+            action("Update Channel", { localize(UpdateChannel.label(updateChannel())) }, opens = false) { cycleUpdateChannel() },
             action("Check for Updates") { onOpenUpdateCheck() },
             // The library counts, the storage and the player (StorageController)
             action("Library & Storage") { onNavigateToScreen(MainActivity.STATE_STORAGE) },
@@ -327,11 +326,12 @@ class SettingsController(
         )),
         // Developer options: shown after 7 pushes on About → Software Version (as Build number on Android)
         SettingsGroup("Developer", listOf(
+            // On top, as on Android: Off hides the group again
+            toggle("Developer Options", Prefs.DEVELOPER_OPTIONS),
             // adb over Wi-Fi (root): Off, or the address for adb connect; a restart goes back to USB adb
             action("Wireless ADB", { wirelessAdbValue() }, opens = false) { toggleWirelessAdb() },
             // The wheel's touch pads as a ring, with the mask and the position (WheelTestView)
-            action("Wheel Test") { openPage("WheelTest") },
-            toggle("Developer Options", Prefs.DEVELOPER_OPTIONS),
+            action("Wheel Test", visible = { PadWheel.isSupported() }) { openPage("WheelTest") },
         ), visible = { Prefs.DEVELOPER_OPTIONS.get(prefs) }),
     ) } }
 
@@ -370,7 +370,6 @@ class SettingsController(
                 "Legal" -> return legalSpec()
                 "WheelTest" -> return ListSpec(localize("Wheel Test"),
                     listOf(RowSpec("wheel", RowLook.CUSTOM, view = com.themoon.y1.views.WheelTestView(activity))))
-                "UpdateChannel" -> return updateChannelList()
                 "MainMenuItems" -> return mainMenuItemsSpec()
                 "MusicMenuItems" -> return musicMenuItemsSpec()
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
@@ -848,7 +847,7 @@ class SettingsController(
     private val developerUnlock = DeveloperUnlock()
 
     private fun wirelessAdbValue(): String = WirelessAdbManager.currentPort()
-        ?.let { WirelessAdbManager.address(it, WirelessAdbManager.wifiIp(activity)) } ?: onOff(false, localize)
+        ?.let { WirelessAdbManager.address(it, WirelessAdbManager.wifiIp(activity)) } ?: localize("Off")
 
     private fun toggleWirelessAdb() {
         val turnOn = WirelessAdbManager.currentPort() == null
@@ -872,34 +871,29 @@ class SettingsController(
 
     private fun updateChannel(): String = UpdateChannel.current(prefs, versionName())
 
-    /** System Update → Update Channel: Stable or Beta. Beta asks first; the choice holds for this build (UpdateChannel). */
-    private fun updateChannelList(): ListSpec {
-        val current = updateChannel()
-        return rows.valueList(localize("Update Channel"), UpdateChannel.VALUES.mapIndexed { i, channel ->
-            SettingValue(localize(UpdateChannel.LABELS[i]), channel == current) {
-                // Read again: the list can stay open after the Beta question closed
-                if (channel == updateChannel()) {
-                    onNavigateBack()
-                } else if (channel == UpdateChannel.BETA) {
-                    ActionScreens.open(ActionScreens.Spec(
-                        localize("Beta"),
-                        listOf(
-                            localize("Beta versions get new features first and can have bugs."),
-                            localize("To leave, choose Stable: the player then waits for the next stable version.")
-                        ),
-                        listOf(ActionScreens.Action(localize("Use Beta")) {
-                            UpdateChannel.store(prefs, UpdateChannel.BETA, versionName())
-                            // The question closes before this runs, so the list under it was made with the old value
-                            refresh()
-                        }),
-                        selectAction = false
-                    ))
-                } else {
-                    UpdateChannel.store(prefs, channel, versionName())
-                    onNavigateBack()
-                }
-            }
-        })
+    /**
+     * About → Update Channel: a push goes to the other channel. Beta asks first (Back keeps Stable); the choice holds
+     * for this build (UpdateChannel).
+     */
+    private fun cycleUpdateChannel() {
+        if (updateChannel() == UpdateChannel.BETA) {
+            UpdateChannel.store(prefs, UpdateChannel.STABLE, versionName())
+            refresh()
+            return
+        }
+        ActionScreens.open(ActionScreens.Spec(
+            localize("Beta"),
+            listOf(
+                localize("Beta versions get new features first and can have bugs."),
+                localize("To leave, choose Stable: the player then waits for the next stable version.")
+            ),
+            listOf(ActionScreens.Action(localize("Use Beta")) {
+                UpdateChannel.store(prefs, UpdateChannel.BETA, versionName())
+                // The question closes before this runs, so the list under it was made with the old value
+                refresh()
+            }),
+            selectAction = false
+        ))
     }
 
     private var batteryUsageView: BatteryUsageView? = null
