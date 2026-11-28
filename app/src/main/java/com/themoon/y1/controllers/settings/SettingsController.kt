@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.themoon.y1.ClockSettings
 import com.themoon.y1.Prefs
 import com.themoon.y1.battery.BatteryUsageView
 import com.themoon.y1.MainActivity
@@ -687,6 +688,13 @@ class SettingsController(
 
     private fun twoDigits(value: Int): String = String.format(Locale.US, "%02d", value)
 
+    /** The text of a Date & Time value. The hour follows Time Format (12 Hour: "1 PM"); the stored hour stays 0..23. */
+    private fun dateTimeText(type: String, value: Int): String = when (type) {
+        "Year" -> value.toString()
+        "Hour" -> ClockSettings.hourLabel(value, Prefs.CLOCK_24_HOUR.get(prefs))
+        else -> twoDigits(value)
+    }
+
     /** Date & Time: Time Format, Time Zone, Year...Minute (a new value applies at once: no Apply row), Sync Time Now. */
     private fun dateTimeSpec(): ListSpec {
         val is24Hour = Prefs.CLOCK_24_HOUR.get(prefs)
@@ -698,9 +706,8 @@ class SettingsController(
         })
         list += RowSpec(localize("Time Zone"), RowLook.VALUE, value = timeZoneCityName(TimeZone.getDefault().id), opens = true,
             onClick = { openPage("TimeZone") })
-        for ((type, label) in listOf("Year" to "Year", "Month" to "Month", "Day" to "Day", "Hour" to "Hour (24H)", "Minute" to "Minute")) {
-            val value = dateTimeValue(type)
-            list += RowSpec(localize(label), RowLook.VALUE, value = if (type == "Year") value.toString() else twoDigits(value),
+        for (type in listOf("Year", "Month", "Day", "Hour", "Minute")) {
+            list += RowSpec(localize(type), RowLook.VALUE, value = dateTimeText(type, dateTimeValue(type)),
                 opens = true, onClick = { openPage("DateTime", type) })
         }
         list += syncTimeRow()
@@ -710,8 +717,8 @@ class SettingsController(
     /** Year...Minute: the clock changes at once, the other values stay (DateTimeSync.withField); then Back to Date & Time. */
     private fun dateTimeValueList(type: String, range: IntRange): ListSpec {
         val current = dateTimeValue(type)
-        return rows.valueList(localize(if (type == "Hour") "Hour (24H)" else type), range.map { value ->
-            SettingValue(if (type == "Year") value.toString() else twoDigits(value), value == current) {
+        return rows.valueList(localize(type), range.map { value ->
+            SettingValue(dateTimeText(type, value), value == current) {
                 when (type) {
                     "Year" -> dtYear = value
                     "Month" -> dtMonth = value
