@@ -257,6 +257,8 @@
   "Power Off": "关机",
   "Power": "电源",
   "Restart": "重新启动",
+  "Restart the player?": "要重新启动播放器吗？",
+  "Power off the player?": "要关闭播放器吗？",
   "Radio Power": "收音机电源",
   "Tune Frequency": "调谐频率",
   "Save Channel": "保存频道",

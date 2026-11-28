@@ -257,6 +257,8 @@
   "Power Off": "전원 끄기",
   "Power": "전원",
   "Restart": "다시 시작",
+  "Restart the player?": "플레이어를 다시 시작할까요?",
+  "Power off the player?": "플레이어를 끌까요?",
   "Radio Power": "라디오 전원",
   "Tune Frequency": "주파수 조정",
   "Save Channel": "채널 저장",

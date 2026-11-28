@@ -234,7 +234,6 @@ class SettingsController(
             toggle("Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
         )),
         SettingsGroup("Click Wheel", listOf(
-            // The Y2 wheel from its touch pads: Classic = its step keys, Smooth = 10 rows a turn, Quick = 15 (PadWheel)
             // The wheel from its touch pads (PadWheel): Classic = its step keys, Smooth and Quick = more rows a turn. A Y1
             // without the wheel kit of the Classy ROM (only the app updated) shows Classic, and a push tells how to get it.
             SettingRow("Wheel Mode", visible = { PadWheel.isSupported() || PadWheel.needsFirmware() }) {
@@ -316,8 +315,6 @@ class SettingsController(
             // It acts at once (no arrow)
             action("Export Settings", opens = false) { SettingsBackupUi.exportSettings(activity, localize) },
             action("Import Settings") { SettingsBackupUi.confirmImport(activity, localize) },
-            // The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off), as a long press of the Power button opens it
-            action("Power") { mainActivity?.showPowerMenu() },
             action("Reset Settings") {
                 ActionScreens.open(confirmScreen(
                     localize("Reset All Settings"),
@@ -325,6 +322,9 @@ class SettingsController(
                     localize("Reset")
                 ) { resetAllAppSettings() })
             },
+            // They ask first: a push in a list can be a mistake. The Power screen is only for a long press of the Power button.
+            action("Restart", opens = false) { confirmPower(PowerMenu.Action.RESTART, "Restart the player?") },
+            action("Power Off", opens = false) { confirmPower(PowerMenu.Action.POWER_OFF, "Power off the player?") },
         )),
         // The player and the app, as About on Android: 7 quick pushes on Software Version turn on Developer
         SettingsGroup("About", listOf(
@@ -862,6 +862,15 @@ class SettingsController(
     }
 
     private val developerUnlock = DeveloperUnlock()
+
+    /** General → Restart / Power Off: the question [question] (a language key), then the action of the Power screen. */
+    private fun confirmPower(action: PowerMenu.Action, question: String) {
+        ActionScreens.open(confirmScreen(localize(action.label), localize(question), localize(action.label)) {
+            PowerMenu.run(activity, action) {
+                Notice.error(activity, localize("System security prevents powering off directly from the app."))
+            }
+        })
+    }
 
     private fun wirelessAdbValue(): String = WirelessAdbManager.currentPort()
         ?.let { WirelessAdbManager.address(it, WirelessAdbManager.wifiIp(activity)) } ?: localize("Off")

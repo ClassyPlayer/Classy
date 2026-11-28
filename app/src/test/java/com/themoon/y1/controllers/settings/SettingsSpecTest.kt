@@ -63,7 +63,7 @@ class SettingsSpecTest {
                 "Library" to listOf("Jellyfin Sync", "WebDAV Sync", "No Playlist Duplicates", "Last.fm Account", "Scrobble to Last.fm", "Clear Album Art & Info"),
                 "Date & Time" to listOf("Date & Time"),
                 "General" to listOf(
-                    "Language", "Export Settings", "Import Settings", "Power", "Reset Settings"
+                    "Language", "Export Settings", "Import Settings", "Reset Settings", "Restart", "Power Off"
                 ),
                 "About" to listOf("Software Version", "Update Channel", "Check for Updates", "Library & Storage", "Legal"),
                 "Developer" to listOf("Developer Options", "Wireless ADB", "Wheel Test"),

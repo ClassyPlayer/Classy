@@ -431,6 +431,8 @@
   "Power Off": "Wyłącz urządzenie",
   "Power": "Zasilanie",
   "Restart": "Uruchom ponownie",
+  "Restart the player?": "Uruchomić odtwarzacz ponownie?",
+  "Power off the player?": "Wyłączyć odtwarzacz?",
   "System security prevents powering off directly from the app.": "Zabezpieczenia systemu uniemożliwiają wyłączenie z poziomu aplikacji.",
   "Network & Connections": "Sieć i połączenia",
   "Control & Feedback": "Sterowanie i reakcja",

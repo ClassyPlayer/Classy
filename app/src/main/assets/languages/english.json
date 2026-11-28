@@ -301,6 +301,8 @@
   "Power Off": "Power Off",
   "Power": "Power",
   "Restart": "Restart",
+  "Restart the player?": "Restart the player?",
+  "Power off the player?": "Power off the player?",
   "Radio Power": "Radio Power",
   "Tune Frequency": "Tune Frequency",
   "Save Channel": "Save Channel",

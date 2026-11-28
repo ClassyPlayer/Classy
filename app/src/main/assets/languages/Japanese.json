@@ -296,6 +296,8 @@
   "Power Off": "電源を切る",
   "Power": "電源",
   "Restart": "再起動",
+  "Restart the player?": "プレーヤーを再起動しますか？",
+  "Power off the player?": "プレーヤーの電源を切りますか？",
   "Radio Power": "ラジオ電源",
   "Tune Frequency": "周波数調整",
   "Save Channel": "チャンネル保存",
