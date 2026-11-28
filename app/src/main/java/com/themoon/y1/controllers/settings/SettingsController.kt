@@ -207,7 +207,7 @@ class SettingsController(
         )),
         // The screen and the look of the lists
         SettingsGroup("Display", listOf(
-            action("Brightness") { onNavigateToScreen(MainActivity.STATE_BRIGHTNESS) },
+            action("Brightness", { brightnessText() }, opens = true) { onNavigateToScreen(MainActivity.STATE_BRIGHTNESS) },
             cycle("Backlight", Prefs.BACKLIGHT_TIMER, BACKLIGHT_TIMER_LABELS) {
                 PowerBacklightManager.getInstance(activity).backlightTimerIndex = it
                 resetBacklightTimer()
@@ -268,8 +268,13 @@ class SettingsController(
             toggle("Hold Back for Now Playing", Prefs.BACK_HOLD_NOW_PLAYING),
         )),
         SettingsGroup("Connectivity", listOf(
-            action("Bluetooth") { onNavigateToScreen(MainActivity.STATE_BLUETOOTH) },
-            action("Wi-Fi") { onNavigateToScreen(MainActivity.STATE_WIFI) },
+            // On, Off or Wait..., as on the Power screen (onRadioStateChanged shows a change)
+            action("Bluetooth", { RadioSwitch.valueText(RadioSwitch.bluetoothState(), localize) }, opens = true) {
+                onNavigateToScreen(MainActivity.STATE_BLUETOOTH)
+            },
+            action("Wi-Fi", { RadioSwitch.valueText(RadioSwitch.wifiState(activity), localize) }, opens = true) {
+                onNavigateToScreen(MainActivity.STATE_WIFI)
+            },
             action("Web Server") { onNavigateToScreen(MainActivity.STATE_WEBSERVER) },
             // What a cable plug to a computer does with the microSD card: the question, a USB drive at once, or nothing
             cycle("Auto USB Drive", Prefs.USB_DRIVE, UsbDrive.LABELS, UsbDrive::normalize),
@@ -464,7 +469,13 @@ class SettingsController(
         return if (index < eqPresetNames.size) localize(eqPresetNames[index]) else localize("Normal")
     }
 
-    private fun volumeLimitText(): String = Prefs.VOLUME_LIMIT.get(prefs).let { if (it < 0) localize("Off") else it.toString() }
+    /** Off, or the limit step and the highest step, for example "24 / 30". */
+    private fun volumeLimitText(): String =
+        Prefs.VOLUME_LIMIT.get(prefs).let { if (it < 0) localize("Off") else "$it / ${VolumeSteps.STEPS}" }
+
+    /** The screen brightness in percent, as the Brightness screen shows it. */
+    private fun brightnessText(): String =
+        "${BrightnessController.percent(Settings.System.getInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 255))}%"
 
     private fun speedIndex(): Int = SPEED_VALUES.indexOfLast { it == AudioPlayerManager.getInstance().getCurrentSpeed() }.coerceAtLeast(0)
 
@@ -584,9 +595,13 @@ class SettingsController(
         if (sleepListKey >= 0 && ActionScreens.spec(sleepListKey) != null) ActionScreens.replace(sleepListKey, sleepListSpec())
     }
 
-    /** A radio starts, stops or fails to (MainActivity: the Wi-Fi and Bluetooth state broadcasts): an open Power screen shows it. */
+    /**
+     * A radio starts, stops or fails to (MainActivity: the Wi-Fi and Bluetooth state broadcasts): an open Power screen
+     * or Connectivity page shows it.
+     */
     fun onRadioStateChanged() {
         if (actionPage == SettingsSubMode.Power) buildPowerUI()
+        else if (page == SettingsSubMode.Group("Connectivity")) refresh()
     }
 
     private fun radioRequested(request: RadioSwitch.Request) {
