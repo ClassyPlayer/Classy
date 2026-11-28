@@ -169,7 +169,11 @@ class MusicQuizController(
         if (currentScreenMode == MODE_GAME && layoutQuiz.visibility == View.VISIBLE) showStartHub()
     }
 
+    /** Raised when a game ends early (the start screen): a pending advance of the old game then does nothing. */
+    private var gameSession = 0
+
     fun showStartHub() {
+        gameSession++
         currentScreenMode = MODE_HUB
         cancelTimer()
         engine.stopPreview()
@@ -331,9 +335,10 @@ class MusicQuizController(
 
         updateScoreLivesUI()
 
+        val session = gameSession
         handler.postDelayed({
-            // Not after the game ended in the meantime (for example by the sleep timer)
-            if (layoutQuiz.visibility != View.VISIBLE || currentScreenMode != MODE_GAME) return@postDelayed
+            // Not after the game ended in the meantime (for example by the sleep timer), also when a new one started
+            if (layoutQuiz.visibility != View.VISIBLE || currentScreenMode != MODE_GAME || session != gameSession) return@postDelayed
             if (engine.isGameOver) {
                 showGameOver()
             } else if (engine.isRoundComplete()) {
