@@ -13,6 +13,8 @@ import android.view.KeyEvent
 import com.themoon.y1.DeviceModel
 import com.themoon.y1.MainActivity
 import com.themoon.y1.Prefs
+import com.themoon.y1.games.WheelGeometry
+import com.themoon.y1.games.WheelPads
 import com.themoon.y1.games.WheelSensor
 import java.io.File
 import java.io.FileOutputStream
@@ -21,9 +23,11 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * The Y2 wheel from its touch pads (the controller's test mode, /proc/tpd_testAdcCh, as the games use it) instead of
- * its 9 step keys a turn. Settings → Controls → Wheel Mode: Classic (the step keys), Smooth (10 rows a turn, the
- * default) or Quick (15 rows a turn). A turn moves the same rows in all menus and lists, with no speed-up: the letter
+ * The wheel from its touch pads (the controller's test mode, /proc/tpd_testAdcCh, as the games use it) instead of
+ * its step keys. Settings → Controls → Wheel Mode: Classic (the step keys), Smooth (the default) or Quick; the rows a
+ * turn come from [WheelPads.geometry]: Y2 9, 10 and 15 (15 pads), Y1 8, 8 and 16 (8 pads). On the Y1 the file comes
+ * from the Classy ROM (a kernel module and the Classy wheel firmware); there the controller keeps its step keys in the
+ * test mode, and [filterKey] drops them while the thumb is on the pads. A turn moves the same rows in all menus and lists, with no speed-up: the letter
  * jump is the fast way through a long list. A value ([WheelKind.VALUE]: volume, sliders, Cover Flow, pages) and the
  * letters ([WheelKind.LETTERS]) get 10 steps a turn.
  *
@@ -49,24 +53,18 @@ object PadWheel {
     val MODE_LABELS = arrayOf("Classic", "Smooth", "Quick")
 
     /**
-     * Rows a turn for each mode (Classic: the 9 step keys). The pads give 30 positions a turn, so only a rate that
-     * divides 30 gives the same turn for each row: with 20, two rows came close together at each third position.
+     * Rows a turn for each mode ([WheelGeometry.perTurn]; Classic: the step keys). Only a rate that divides the
+     * positions gives the same turn for each row: on the Y2 (30 positions) with 20, two rows came close together at
+     * each third position.
      */
-    private val PER_TURN = intArrayOf(9, 10, 15)
+    private val PER_TURN: IntArray get() = WheelPads.geometry.perTurn
     const val DEFAULT_MODE = 1
-
-    /** Positions for each step of a value and of the letters: 10 a turn. */
-    private const val VALUE_POSITIONS = 3
 
     /** No thumb: a short spike of the wheel's own key must be seen (re-arm check); the chip updates every 8–10 ms. */
     private const val IDLE_POLL_MS = 8L
     private const val TOUCH_POLL_MS = 4L
     private const val TICK_MS = 250L
     private const val HOLD_MS = 120L
-    /** Travel (positions) before the first move of a touch. */
-    private const val SLOP_POSITIONS = 2
-    /** A position change of more than this between two reads is another finger, after a read with no pad. */
-    private const val JUMP_POSITIONS = 4
     /** The fastest thumb (turns a second): after a longer read gap (a GC pause) the jump limit grows with the gap. */
     private const val MAX_TURNS_PER_SECOND = 4.0
     private const val LIFT_MS = 60L
@@ -166,8 +164,11 @@ object PadWheel {
      */
     val stepMayWrap: Boolean get() = !sending || sendingMayWrap
 
-    /** True on a Y2 with the pad test mode: Settings shows Wheel Mode. */
-    fun isSupported(): Boolean = DeviceModel.isY2(Build.MODEL) && TEST_MODE.exists()
+    /** True on a Y2, or a Y1 with the Classy ROM's wheel kit, with the pad test mode: Settings shows Wheel Mode. */
+    fun isSupported(): Boolean = (DeviceModel.isY2(Build.MODEL) || DeviceModel.isY1(Build.MODEL)) && TEST_MODE.exists()
+
+    /** True on a Y1 without the pad test mode (an older ROM, or only the app updated): Settings tells how to get it. */
+    fun needsFirmware(): Boolean = DeviceModel.isY1(Build.MODEL) && !TEST_MODE.exists()
 
     fun attach(activity: MainActivity) {
         this.activity = activity
@@ -282,6 +283,7 @@ object PadWheel {
     private fun poll() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         PadDecoder.prepare()
+        val geometry = WheelPads.geometry
         val file = try {
             RandomAccessFile(TEST_MODE, "r")
         } catch (_: Exception) {
@@ -348,8 +350,9 @@ object PadWheel {
                         val gap = now - lastReadMs
                         val d = PadDecoder.shortest(raw, pos)
                         // A longer read gap (a GC pause also stops this thread) allows a longer real move
-                        val limit = if (afterZero) JUMP_POSITIONS
-                        else max(JUMP_POSITIONS, (MAX_TURNS_PER_SECOND * PadDecoder.POSITIONS * gap / 1000.0).toInt())
+                        val jump = geometry.jumpPositions
+                        val limit = if (afterZero) jump
+                        else max(jump, (MAX_TURNS_PER_SECOND * PadDecoder.POSITIONS * gap / 1000.0).toInt())
                         raw = pos
                         if (abs(d) > limit) {
                             // Another finger (or the thumb came back somewhere else): follow it from here, with no move
@@ -385,7 +388,7 @@ object PadWheel {
                         pending = 0
                         touch++
                     } else {
-                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= SLOP_POSITIONS) released = true
+                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions) released = true
                         if (released && held != 0) {
                             if (pending == pendingMs.size) pending-- // cannot happen at 4 ms polls; keep the newest
                             pendingMs[pending] = now
@@ -456,7 +459,7 @@ object PadWheel {
             rows.reset()
             lastKind = kind
         }
-        val k = if (kind == WheelKind.LIST) PadDecoder.POSITIONS / PER_TURN[mode(a)] else VALUE_POSITIONS
+        val k = if (kind == WheelKind.LIST) PadDecoder.POSITIONS / PER_TURN[mode(a)] else WheelPads.geometry.valuePositions
         val n = rows.add(positions, k).coerceIn(-MAX_BATCH_ROWS, MAX_BATCH_ROWS)
         val delta = Integer.signum(n)
         repeat(abs(n)) {

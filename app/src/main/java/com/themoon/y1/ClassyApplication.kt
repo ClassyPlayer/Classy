@@ -23,6 +23,8 @@ class ClassyApplication : MultiDexApplication() {
 
     override fun onCreate() {
         super.onCreate()
+        // The wheel pads of this player (Y1: 8, Y2: 15), for Wheel Mode and the games
+        com.themoon.y1.games.WheelPads.useFor(Build.MODEL)
         appContext = applicationContext
         installConscrypt()
         com.themoon.y1.battery.BatteryGuard.start(this)

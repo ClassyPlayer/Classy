@@ -6,10 +6,11 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /**
- * The Y2 wheel as a position sensor, for the games ([WheelTracker] turns its pad masks into [GameInput]).
+ * The wheel as a position sensor, for the games ([WheelTracker] turns its pad masks into [GameInput]).
  *
- * The wheel controller has a test mode, switched by the kernel's /proc/tpd_testAdcCh (writable by every app): it
- * then reports which of its 15 touch pads a finger covers, instead of scroll steps. While it is on:
+ * The wheel controller has a test mode, switched by the kernel's /proc/tpd_testAdcCh (writable by every app; on the Y1
+ * from the Classy ROM's kernel module): it then reports which of its touch pads ([WheelPads.geometry]: Y2 15, Y1 8) a
+ * finger covers. While it is on (Y2; the Y1 keeps its step keys, and the game drops them too):
  * - the wheel sends no steps (the app's lists do not scroll): [stop] it before a menu of the app;
  * - every change of the mask repeats the last step key (DPAD_LEFT / DPAD_RIGHT): the game drops those keys;
  * - a screen-on puts the controller back to steps (the kernel's resume): [start] it again after the screen was off.
