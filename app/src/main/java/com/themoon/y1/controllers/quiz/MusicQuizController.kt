@@ -160,9 +160,13 @@ class MusicQuizController(
     /** A grey row that the wheel skips. */
     private fun disabled(label: String) = RowSpec(label, RowLook.MENU, enabled = false)
 
-    /** The sleep timer ended: the clip stops (the quiz has its own gain, which the pause of the music does not reach). */
+    /**
+     * The sleep timer ended: the clip stops (the quiz has its own gain, which the pause of the music does not reach),
+     * and a running game goes back to the start screen, so its countdown and next question start no new clip.
+     */
     fun stopClipForSleepTimer() {
         engine.stopPreview()
+        if (currentScreenMode == MODE_GAME && layoutQuiz.visibility == View.VISIBLE) showStartHub()
     }
 
     fun showStartHub() {
@@ -328,7 +332,8 @@ class MusicQuizController(
         updateScoreLivesUI()
 
         handler.postDelayed({
-            if (layoutQuiz.visibility != View.VISIBLE) return@postDelayed
+            // Not after the game ended in the meantime (for example by the sleep timer)
+            if (layoutQuiz.visibility != View.VISIBLE || currentScreenMode != MODE_GAME) return@postDelayed
             if (engine.isGameOver) {
                 showGameOver()
             } else if (engine.isRoundComplete()) {

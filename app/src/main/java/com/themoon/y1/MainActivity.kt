@@ -918,6 +918,13 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
         val maxIndex = try { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } catch (_: Exception) { return }
         val delta = VolumeSteps.stepFromIndexChange(prevIndex, newIndex, lastTargetVolume, maxIndex)
         if (delta == 0) return
+        if (com.themoon.y1.managers.SleepTimer.onUserKey()) {
+            // The key stops the sleep timer's fade and does nothing else: the index goes back, the step stays
+            setVolumeLevel(currentVirtualVolume.coerceAtLeast(0), showOverlay = false)
+            if (isFakeScreenOff) wakeFromFakeScreenOff()
+            Notice.show(this, t("Sleep timer cancelled"))
+            return
+        }
         android.util.Log.d("VolumeKeys", "Android volume key (screen off): music index $prevIndex -> $newIndex, one step " +
             if (delta > 0) "up" else "down")
         adjustVolume(delta > 0)
@@ -1652,7 +1659,10 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
                 com.themoon.y1.managers.SleepTimer.onUserKey()) {
                 sleepTimerMediaKey = event.keyCode
-                instance?.let { Notice.show(it, it.t("Sleep timer cancelled")) }
+                instance?.let {
+                    if (it.isFakeScreenOff) it.wakeFromFakeScreenOff()
+                    Notice.show(it, it.t("Sleep timer cancelled"))
+                }
                 return
             }
             val router = com.themoon.y1.navigation.InputRouter.getInstance()

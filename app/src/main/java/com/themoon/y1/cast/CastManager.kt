@@ -115,6 +115,8 @@ object CastManager {
     fun stop(stopRemote: Boolean = true, reason: String? = null) {
         val d = device ?: return
         val r = renderer
+        // A sleep timer fade: the speaker gets its volume back before the link closes
+        val fadeVolume = fadeBase.also { fadeBase = null }
         session++
         device = null
         renderer = null
@@ -126,6 +128,7 @@ object CastManager {
         log("stop", JSONObject().put("device", d.id).put("reason", reason ?: "user"))
         if (reason != null) notice("${d.name}: ${localize(reason)}", error = true)
         workerHandler().post {
+            if (fadeVolume != null) try { r?.setVolume(fadeVolume) } catch (e: Exception) { Log.w(TAG, "volume: $e") }
             if (stopRemote) try { r?.stop() } catch (e: Exception) { Log.w(TAG, "stop: $e") }
             try { r?.close() } catch (_: Exception) {}
             if (device == null) {
