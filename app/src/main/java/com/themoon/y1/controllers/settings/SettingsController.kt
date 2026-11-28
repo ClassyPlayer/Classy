@@ -223,7 +223,7 @@ class SettingsController(
         SettingsGroup("Menus", listOf(
             action("Main Menu Items") { openPage("MainMenuItems") },
             action("Music Menu Items") { openPage("MusicMenuItems") },
-            toggle("Group Albums", Prefs.GROUP_ALBUMS_BY_ARTIST, { localize(if (it) "By Title and Artist" else "By Title") }) {
+            toggle("Group Albums", Prefs.GROUP_ALBUMS_BY_ARTIST, { localize(if (it) "Title + Artist" else "Title") }) {
                 applyAlbumGrouping()
             },
             // Which albums Cover Flow shows: without the singles and EPs (issue #140). Albums and Artists keep them
@@ -257,7 +257,7 @@ class SettingsController(
             // The iPod letter jump: a fast wheel turn in an A–Z list or Cover Flow goes letter by letter (LetterJump)
             toggle("Letter Jump", Prefs.LETTER_JUMP),
             // How fast the turn must be (High: a slower turn starts it). Grey, and the wheel skips it, while Letter Jump is off
-            cycle("Letter Jump Sensitivity", Prefs.LETTER_JUMP_SENSITIVITY, LetterJump.Sensitivity.LABELS,
+            cycle("Letter Jump Speed", Prefs.LETTER_JUMP_SENSITIVITY, LetterJump.Sensitivity.LABELS,
                 { LetterJump.Sensitivity.of(it).ordinal }, enabled = { Prefs.LETTER_JUMP.get(prefs) }),
             toggle("Screen-Off Control", Prefs.SCREEN_OFF_CONTROL),
             toggle("Double-Click to Favorite", Prefs.DOUBLE_CLICK_FAVORITE),
@@ -280,7 +280,7 @@ class SettingsController(
             action("Battery") { openPage(BATTERY_USAGE) },
         ), direct = true),
         SettingsGroup("Library", listOf(
-            toggle("Audiobook Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
+            toggle("Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
             action("Clear Album Art & Info") {
                 ActionScreens.open(confirmScreen(
                     localize("Clear Album Art & Info"),
@@ -290,8 +290,8 @@ class SettingsController(
             },
             action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
             action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },
-            toggle("No Duplicates in Playlists", Prefs.PLAYLIST_NO_DUPLICATES),
-            toggle("Sync Scrobbles to Last.fm", { scrobbler().isEnabled() }, { scrobbler().setEnabled(it) }),
+            toggle("No Playlist Duplicates", Prefs.PLAYLIST_NO_DUPLICATES),
+            toggle("Scrobble to Last.fm", { scrobbler().isEnabled() }, { scrobbler().setEnabled(it) }),
             action("Last.fm Account", { lastFmAccountText() }, opens = true) { openLastFmAccount() },
         )),
         SettingsGroup("Date & Time", listOf(

@@ -56,11 +56,11 @@ class SettingsSpecTest {
                 "Menus" to listOf("Main Menu Items", "Music Menu Items", "Group Albums", "Cover Flow"),
                 "Controls" to listOf(
                     "Button Sound", "Click Volume", "Button Vibration", "Vibration Strength", "Wheel Mode", "Wheel Loop Scroll",
-                    "List Glide", "Letter Jump", "Letter Jump Sensitivity", "Screen-Off Control", "Double-Click to Favorite", "Hold Back for Now Playing"
+                    "List Glide", "Letter Jump", "Letter Jump Speed", "Screen-Off Control", "Double-Click to Favorite", "Hold Back for Now Playing"
                 ),
                 "Connectivity" to listOf("Bluetooth", "Wi-Fi", "Web Server", "Auto USB Drive", "Use as USB Drive"),
                 "Battery" to listOf("Battery"),
-                "Library" to listOf("Audiobook Series Cover Flow", "Clear Album Art & Info", "Jellyfin Sync", "WebDAV Sync", "No Duplicates in Playlists", "Sync Scrobbles to Last.fm", "Last.fm Account"),
+                "Library" to listOf("Series Cover Flow", "Clear Album Art & Info", "Jellyfin Sync", "WebDAV Sync", "No Playlist Duplicates", "Scrobble to Last.fm", "Last.fm Account"),
                 "Date & Time" to listOf("Date & Time"),
                 "General" to listOf(
                     "Language", "Export Settings", "Import Settings", "Power", "Reset Settings"

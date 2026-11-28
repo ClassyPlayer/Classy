@@ -13,7 +13,7 @@ import java.util.Locale
 object LetterJump {
 
     /**
-     * Settings → Controls → Letter Jump Sensitivity: how fast a wheel turn must be to start letter mode. A step is
+     * Settings → Controls → Letter Jump Speed: how fast a wheel turn must be to start letter mode. A step is
      * fast when it and the [steps] - 1 steps before it turn the same way, each at most [gapMs] apart. With the Y2 pad
      * wheel ([PadWheel]), a step is fast when the wheel turns at [padTurnsPerSecond] or more.
      */
