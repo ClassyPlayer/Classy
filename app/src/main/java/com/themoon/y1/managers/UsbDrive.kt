@@ -1,7 +1,7 @@
 package com.themoon.y1.managers
 
 /**
- * Settings → Connectivity → USB Drive: what a USB cable plug to a computer does with the microSD card, as the iPod's
+ * Settings → Connectivity → Auto USB Drive: what a USB cable plug to a computer does with the microSD card, as the iPod's
  * "Enable disk use" setting. With a cable in, the computer always sees the Y2 as a media device (MTP); only the card
  * can be lent as a USB drive. [ASK] shows the question (only with a card that can be lent), [ALWAYS] lends the card
  * at once, [NEVER] does nothing.

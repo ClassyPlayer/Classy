@@ -58,12 +58,12 @@ class SettingsSpecTest {
                     "Button Sound", "Click Volume", "Button Vibration", "Vibration Strength", "Wheel Mode", "Wheel Loop Scroll",
                     "List Glide", "Letter Jump", "Letter Jump Sensitivity", "Screen-Off Control", "Double-Click to Favorite", "Hold Back for Now Playing"
                 ),
-                "Connectivity" to listOf("Bluetooth", "Wi-Fi", "Web Server", "USB Drive", "Use as USB Drive"),
+                "Connectivity" to listOf("Bluetooth", "Wi-Fi", "Web Server", "Auto USB Drive", "Use as USB Drive"),
                 "Battery" to listOf("Battery"),
                 "Library" to listOf("Audiobook Series Cover Flow", "Clear Album Art & Info", "Jellyfin Sync", "WebDAV Sync", "No Duplicates in Playlists", "Sync Scrobbles to Last.fm", "Last.fm Account"),
                 "Date & Time" to listOf("Date & Time"),
                 "General" to listOf(
-                    "Language", "Export Settings", "Import Settings", "Reset Settings", "Power"
+                    "Language", "Export Settings", "Import Settings", "Power", "Reset Settings"
                 ),
                 "About" to listOf("Software Version", "Update Channel", "Check for Updates", "Library & Storage", "Legal"),
                 "Developer" to listOf("Developer Options", "Wireless ADB", "Wheel Test"),

@@ -132,7 +132,7 @@ class SettingsController(
         /** Backlight Timer is the one screen timer: it also sets Android's SCREEN_OFF_TIMEOUT (see BacklightTimer). */
         val BACKLIGHT_TIMER_LABELS = com.themoon.y1.managers.BacklightTimer.LABELS
         val VIBE_STRENGTH_NAMES = com.themoon.y1.managers.ButtonVibration.LABELS
-        val SPEED_LABELS = arrayOf("1.0x (Normal)", "1.2x (Fast)", "1.5x (Faster)", "2.0x (Very Fast)")
+        val SPEED_LABELS = arrayOf("1.0x", "1.2x", "1.5x", "2.0x")
         val SPEED_VALUES = floatArrayOf(1.0f, 1.2f, 1.5f, 2.0f)
 
         // Common IANA zones covering the main UTC offsets, short enough to scroll with the wheel
@@ -221,8 +221,8 @@ class SettingsController(
             toggle("Fill Video Screen", Prefs.VIDEO_FILL),
         )),
         SettingsGroup("Menus", listOf(
-            action("Main Menu Items", { localize("Edit") }, opens = true) { openPage("MainMenuItems") },
-            action("Music Menu Items", { localize("Edit") }, opens = true) { openPage("MusicMenuItems") },
+            action("Main Menu Items") { openPage("MainMenuItems") },
+            action("Music Menu Items") { openPage("MusicMenuItems") },
             toggle("Group Albums", Prefs.GROUP_ALBUMS_BY_ARTIST, { localize(if (it) "By Title and Artist" else "By Title") }) {
                 applyAlbumGrouping()
             },
@@ -234,7 +234,9 @@ class SettingsController(
         // The rows that change the click sound or vibration give the click after the change: it plays the new value
         SettingsGroup("Controls", listOf(
             toggle("Button Sound", Prefs.BUTTON_SOUND, feedbackAfter = true) { applySoundSetting() },
-            cycle("Click Volume", Prefs.CLICK_VOLUME, ClickVolume.LABELS, ClickVolume::validLevel, feedbackAfter = true),
+            // Grey, and the wheel skips it, while Button Sound is off
+            cycle("Click Volume", Prefs.CLICK_VOLUME, ClickVolume.LABELS, ClickVolume::validLevel,
+                enabled = { Prefs.BUTTON_SOUND.get(prefs) }, feedbackAfter = true),
             toggle("Button Vibration", Prefs.VIBRATE, feedbackAfter = true) {
                 // Always off, as in MainActivity: else Android also vibrates on each key press
                 try {
@@ -266,7 +268,7 @@ class SettingsController(
             action("Wi-Fi") { onNavigateToScreen(MainActivity.STATE_WIFI) },
             action("Web Server") { onNavigateToScreen(MainActivity.STATE_WEBSERVER) },
             // What a cable plug to a computer does with the microSD card: the question, a USB drive at once, or nothing
-            action("USB Drive", { localize(UsbDrive.LABELS[usbDrive()]) }, opens = true) { openPage("UsbDrive") },
+            cycle("Auto USB Drive", Prefs.USB_DRIVE, UsbDrive.LABELS, UsbDrive::normalize),
             // Only while a computer is connected (without a card, the share gives the notice No microSD card.)
             action("Use as USB Drive", visible = { mainActivity?.usbStorageManager?.isComputerConnected == true }) {
                 mainActivity?.startUsbStorage()
@@ -300,8 +302,11 @@ class SettingsController(
         ), direct = true),
         SettingsGroup("General", listOf(
             action("Language", { LanguageNames.of(LanguageManager.getInstance(activity).currentLangFileName) }, opens = true) { openPage("Language") },
-            action("Export Settings") { SettingsBackupUi.exportSettings(activity, localize) },
+            // It acts at once (no arrow)
+            action("Export Settings", opens = false) { SettingsBackupUi.exportSettings(activity, localize) },
             action("Import Settings") { SettingsBackupUi.confirmImport(activity, localize) },
+            // The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off), as a long press of the Power button opens it
+            action("Power") { mainActivity?.showPowerMenu() },
             action("Reset Settings") {
                 ActionScreens.open(confirmScreen(
                     localize("Reset All Settings"),
@@ -309,8 +314,6 @@ class SettingsController(
                     localize("Reset")
                 ) { resetAllAppSettings() })
             },
-            // The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off), as a long press of the Power button opens it
-            action("Power") { mainActivity?.showPowerMenu() },
         )),
         // The player and the app, as About on Android: 7 quick pushes on Software Version turn on Developer
         SettingsGroup("About", listOf(
@@ -366,7 +369,6 @@ class SettingsController(
                 }
                 "TimeZone" -> return timeZoneList()
                 "VolumeLimit" -> return volumeLimitList()
-                "UsbDrive" -> return usbDriveList()
                 "Legal" -> return legalSpec()
                 "WheelTest" -> return ListSpec(localize("Wheel Test"),
                     listOf(RowSpec("wheel", RowLook.CUSTOM, view = com.themoon.y1.views.WheelTestView(activity))))
@@ -463,7 +465,6 @@ class SettingsController(
 
     private fun setSpeed(index: Int) {
         AudioPlayerManager.getInstance().setPlaybackSpeed(SPEED_VALUES[index])
-        Notice.show(activity, localize("Speed set to ") + localize(SPEED_LABELS[index]))
     }
 
     private fun scrobbler() = LastFmScrobbler.getInstance(activity)
@@ -630,7 +631,7 @@ class SettingsController(
                     mainActivity?.changeTheme(theme.name)
                 }
             }
-        return rows.valueList(localize("Theme"), values, focus = Focus.FIRST)
+        return rows.valueList(localize("Theme"), values)
     }
 
     /** Volume Limit: the loudest volume step (1..30, see VolumeSteps), or Off. */
@@ -644,17 +645,6 @@ class SettingsController(
             }
         }, view = ::centredRow)
     }
-
-    private fun usbDrive(): Int = UsbDrive.normalize(Prefs.USB_DRIVE.get(prefs))
-
-    /** USB Drive: Ask, Always or Never. */
-    private fun usbDriveList(): ListSpec =
-        rows.valueList(localize("USB Drive"), UsbDrive.LABELS.mapIndexed { value, label ->
-            SettingValue(localize(label), value == usbDrive()) {
-                Prefs.USB_DRIVE.set(prefs, value)
-                onNavigateBack()
-            }
-        })
 
     private fun centredRow(text: String): View = ListItemViewFactory.createListButtonSimple(activity, text).apply { gravity = Gravity.CENTER }
 
@@ -944,9 +934,10 @@ class SettingsController(
      */
     private val coverFlowRows: List<SettingRow> by lazy { with(rows) { listOf(
         toggle("Show Singles", Prefs.COVER_FLOW_SINGLES) { mainActivity?.rebuildUniqueAlbumList() },
-        toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
+        // Under Show Singles, which makes it grey
         cycle("Untagged Singles", Prefs.COVER_FLOW_UNTAGGED_SINGLES, CoverFlowAlbums.UNTAGGED_SINGLE_LABELS, CoverFlowAlbums::validUntaggedStep,
             enabled = { !Prefs.COVER_FLOW_SINGLES.get(prefs) }) { mainActivity?.rebuildUniqueAlbumList() },
+        toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
     ) } }
 
     /** Reads Group Albums and rebuilds the album lists, so the next Albums or Cover Flow screen uses it. */

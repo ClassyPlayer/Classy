@@ -29,7 +29,7 @@ object ReaderSettings {
     private val FONT_LABELS = arrayOf("Theme", "Serif", "Sans")
     private val WHEEL_LABELS = arrayOf("Pages", "Lines")
 
-    /** The rows, in the order of both lists. Wheel Clicks per Page shows only while the wheel turns pages. */
+    /** The rows, in the order of both lists. Wheel Clicks per Page is grey (the wheel skips it) while the wheel turns lines. */
     fun rows(r: SettingRows, prefs: SharedPreferences): List<SettingRow> = listOf(
         r.cycle("Page Colours", Prefs.READER_COLORS, COLOR_LABELS),
         r.cycle("Font Size", { index(Prefs.READER_FONT_SIZE.get(prefs), FONT_SIZES.size, 2) }, { Prefs.READER_FONT_SIZE.set(prefs, it) },
@@ -39,8 +39,8 @@ object ReaderSettings {
         r.cycle("Font", Prefs.READER_FONT, FONT_LABELS),
         r.cycle("Wheel", Prefs.READER_WHEEL_MODE, WHEEL_LABELS),
         r.cycle("Wheel Clicks per Page", { index(Prefs.READER_WHEEL_CLICKS.get(prefs), WHEEL_CLICKS.size, 1) },
-            { Prefs.READER_WHEEL_CLICKS.set(prefs, it) }, Array(WHEEL_CLICKS.size) { WHEEL_CLICKS[it].toString() })
-            .let { row -> SettingRow(row.label, { Prefs.READER_WHEEL_MODE.get(prefs) == WHEEL_PAGES }, row.make) },
+            { Prefs.READER_WHEEL_CLICKS.set(prefs, it) }, Array(WHEEL_CLICKS.size) { WHEEL_CLICKS[it].toString() },
+            enabled = { Prefs.READER_WHEEL_MODE.get(prefs) == WHEEL_PAGES }),
         r.toggle("Keep Screen On", Prefs.READER_KEEP_SCREEN_ON),
     )
 
