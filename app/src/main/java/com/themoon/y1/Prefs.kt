@@ -146,7 +146,7 @@ object Prefs {
     val PHOTOS_TRANSITION = add(IntPref("photos_transition", 1, PrefGroup.DISPLAY, resettable = true))
 
     // --- Books (the reader: Settings → Books, and Reader Settings in a book) ---
-    /** Page Colours: 0 = Follow System (the Classy theme), 1 = Light, 2 = Dark ([com.themoon.y1.controllers.books.ReaderSettings]). */
+    /** Page Colors: 0 = Theme (the Classy theme), 1 = Light, 2 = Dark ([com.themoon.y1.controllers.books.ReaderSettings]). */
     val READER_COLORS = add(IntPref("reader_colors", 0, PrefGroup.DISPLAY, resettable = true))
     /** Index in ReaderSettings.FONT_SIZES. */
     val READER_FONT_SIZE = add(IntPref("reader_font_size", 2, PrefGroup.DISPLAY, resettable = true))

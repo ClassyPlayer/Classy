@@ -24,20 +24,20 @@ object ReaderSettings {
     const val WHEEL_PAGES = 0
     const val WHEEL_LINES = 1
 
-    private val COLOR_LABELS = arrayOf("Follow System", "Light", "Dark")
+    private val COLOR_LABELS = arrayOf("Theme", "Light", "Dark")
     private val SPACING_LABELS = arrayOf("1.0", "1.15", "1.3")
     private val FONT_LABELS = arrayOf("Theme", "Serif", "Sans")
     private val WHEEL_LABELS = arrayOf("Pages", "Lines")
 
     /** The rows, in the order of both lists. Wheel Clicks per Page is grey (the wheel skips it) while the wheel turns lines. */
     fun rows(r: SettingRows, prefs: SharedPreferences): List<SettingRow> = listOf(
-        r.cycle("Page Colours", Prefs.READER_COLORS, COLOR_LABELS),
+        r.cycle("Page Colors", Prefs.READER_COLORS, COLOR_LABELS),
         r.cycle("Font Size", { index(Prefs.READER_FONT_SIZE.get(prefs), FONT_SIZES.size, 2) }, { Prefs.READER_FONT_SIZE.set(prefs, it) },
             Array(FONT_SIZES.size) { FONT_SIZES[it].toString() }),
         r.cycle("Line Spacing", { index(Prefs.READER_LINE_SPACING.get(prefs), LINE_SPACINGS.size, 1) }, { Prefs.READER_LINE_SPACING.set(prefs, it) },
             SPACING_LABELS),
         r.cycle("Font", Prefs.READER_FONT, FONT_LABELS),
-        r.cycle("Wheel", Prefs.READER_WHEEL_MODE, WHEEL_LABELS),
+        r.cycle("Wheel Scrolls", Prefs.READER_WHEEL_MODE, WHEEL_LABELS),
         r.cycle("Wheel Clicks per Page", { index(Prefs.READER_WHEEL_CLICKS.get(prefs), WHEEL_CLICKS.size, 1) },
             { Prefs.READER_WHEEL_CLICKS.set(prefs, it) }, Array(WHEEL_CLICKS.size) { WHEEL_CLICKS[it].toString() },
             enabled = { Prefs.READER_WHEEL_MODE.get(prefs) == WHEEL_PAGES }),
@@ -69,7 +69,7 @@ object ReaderSettings {
 }
 
 /**
- * The page colours. "Follow System" follows the Classy theme (Android 4.4 has no dark mode): Classic Light gives a
+ * The page colors. "Theme" follows the Classy theme (Android 4.4 has no dark mode): Classic Light gives a
  * light page, Classic Dark a dark one.
  */
 object ReaderColors {

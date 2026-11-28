@@ -48,9 +48,9 @@ class SettingsSpecTest {
             listOf(
                 "Playback" to listOf("Shuffle", "Repeat", "Previous Restarts Song", "EQ", "Sound Check", "Mono Audio", "Volume Limit", "Playback Speed", "After Sleep Timer"),
                 "Display" to listOf("Brightness", "Backlight"),
-                "Now Playing" to listOf("Spectrum", "Total Time", "Lyrics", "Lyrics Keep Screen On", "Cover Tilt"),
+                "Now Playing" to listOf("Spectrum", "Total Time", "Lyrics Script", "Lyrics Keep Screen On", "Cover Tilt"),
                 "Photos" to listOf("Time Per Slide", "Repeat Slideshow", "Shuffle Photos", "Transitions"),
-                "Books" to listOf("Page Colours", "Font Size", "Line Spacing", "Font", "Wheel", "Wheel Clicks per Page", "Keep Screen On"),
+                "Books" to listOf("Page Colors", "Font Size", "Line Spacing", "Font", "Wheel Scrolls", "Wheel Clicks per Page", "Keep Screen On"),
                 "Status Bar" to listOf("Clock", "Battery Icon", "Battery Percentage"),
                 "Appearance" to listOf("Theme", "Toggle Style", "List Edges", "Menu Cover Motion", "Fill Video Screen"),
                 "Menus" to listOf("Main Menu Items", "Music Menu Items", "Group Albums", "Cover Flow"),

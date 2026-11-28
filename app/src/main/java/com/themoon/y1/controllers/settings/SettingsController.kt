@@ -194,8 +194,8 @@ class SettingsController(
         SettingsGroup("Now Playing", listOf(
             toggle("Spectrum", { mainActivity?.isVisualizerShowing == true }, { mainActivity?.toggleVisualizer() }),
             toggle("Total Time", Prefs.TOTAL_TIME),
-            // Original (native script), Romanised (pinyin, romaji) or both lines, for songs with a .romanised.lrc file
-            cycle("Lyrics", Prefs.LYRICS_SCRIPT, Array(3) { LyricsScript.label(it) }, LyricsScript::normalize),
+            // Original (native script), Romanized (pinyin, romaji) or both lines, for songs with a .romanised.lrc file
+            cycle("Lyrics Script", Prefs.LYRICS_SCRIPT, Array(3) { LyricsScript.label(it) }, LyricsScript::normalize),
             // The screen stays on while the lyrics show on Now Playing and music plays (LyricsKeepScreenOn)
             toggle("Lyrics Keep Screen On", Prefs.LYRICS_KEEP_SCREEN_ON),
             toggle("Cover Tilt", Prefs.ALBUM_TILT) { applyAlbumTiltSetting() },
