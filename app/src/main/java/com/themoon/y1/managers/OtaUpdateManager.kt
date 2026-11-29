@@ -358,7 +358,7 @@ class OtaUpdateManager(
             e is UpdateChannel.NoManifestException && channel == UpdateChannel.STABLE -> ActionScreens.Spec(
                 localize("No Update for This Player"),
                 listOf(localize("There is no stable version for this player yet."),
-                    localize("To get updates now, set System Update → Update Channel to Beta."))
+                    localize("To get updates now, set About → Update Channel to Beta."))
             )
             e is UpdateChannel.NoManifestException -> ActionScreens.Spec(
                 localize("No Update for This Player"),

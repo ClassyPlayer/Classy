@@ -52,26 +52,41 @@ class WheelTestView(context: Context) : View(context) {
         }
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
+    override fun onDetachedFromWindow() {
+        stop()
+        super.onDetachedFromWindow()
+    }
+
+    /**
+     * Also at the attach (View.dispatchAttachedToWindow). The page goes out of view (screen off, another app) and comes
+     * back: no reads and no own test mode meanwhile.
+     */
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) start() else stop()
+    }
+
+    private fun start() {
+        if (input != null) return
         if (file.exists() && !PadWheel.isActive) ownTestMode = write(true)
         input = try {
             RandomAccessFile(file, "r")
         } catch (_: Exception) {
             null
         }
+        removeCallbacks(poll)
         post(poll)
     }
 
-    override fun onDetachedFromWindow() {
+    private fun stop() {
         removeCallbacks(poll)
         try {
             input?.close()
         } catch (_: Exception) {}
         input = null
-        if (ownTestMode) write(false)
+        // When the pad wheel started meanwhile, the test mode is its own now
+        if (ownTestMode && !PadWheel.isActive) write(false)
         ownTestMode = false
-        super.onDetachedFromWindow()
     }
 
     private fun write(on: Boolean): Boolean = try {
