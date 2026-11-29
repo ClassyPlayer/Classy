@@ -108,6 +108,10 @@ class WheelTestView(context: Context) : View(context) {
         // When the pad wheel started meanwhile, the test mode is its own now
         if (ownTestMode && !PadWheel.isActive) write(false)
         ownTestMode = false
+        // A touch after the return is a new touch
+        mask = 0
+        position = PadDecoder.NONE
+        travel = 0
     }
 
     private fun write(on: Boolean): Boolean = try {
