@@ -44,6 +44,7 @@ open class MigrationManager {
         registerMigration(Migration003MigrateVideoDirectories())
         registerMigration(Migration011BootScreen())
         registerMigration(Migration014MovePlaylistsFolder())
+        registerMigration(Migration022WheelModules())
     }
 
     /**
