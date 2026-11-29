@@ -81,4 +81,8 @@ When rebuilding `rom.zip`, use `logo_classy.bin` in place of `logo.bin` from the
 
 ## `y1_testadc.ko` + `y1_wheelfw.ko` — Y1 wheel pads
 
-Kernel modules for the stock Y1 kernel (type A and B), built by [`tools/y1_wheel/build.sh`](../y1_wheel/build.sh) from the sources in that folder (see its README). `scripts/build-rom.sh a|b` checks their hashes (`Y1_TESTADC_SHA256`, `Y1_WHEELFW_SHA256`), installs them in `/system/lib/modules` (root:root 644) and loads them from `install-recovery.sh`; the audit fails if they are not there. The Y2 ROM does not have them (its kernel has the pad mask).
+Kernel modules for the stock Y1 kernel (type A and B), built by [`tools/wheel_kmod/build.sh y1`](../wheel_kmod/build.sh) from the sources in [`tools/y1_wheel`](../y1_wheel) (see its README). `scripts/build-rom.sh a|b` checks their hashes (`Y1_TESTADC_SHA256`, `Y1_WHEELFW_SHA256`), installs them in `/system/lib/modules` (root:root 644) and loads them from `install-recovery.sh`; the audit fails if they are not there. The Y2 ROM does not have them (its kernel has the pad mask).
+
+## `y2_wheelangle.ko` + `y2_wheelfw.ko` — Y2 wheel angle
+
+Kernel modules for the stock Y2 kernel, built by [`tools/wheel_kmod/build.sh y2`](../wheel_kmod/build.sh) from the sources in [`tools/y2_wheel`](../y2_wheel) (see its README). `scripts/build-rom.sh y2` checks their hashes (`Y2_WHEELANGLE_SHA256`, `Y2_WHEELFW_SHA256`), installs them in `/system/lib/modules` (root:root 644) and loads them from `install-recovery.sh`; the audit fails if they are not there.

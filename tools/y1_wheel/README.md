@@ -31,7 +31,7 @@ Type A and type B (firmware before 2.0.0) have the same firmware and tag.
 ## Build
 
 ```bash
-tools/y1_wheel/build.sh
+tools/wheel_kmod/build.sh y1
 ```
 
 Needs Docker. It builds the modules against Linux 3.4.5 (`vexpress_defconfig` + `y1_config`) with GCC 4.7 (Ubuntu 14.04,

@@ -35,10 +35,10 @@ a pad and about 13° at its edges: still finer than the 12° of the mask, and th
 ## Build
 
 ```bash
-tools/y2_wheel/build.sh
+tools/wheel_kmod/build.sh y2
 ```
 
-Needs Docker. As `tools/y1_wheel/build.sh` (the same image), but against Linux 3.4.67 (`vexpress_defconfig` +
+Needs Docker. As for the Y1 (the same script and image), but against Linux 3.4.67 (`vexpress_defconfig` +
 `y2_config`), into `tools/rom_assets/`; it checks the vermagic (`3.4.67 SMP preempt mod_unload ARMv7 `) and the size of
 `struct module` (0x13c; the stock kernel calls `init` at 0xbc and `exit` at 0x134). After a change, update
 `Y2_WHEELANGLE_SHA256` and `Y2_WHEELFW_SHA256` in `scripts/build-rom.sh`.
