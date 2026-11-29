@@ -18,7 +18,7 @@ build() {
     local src="$here/../${player}_wheel" mod="$work/$player" modules m
     modules="$(sed -n 's/^obj-m := //p' "$src/Makefile" | sed 's/\.o//g')"
     mkdir "$mod"
-    cp "$src"/Makefile "$src"/*.c "$src/${player}_config" "$mod"/
+    cp "$src"/Makefile "$src"/*.c "$src/${player}_config" "$here"/wheelfw_*.h "$mod"/
     docker run --rm --platform linux/amd64 -v "$volume:/k" -v "$mod:/mod" "$image" bash -euc "
         cd /k
         if [ ! -d linux-$kernel ]; then

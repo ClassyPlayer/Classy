@@ -49,11 +49,11 @@ BOOT_ANIMATION_SHA256="409d4708d60db5b438cc3a042980e901236328cc118f32f08f9338553
 # Y1 wheel pads: the kernel modules of tools/y1_wheel (build.sh), in tools/rom_assets
 Y1_WHEEL_MODULES="y1_testadc.ko y1_wheelfw.ko"
 Y1_TESTADC_SHA256="d28b74087240acddfeca38d5a761830ab63fd896a4ec5f226d19b9a4f5f872c3"
-Y1_WHEELFW_SHA256="dd55c46d9534035c780af406492921b5a86be316e6c892779d1729bdcf7bde5d"
+Y1_WHEELFW_SHA256="cc7b974ea201fa0177bfe61915099aaa944105e4d81afe2ffcd584e620ff0031"
 # Y2 wheel angle: the kernel modules of tools/y2_wheel (build.sh), in tools/rom_assets
 Y2_WHEEL_MODULES="y2_wheelangle.ko y2_wheelfw.ko"
 Y2_WHEELANGLE_SHA256="27e098086db62174ba85bfaa4cede71c21cccf3ad86e5ae7677b99790b3b7964"
-Y2_WHEELFW_SHA256="95933bbcf51d33a90d3cf66dc95d28f9a31e4fe49d032d7b2c73b0cbb7abb646"
+Y2_WHEELFW_SHA256="410c35dc33beb3b5ae5d82ebdd674e3366c684556d3e6e6ba9ca56d63106ef8c"
 
 usage() {
     cat >&2 <<EOF
