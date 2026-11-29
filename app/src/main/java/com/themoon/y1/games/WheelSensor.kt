@@ -1,14 +1,14 @@
 package com.themoon.y1.games
 
 import android.os.SystemClock
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
+import com.themoon.y1.navigation.PadSource
+import com.themoon.y1.navigation.WheelProc
 
 /**
- * The wheel as a position sensor, for the games ([WheelTracker] turns its pad masks into [GameInput]).
+ * The wheel as a position sensor, for the games ([WheelTracker] turns its positions into [GameInput]). The positions
+ * come from a [PadSource], as in the menus: the controller's angle when the player has it, else the pad mask.
  *
- * The wheel controller has a test mode, switched by the kernel's /proc/tpd_testAdcCh (writable by every app; on the Y1
+ * The wheel controller has a test mode, switched by the kernel's /proc/tpd_testAdcCh ([WheelProc.TEST_MODE]; on the Y1
  * from the Classy ROM's kernel module): it then reports which of its touch pads ([WheelPads.geometry]: Y2 15, Y1 8) a
  * finger covers. While it is on (Y2; the Y1 keeps its step keys, and the game drops them too):
  * - the wheel sends no steps (the app's lists do not scroll): [stop] it before a menu of the app;
@@ -20,16 +20,19 @@ import java.io.FileOutputStream
 class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
     @Volatile
     private var thread: Thread? = null
-    private val tracker = WheelTracker()
-    /** One buffer for all reads (only the poll thread reads): readText() made a stream, a decoder and a String each time. */
-    private val buffer = ByteArray(32)
+    private var source: PadSource? = null
+    private var tracker: WheelTracker? = null
 
     val isActive: Boolean get() = thread != null
 
     fun start(): Boolean {
         if (thread != null) return true
         if (!setTestMode(true)) return false
-        thread = Thread({ poll() }, "WheelSensor").also { it.start() }
+        val s = PadSource.open()
+        val t = WheelTracker(s.follower())
+        source = s
+        tracker = t
+        thread = Thread({ poll(s, t) }, "WheelSensor").also { it.start() }
         return true
     }
 
@@ -40,23 +43,17 @@ class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
         try {
             t.join(200)
         } catch (_: InterruptedException) {}
+        source?.close()
+        source = null
         setTestMode(false)
-        val lift = tracker.lift()
+        val lift = tracker?.lift().orEmpty()
+        tracker = null
         if (lift.isNotEmpty()) onInputs(lift)
     }
 
-    /** The pads a finger covers; 0 with no finger, or when the file says "Not in test mode". */
-    private fun readMask(): Int = try {
-        // A new open for each read: the kernel makes the text at a read from the start of the file
-        val n = FileInputStream(TEST_MODE).use { it.read(buffer) }
-        if (n > 0) parseMask(buffer, n) else 0
-    } catch (_: Exception) {
-        0
-    }
-
-    private fun poll() {
+    private fun poll(source: PadSource, tracker: WheelTracker) {
         while (thread === Thread.currentThread()) {
-            val inputs = tracker.onMask(readMask(), SystemClock.uptimeMillis())
+            val inputs = tracker.onPosition(source.read(tracker.near), SystemClock.uptimeMillis())
             if (inputs.isNotEmpty()) onInputs(inputs)
             try {
                 Thread.sleep(POLL_MS)
@@ -68,44 +65,17 @@ class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
 
     companion object {
         private const val POLL_MS = 4L
-        private val TEST_MODE = File("/proc/tpd_testAdcCh")
-
-        /**
-         * The pad mask in the first [length] bytes of [bytes]: a decimal number, with white space around it; 0 for
-         * anything else (no finger, or "Not in test mode").
-         */
-        internal fun parseMask(bytes: ByteArray, length: Int): Int {
-            var i = 0
-            while (i < length && bytes[i].toInt().toChar().isWhitespace()) i++
-            val start = i
-            var value = 0
-            while (i < length && bytes[i] in '0'.code.toByte()..'9'.code.toByte()) {
-                if (value > (Int.MAX_VALUE - 9) / 10) return 0
-                value = value * 10 + (bytes[i] - '0'.code.toByte())
-                i++
-            }
-            if (i == start) return 0
-            while (i < length) if (!bytes[i++].toInt().toChar().isWhitespace()) return 0
-            return value
-        }
 
         /** Back to scroll steps, at the app start: after the app died during a game, the wheel is still in test mode. */
         fun resetTestMode() {
-            if (TEST_MODE.exists()) setTestMode(false)
+            WheelProc.setTestMode(false)
         }
 
         private fun setTestMode(on: Boolean): Boolean {
-            if (!TEST_MODE.exists()) return false
-            return try {
-                FileOutputStream(TEST_MODE).use { it.write(if (on) ONE else ZERO) }
-                true
-            } catch (e: Exception) {
-                FliwheelBridge.log("wheel test mode ${if (on) "on" else "off"} failed: ${e.message}")
-                false
-            }
+            if (!WheelProc.TEST_MODE.exists()) return false
+            val ok = WheelProc.setTestMode(on)
+            if (!ok) FliwheelBridge.log("wheel test mode ${if (on) "on" else "off"} failed")
+            return ok
         }
-
-        private val ONE = "1".toByteArray()
-        private val ZERO = "0".toByteArray()
     }
 }

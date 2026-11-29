@@ -13,14 +13,10 @@ import android.view.KeyEvent
 import com.themoon.y1.DeviceModel
 import com.themoon.y1.MainActivity
 import com.themoon.y1.Prefs
+import com.themoon.y1.core.ApiCompat
 import com.themoon.y1.games.WheelGeometry
 import com.themoon.y1.games.WheelPads
-import com.themoon.y1.games.WheelSensor
-import java.io.File
-import java.io.FileOutputStream
-import java.io.RandomAccessFile
 import kotlin.math.abs
-import kotlin.math.max
 
 /**
  * The wheel from its touch pads (the controller's test mode, /proc/tpd_testAdcCh, as the games use it) instead of
@@ -31,9 +27,9 @@ import kotlin.math.max
  * jump is the fast way through a long list. A value ([WheelKind.VALUE]: volume, sliders, Cover Flow, pages) and the
  * letters ([WheelKind.LETTERS]) get 10 steps a turn.
  *
- * A poll thread reads the mask (one open file, a seek for each read: every [IDLE_POLL_MS] with no thumb,
- * [TOUCH_POLL_MS] with a thumb), decodes it to a position (30 a turn, [PadDecoder]), follows it with a dead band of
- * one position, and posts whole positions to the main thread. There a [RowCounter] makes rows (the same positions for
+ * A poll thread reads the mask ([WheelProc.Reader]: every [IDLE_POLL_MS] with no thumb, [TOUCH_POLL_MS] with a thumb),
+ * decodes it to a position (30 a turn, [PadDecoder]), follows it ([PadFollower]: a dead band of one position, the lift,
+ * another finger), and posts whole positions to the main thread. There a [RowCounter] makes rows (the same positions for
  * each row, counted again at each touch and reversal), and each row becomes a wheel key (DPAD_LEFT / DPAD_RIGHT, with
  * [SCAN_CODE]) for the screen. While a row is sent, [stepSpeed] gives the wheel speed to the letter jump and
  * [stepMayWrap] stops a turn at the list end. The screen hears each touch and lift ([com.themoon.y1.controllers.ScreenController.onWheelTouch]).
@@ -45,8 +41,13 @@ import kotlin.math.max
  *   it moved [SLOP_POSITIONS]. A button key drops the moves until [AFTER_BUTTON_MS] after its release; then the thumb
  *   that stays on the wheel starts a new touch.
  * - The moves of the last [LIFT_GUARD_MS] before a lift are dropped (a lifting thumb rolls). One read with no pad in a
- *   fast slide is not a lift: its moves stay.
+ *   fast slide is not a lift ([PadFollower.LIFT_MS]): its moves stay.
  * - Off with the screen off, in the app's own screen-off, outside the app, and during a game (the game owns the test mode).
+ *
+ * On a Y2 with the Classy wheel firmware (tools/y2_wheel), the poll reads the controller's own angle
+ * ([WheelProc.ANGLE], [PadAngle]: 600 steps a turn) instead of the mask, and counts in 600 fine positions a turn
+ * (20 for each mask position): the rows need the same turn as before, but each row starts and ends at a finer place, and
+ * a reversal needs less travel. The test mode stays on (the firmware computes the angle in it, and it stops the steps).
  */
 object PadWheel {
     /** Settings → Click Wheel → Wheel Mode; the index is the pref value. */
@@ -65,9 +66,6 @@ object PadWheel {
     private const val TOUCH_POLL_MS = 4L
     private const val TICK_MS = 250L
     private const val HOLD_MS = 120L
-    /** The fastest thumb (turns a second): after a longer read gap (a GC pause) the jump limit grows with the gap. */
-    private const val MAX_TURNS_PER_SECOND = 4.0
-    private const val LIFT_MS = 60L
     /**
      * The letter jump uses the speed over this time, from the times of the position changes ([PadSpeed]): over a
      * fixed window one position more or less changed the speed by 8–16 %.
@@ -102,7 +100,9 @@ object PadWheel {
     /** True while the pad wheel reads the pads (the test mode is on). */
     val isActive: Boolean get() = thread != null
 
-    private val TEST_MODE = File("/proc/tpd_testAdcCh")
+    /** Positions a turn of the moves that the poll sends: [PadAngle.POSITIONS] with the angle, else the mask's. */
+    @Volatile
+    private var positionsPerTurn = PadDecoder.POSITIONS
     private val main = Handler(Looper.getMainLooper())
 
     private var activity: MainActivity? = null
@@ -168,10 +168,11 @@ object PadWheel {
     val stepMayWrap: Boolean get() = !sending || sendingMayWrap
 
     /** True on a Y2, or a Y1 with the Classy ROM's wheel kit, with the pad test mode: Settings shows Wheel Mode. */
-    fun isSupported(): Boolean = (DeviceModel.isY2(Build.MODEL) || DeviceModel.isY1(Build.MODEL)) && TEST_MODE.exists()
+    fun isSupported(): Boolean =
+        (DeviceModel.isY2(Build.MODEL) || DeviceModel.isY1(Build.MODEL)) && WheelProc.TEST_MODE.exists()
 
     /** True on a Y1 without the pad test mode (an older ROM, or only the app updated): Settings tells how to get it. */
-    fun needsFirmware(): Boolean = DeviceModel.isY1(Build.MODEL) && !TEST_MODE.exists()
+    fun needsFirmware(): Boolean = DeviceModel.isY1(Build.MODEL) && !WheelProc.TEST_MODE.exists()
 
     fun attach(activity: MainActivity) {
         this.activity = activity
@@ -198,10 +199,18 @@ object PadWheel {
 
     private val rearmLater = Runnable { if (thread != null) arm() }
 
+    /** The wheel's files in /proc changed (new modules): read them again now, not only after the next screen-on. */
+    fun reopen() {
+        if (thread == null) return
+        stop(write = false)
+        main.removeCallbacks(tick)
+        main.post(tick)
+    }
+
     private fun arm() {
         lastArmMs = SystemClock.uptimeMillis()
-        setTestMode(false)
-        setTestMode(true)
+        WheelProc.setTestMode(false)
+        WheelProc.setTestMode(true)
     }
 
     private val tick = object : Runnable {
@@ -209,7 +218,7 @@ object PadWheel {
             val a = activity ?: return
             val run = shouldRun(a)
             if (run && thread == null) start() else if (!run && thread != null) stop(write = !isGame(a))
-            if (isScreenOn(a)) main.postDelayed(this, TICK_MS)
+            if (ApiCompat.isInteractive(a)) main.postDelayed(this, TICK_MS)
         }
     }
 
@@ -218,18 +227,12 @@ object PadWheel {
     private fun isGame(a: MainActivity): Boolean =
         a.getActiveScreenController() is com.themoon.y1.controllers.games.GamePlayerController
 
-    private fun isScreenOn(a: MainActivity): Boolean {
-        val pm = a.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
-        @Suppress("DEPRECATION")
-        return if (Build.VERSION.SDK_INT >= 20) pm.isInteractive else pm.isScreenOn
-    }
-
-    private fun shouldRun(a: MainActivity): Boolean =
-        mode(a) != 0 && isSupported() && a.hasWindowFocus() && isScreenOn(a) && !a.isFakeScreenOff && !isGame(a)
+    private fun shouldRun(a: MainActivity): Boolean = mode(a) != 0 && isSupported() && a.hasWindowFocus() &&
+        ApiCompat.isInteractive(a) && !a.isFakeScreenOff && !isGame(a)
 
     private fun start() {
         lastArmMs = SystemClock.uptimeMillis()
-        if (!setTestMode(false) || !setTestMode(true)) return
+        if (!WheelProc.setTestMode(false) || !WheelProc.setTestMode(true)) return
         thread = Thread({ poll() }, "PadWheel").also { it.start() }
     }
 
@@ -240,7 +243,7 @@ object PadWheel {
         try {
             t.join(100)
         } catch (_: InterruptedException) {}
-        if (write) setTestMode(false)
+        if (write) WheelProc.setTestMode(false)
         speed = 0.0
         rows.reset()
     }
@@ -287,22 +290,11 @@ object PadWheel {
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         PadDecoder.prepare()
         val geometry = WheelPads.geometry
-        val file = try {
-            RandomAccessFile(TEST_MODE, "r")
-        } catch (_: Exception) {
-            null
-        }
-        val reader = PadDecoder.Reader()
-        val padSpeed = PadSpeed()
-        val buffer = ByteArray(32)
-        var touching = false
+        val source = PadSource.open()
+        positionsPerTurn = source.positionsPerTurn
+        val follower = source.follower()
+        val padSpeed = PadSpeed(source.positionsPerTurn, source.stepPositions)
         var touch = 0 // touch id: the main thread counts rows again for each touch
-        var raw = PadDecoder.NONE // the last position read
-        var rawU = 0 // raw, unwrapped
-        var followed = 0 // follows rawU one position behind (dead band)
-        var lastSeenMs = 0L
-        var lastReadMs = 0L
-        var afterZero = false
         var touchMs = 0L
         var travel = 0 // since the touch (or the button restart)
         var held = 0 // moves not sent yet (hold time, slop)
@@ -310,37 +302,20 @@ object PadWheel {
         val pendingMs = LongArray(64)
         val pendingMove = IntArray(64)
         var pending = 0
-        try {
+        source.use {
             while (thread === Thread.currentThread()) {
-                val mask = try {
-                    file?.seek(0)
-                    val n = file?.read(buffer) ?: -1
-                    if (n > 0) WheelSensor.parseMask(buffer, n) else 0
-                } catch (_: Exception) {
-                    0
-                }
+                val pos = source.read(if (follower.touching) follower.raw else PadDecoder.NONE)
                 val now = SystemClock.uptimeMillis()
-                val pos = reader.read(mask, if (touching) raw else PadDecoder.NONE)
-                if (pos == PadDecoder.NONE) {
-                    if (touching) {
-                        if (now - lastSeenMs >= LIFT_MS) {
-                            // The lift: drop the moves of the thumb's last LIFT_GUARD_MS (a lifting thumb rolls)
-                            pending = 0
-                            touching = false
-                            speed = 0.0
-                            liftEventMs = now
-                            main.post(lift)
-                        }
-                        afterZero = true // one read with no pad in a fast slide: the moves stay
+                when (follower.read(pos, now)) {
+                    PadFollower.LIFT -> {
+                        // The lift: drop the moves of the thumb's last LIFT_GUARD_MS (a lifting thumb rolls)
+                        pending = 0
+                        speed = 0.0
+                        liftEventMs = now
+                        main.post(lift)
                     }
-                } else {
-                    lastThumbMs = now
-                    if (!touching) {
-                        touching = true
+                    PadFollower.TOUCH -> {
                         touch++
-                        raw = pos
-                        rawU = 0
-                        followed = 0
                         touchMs = now
                         travel = 0
                         held = 0
@@ -349,38 +324,23 @@ object PadWheel {
                         padSpeed.reset()
                         touchEventMs = now
                         main.post(touchDown)
-                    } else {
-                        val gap = now - lastReadMs
-                        val d = PadDecoder.shortest(raw, pos)
-                        // A longer read gap (a GC pause also stops this thread) allows a longer real move
-                        val jump = geometry.jumpPositions
-                        val limit = if (afterZero) jump
-                        else max(jump, (MAX_TURNS_PER_SECOND * PadDecoder.POSITIONS * gap / 1000.0).toInt())
-                        raw = pos
-                        if (abs(d) > limit) {
-                            // Another finger (or the thumb came back somewhere else): follow it from here, with no move
-                            touch++
-                            rawU = 0
-                            followed = 0
-                            travel = 0
-                            held = 0
-                            pending = 0
-                            padSpeed.reset()
-                        } else if (d != 0) {
-                            rawU += d
-                            val diff = rawU - followed
-                            if (abs(diff) >= 2) {
-                                // Follow one position behind: a thumb that rocks one position moves nothing
-                                val step = diff - Integer.signum(diff)
-                                followed += step
-                                travel += step
-                                held += step
-                                padSpeed.change(now, followed)
-                            }
-                        }
                     }
-                    lastSeenMs = now
-                    afterZero = false
+                    PadFollower.RESTART -> {
+                        // Another finger (or the thumb came back somewhere else): follow it from here, with no move
+                        touch++
+                        travel = 0
+                        held = 0
+                        pending = 0
+                        padSpeed.reset()
+                    }
+                    PadFollower.MOVE -> {
+                        travel += follower.step
+                        held += follower.step
+                        padSpeed.change(now, follower.followed)
+                    }
+                }
+                if (pos != PadDecoder.NONE) {
+                    lastThumbMs = now
                     speed = padSpeed.turnsPerSecond(now, SPEED_WINDOW_MS, SPEED_MIN_SPAN_MS)
                     if (now < cancelUntilMs) {
                         // A button press: the thumb that stays starts a new touch after it (hold time and slop again)
@@ -391,7 +351,7 @@ object PadWheel {
                         pending = 0
                         touch++
                     } else {
-                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions) released = true
+                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions * source.scale) released = true
                         if (released && held != 0) {
                             if (pending == pendingMs.size) pending-- // cannot happen at 4 ms polls; keep the newest
                             pendingMs[pending] = now
@@ -402,7 +362,7 @@ object PadWheel {
                     }
                 }
                 // The moves older than LIFT_GUARD_MS go; not during a read with no pad (it can be the start of a lift)
-                if (touching && !afterZero && pending > 0) {
+                if (follower.touching && !follower.afterZero && pending > 0) {
                     var move = 0
                     var sent = 0
                     while (sent < pending && now - pendingMs[sent] >= LIFT_GUARD_MS) move += pendingMove[sent++]
@@ -413,17 +373,12 @@ object PadWheel {
                         queueMove(move, touch)
                     }
                 }
-                lastReadMs = now
                 try {
-                    Thread.sleep(if (touching) TOUCH_POLL_MS else IDLE_POLL_MS)
+                    Thread.sleep(if (follower.touching) TOUCH_POLL_MS else IDLE_POLL_MS)
                 } catch (_: InterruptedException) {
                     return
                 }
             }
-        } finally {
-            try {
-                file?.close()
-            } catch (_: Exception) {}
         }
     }
 
@@ -462,7 +417,9 @@ object PadWheel {
             rows.reset()
             lastKind = kind
         }
-        val k = if (kind == WheelKind.LIST) PadDecoder.POSITIONS / PER_TURN[mode(a)] else WheelPads.geometry.valuePositions
+        val perTurn = positionsPerTurn
+        val k = if (kind == WheelKind.LIST) perTurn / PER_TURN[mode(a)]
+        else WheelPads.geometry.valuePositions * (perTurn / PadDecoder.POSITIONS)
         val n = rows.add(positions, k).coerceIn(-MAX_BATCH_ROWS, MAX_BATCH_ROWS)
         val delta = Integer.signum(n)
         repeat(abs(n)) {
@@ -519,12 +476,5 @@ object PadWheel {
             lock.acquire(SCREEN_LOCK_MS)
         } catch (_: Exception) {
         }
-    }
-
-    private fun setTestMode(on: Boolean): Boolean = try {
-        FileOutputStream(TEST_MODE).use { it.write(if (on) byteArrayOf('1'.code.toByte()) else byteArrayOf('0'.code.toByte())) }
-        true
-    } catch (_: Exception) {
-        false
     }
 }

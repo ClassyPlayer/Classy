@@ -79,6 +79,8 @@ MTK `LOGO` partition, fully reverse-engineered from stock firmware and `libshowl
 
 When rebuilding `rom.zip`, use `logo_classy.bin` in place of `logo.bin` from the reference partition set (everything else — `EBR1`, `MBR`, `boot.img`, `cache.img`, `lk.bin`, `preloader_g368_nyx.bin`, `recovery.img`, `secro.img`, `userdata.img`, `MT6572_Android_scatter.txt` — stays whatever the previous release's `rom.zip` shipped, only `system.img`'s APK and the logo change).
 
-## `y1_testadc.ko` + `y1_wheelfw.ko` — Y1 wheel pads
+## Wheel kernel modules (Y1 pads, Y2 angle)
 
-Kernel modules for the stock Y1 kernel (type A and B), built by [`tools/y1_wheel/build.sh`](../y1_wheel/build.sh) from the sources in that folder (see its README). `scripts/build-rom.sh a|b` checks their hashes (`Y1_TESTADC_SHA256`, `Y1_WHEELFW_SHA256`), installs them in `/system/lib/modules` (root:root 644) and loads them from `install-recovery.sh`; the audit fails if they are not there. The Y2 ROM does not have them (its kernel has the pad mask).
+They are not here: they are in the app's assets (`app/src/y1/assets/wheel/`, `app/src/y2/assets/wheel/`), so that the
+ROM build and the app (`WheelModules`) use the same files. See [`tools/y1_wheel`](../y1_wheel) and
+[`tools/y2_wheel`](../y2_wheel).
