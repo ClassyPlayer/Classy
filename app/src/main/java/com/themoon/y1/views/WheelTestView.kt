@@ -99,8 +99,8 @@ class WheelTestView(context: Context) : View(context) {
         textAlign = Paint.Align.CENTER
     }
     private val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(13f) }
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(15f) }
-    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(15f) }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(14f) }
+    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(14f) }
     private val ring = RectF()
 
     /** The button glyphs, centred on (0, 0), [GLYPH_DP] tall. */
@@ -251,7 +251,7 @@ class WheelTestView(context: Context) : View(context) {
         drawPosition(canvas, cx, cy, r, stroke, text, now)
         drawFine(canvas, cx, cy, outer, inner, now)
         drawReadout(canvas, cx, cy, text, dim)
-        drawStats(canvas, margin, cx - outer - dp(MARK_ROOM_DP) - margin, h, text, dim)
+        drawStats(canvas, margin, cx - outer - dp(MARK_ROOM_DP) - dp(STATS_GAP_DP), h, text, dim)
     }
 
     /** The pads at their places ([WheelPads.padTurns]): pad i runs from i - 0.5 to i + 0.5. */
@@ -371,9 +371,9 @@ class WheelTestView(context: Context) : View(context) {
         if (input != null) {
             rows += "Mask" to String.format(Locale.ROOT, "0x%0${(pads + 3) / 4}X", mask)
             rows += "Pads" to (0 until pads).filter { mask shr it and 1 == 1 }.joinToString(" ").ifEmpty { "–" }
-            rows += "Position" to if (position == PadDecoder.NONE) "–"
-                else "$position · " + degrees(position * 360.0 / PadDecoder.POSITIONS)
-            if (fineSeen) rows += "Angle" to (fineTurn?.let { fineDegrees(it) } ?: "–")
+            rows += PAD_CENTRE to if (position == PadDecoder.NONE) "–"
+                else degrees(position * 360.0 / PadDecoder.POSITIONS)
+            if (fineSeen || angleInput != null) rows += CHIP_ANGLE to (fineTurn?.let { fineDegrees(it) } ?: "–")
             rows += "Groups" to reader.lastGroups.toString()
             rows += "Turn" to String.format(Locale.ROOT, "%+.2f", travel.toDouble() / PadDecoder.POSITIONS)
             rows += "Reads" to reads.toString()
@@ -382,7 +382,8 @@ class WheelTestView(context: Context) : View(context) {
         var labelWidth = 0f
         for ((label, _) in rows) labelWidth = max(labelWidth, labelPaint.measureText(label))
         // The block in the middle of its space: its width from the labels and a typical wide value (no move at each read)
-        val block = max(headerPaint.measureText(header), labelWidth + dp(12f) + valuePaint.measureText(WIDE_VALUE))
+        val block = max(headerPaint.measureText(header),
+            labelWidth + dp(LABEL_GAP_DP) + dp(ICON_DP) + valuePaint.measureText(WIDE_VALUE))
         val left = areaLeft + max(0f, (right - areaLeft - block) / 2)
         val lines = if (input == null) 2 else rows.size
         val lineHeight = dp(25f)
@@ -400,12 +401,33 @@ class WheelTestView(context: Context) : View(context) {
             drawFitted(canvas, WheelProc.TEST_MODE.path, left, y + lineHeight, right - left, labelPaint)
             return
         }
-        val valueX = left + labelWidth + dp(12f)
+        val valueX = left + labelWidth + dp(LABEL_GAP_DP)
         labelPaint.color = dim
         for ((label, value) in rows) {
             canvas.drawText(label, left, y, labelPaint)
-            valuePaint.color = if (label == "Angle") FINE_COLOR else text
-            drawFitted(canvas, value, valueX, y, right - valueX, valuePaint)
+            // The two places of the thumb: the same mark as on the ring before the value (a legend)
+            val iconY = y - valuePaint.textSize * CAP_HALF
+            val x = when (label) {
+                PAD_CENTRE -> {
+                    linePaint.color = text
+                    linePaint.alpha = 255
+                    linePaint.strokeWidth = dp(1.5f)
+                    canvas.drawCircle(valueX + dp(4.5f), iconY, dp(4f), linePaint)
+                    valueX + dp(ICON_DP)
+                }
+                CHIP_ANGLE -> {
+                    linePaint.color = FINE_COLOR
+                    linePaint.strokeWidth = dp(2f)
+                    canvas.drawLine(valueX + dp(4.5f), iconY - dp(6f), valueX + dp(4.5f), iconY + dp(6f), linePaint)
+                    fillPaint.color = FINE_COLOR
+                    fillPaint.alpha = 255
+                    canvas.drawCircle(valueX + dp(4.5f), iconY - dp(2f), dp(2.5f), fillPaint)
+                    valueX + dp(ICON_DP)
+                }
+                else -> valueX
+            }
+            valuePaint.color = if (label == CHIP_ANGLE) FINE_COLOR else text
+            drawFitted(canvas, value, x, y, right - x, valuePaint)
             y += lineHeight
         }
     }
@@ -433,7 +455,16 @@ class WheelTestView(context: Context) : View(context) {
         const val MARK_ROOM_DP = 9f
         /** The margin round the ring and left of the stats. */
         const val MARGIN_DP = 24f
-        private const val WIDE_VALUE = "29 · 348°"
+        private const val WIDE_VALUE = "348.0°"
+        /** Room for the legend mark before a value. */
+        const val ICON_DP = 13f
+        /** Between a label and its value, and between the stats and the button marks of the ring. */
+        const val LABEL_GAP_DP = 8f
+        const val STATS_GAP_DP = 10f
+        /** The centre of the touched pads (the open circle on the ring; 30 positions a turn on the Y2). */
+        const val PAD_CENTRE = "Pad centre"
+        /** The wheel chip's own angle (the orange mark; Y2 with the Classy wheel firmware, 200 steps a turn). */
+        const val CHIP_ANGLE = "Chip angle"
         const val PAD_GAP_DP = 4f
         const val GLYPH_DP = 9f
         /** Half the cap height of Nimbus Sans, in em: the baseline shift that centres digits and capitals. */
