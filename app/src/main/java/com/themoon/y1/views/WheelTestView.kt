@@ -2,10 +2,13 @@ package com.themoon.y1.views
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.View
 import com.themoon.y1.MainActivity
 import com.themoon.y1.ThemeManager
@@ -16,14 +19,20 @@ import com.themoon.y1.navigation.PadWheel
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.min
+import kotlin.math.max
+import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /**
  * Settings → Developer → Wheel Test: the wheel's touch pads as a ring, as the touch test of a phone. A touched pad is
- * lit; the dot is the position that [PadWheel] reads from the mask ([PadDecoder], half a pad). The text gives the
- * player's pads, the mask and the turn of the touch.
+ * lit; the open circle is the position that [PadWheel] reads from the mask ([PadDecoder], half a pad), with a short
+ * trail. The ring shows the pads in their order, pad [WheelPads.PAD_AT_TOP] at 12 o'clock, with their numbers. The
+ * marks around the ring are the real places of the buttons (Menu at 12 o'clock, Next at 3, Play/Pause at 6, Previous
+ * at 9): a finger on a button must light the pads at its mark. The text gives the player's pads, the mask and the turn
+ * of the touch; the centre gives the position in degrees.
  *
  * It reads /proc/tpd_testAdcCh about 50 times a second while it shows. When the pad wheel does not run (Wheel Mode
  * Classic), it turns the test mode on itself, and off when it goes.
@@ -41,11 +50,88 @@ class WheelTestView(context: Context) : View(context) {
     private var travel = 0
     private var reads = 0
 
+    /**
+     * The fine angle of the touch from the wheel chip (the Y2 chip gives 0..2999 a turn), or null when there is none.
+     *
+     * Unit: turns, in [0, 1) (a value out of it is wrapped). Zero and direction are the same as for the pad position:
+     * 0 is 12 o'clock (the centre of pad [WheelPads.PAD_AT_TOP]), and the value goes up clockwise, so position p is
+     * p / [PadDecoder.POSITIONS] turns. 0.25 is 3 o'clock (Next), 0.5 is 6 o'clock (Play/Pause).
+     *
+     * With a value, the ring shows a second marker (orange) with a short trail, and the text an Angle line in degrees.
+     * After the first value, the Angle line stays and shows "–" for null. Set it on the main thread, once a poll while
+     * a finger is on the wheel, and null when the finger lifts; the poll draws the view again.
+     */
+    var fineTurn: Double? = null
+        set(value) {
+            field = value?.let { WheelPads.wrap(it) }
+            if (value != null) {
+                fineSeen = true
+                fineTrail.add(WheelPads.wrap(value), SystemClock.uptimeMillis())
+            }
+        }
+    private var fineSeen = false
+
+    /** The last positions that the touch left (in turns), and the last fine angles. */
+    private val positionTrail = WheelTrail(8, TRAIL_MS)
+    private val fineTrail = WheelTrail(24, TRAIL_MS)
+
     private val density = resources.displayMetrics.density
+    private fun dp(v: Float) = v * density
+
     private val padPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13 * density }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val numberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = dp(11f)
+        textAlign = Paint.Align.CENTER
+    }
+    private val menuPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = dp(10f)
+        textAlign = Paint.Align.CENTER
+    }
+    private val readoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = dp(28f)
+        textAlign = Paint.Align.CENTER
+    }
+    private val fineReadoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = dp(15f)
+        textAlign = Paint.Align.CENTER
+    }
+    private val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(13f) }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(15f) }
+    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(15f) }
     private val ring = RectF()
+
+    /** The button glyphs, centred on (0, 0), [GLYPH_DP] tall. */
+    private val nextGlyph = Path()
+    private val previousGlyph = Path()
+    private val playPauseGlyph = Path()
+
+    init {
+        val u = dp(GLYPH_DP)
+        nextGlyph.apply {
+            triangle(-0.85f * u, -0.1f * u, u)
+            triangle(-0.1f * u, 0.65f * u, u)
+            addRect(0.65f * u, -0.5f * u, 0.85f * u, 0.5f * u, Path.Direction.CW)
+        }
+        previousGlyph.addPath(nextGlyph, Matrix().apply { setScale(-1f, 1f) })
+        playPauseGlyph.apply {
+            triangle(-0.85f * u, -0.05f * u, u)
+            addRect(0.15f * u, -0.5f * u, 0.38f * u, 0.5f * u, Path.Direction.CW)
+            addRect(0.62f * u, -0.5f * u, 0.85f * u, 0.5f * u, Path.Direction.CW)
+        }
+    }
+
+    /** A triangle that points right, from [left] to [tip], [u] tall. */
+    private fun Path.triangle(left: Float, tip: Float, u: Float) {
+        moveTo(left, -0.5f * u)
+        lineTo(tip, 0f)
+        lineTo(left, 0.5f * u)
+        close()
+    }
 
     private val poll = object : Runnable {
         override fun run() {
@@ -134,6 +220,10 @@ class WheelTestView(context: Context) : View(context) {
         val p = reader.read(m, position)
         if (p == PadDecoder.NONE) travel = 0
         else if (position != PadDecoder.NONE) travel += PadDecoder.shortest(position, p)
+        // The trail: each position that the touch leaves
+        if (p != position && position != PadDecoder.NONE) {
+            positionTrail.add(position.toDouble() / PadDecoder.POSITIONS, SystemClock.uptimeMillis())
+        }
         mask = m
         position = p
     }
@@ -144,60 +234,215 @@ class WheelTestView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val pads = WheelPads.PADS
+        val now = SystemClock.uptimeMillis()
         val text = ThemeManager.getTextColorPrimary()
         val dim = ThemeManager.getTextColorSecondary()
-        val lit = ThemeManager.getListButtonFocusedBg()
+        for (p in arrayOf(numberPaint, readoutPaint, fineReadoutPaint, headerPaint, labelPaint, valuePaint)) {
+            p.typeface = ThemeManager.getCustomFont()
+        }
+        menuPaint.typeface = ThemeManager.getCustomFontBold()
+        readoutPaint.typeface = ThemeManager.getCustomFontBold()
+
+        // The ring at the right, with room for the button marks around it
         val h = height.toFloat()
-        val stroke = h * 0.12f
-        val r = h / 2 - stroke / 2 - 4 * density
-        val cx = width - h / 2
+        val outer = h / 2 - dp(MARK_ROOM_DP)
+        val stroke = outer * 0.26f
+        val r = outer - stroke / 2
+        val inner = outer - stroke
+        val cx = width - dp(MARK_ROOM_DP) - outer - dp(4f)
         val cy = h / 2
+
+        drawPads(canvas, cx, cy, r, stroke, dim)
+        drawButtonMarks(canvas, cx, cy, outer, inner - dp(22f), dim)
+        drawPosition(canvas, cx, cy, r, stroke, text, now)
+        drawFine(canvas, cx, cy, outer, inner, now)
+        drawReadout(canvas, cx, cy, text, dim)
+        drawStats(canvas, dp(14f), cx - outer - dp(MARK_ROOM_DP) - dp(10f), h, text, dim)
+    }
+
+    /** The pads, clockwise from 12 o'clock: pad i is centred (i - PAD_AT_TOP) / PADS turns from the top. */
+    private fun drawPads(canvas: Canvas, cx: Float, cy: Float, r: Float, stroke: Float, dim: Int) {
+        val pads = WheelPads.PADS
+        val lit = ThemeManager.getListButtonFocusedBg()
+        val onLit = ThemeManager.getListButtonFocusedTextColor()
         ring.set(cx - r, cy - r, cx + r, cy + r)
         padPaint.strokeWidth = stroke
-
-        // The pads, clockwise from 12 o'clock: pad i is centred (i - PAD_AT_TOP) / PADS turns from the top
         val sweep = 360f / pads
+        // The same gap (in pixels) between the pads on all players
+        val gap = Math.toDegrees(dp(PAD_GAP_DP) / r.toDouble()).toFloat()
+        val numberShift = numberPaint.textSize * CAP_HALF
         for (i in 0 until pads) {
-            val centre = ((i - WheelPads.PAD_AT_TOP) / pads * 360.0).toFloat() - 90f
-            padPaint.color = if (mask shr i and 1 == 1) lit else dim
-            padPaint.alpha = if (mask shr i and 1 == 1) 255 else 70
-            canvas.drawArc(ring, centre - sweep / 2 + 1.5f, sweep - 3f, false, padPaint)
+            val on = mask shr i and 1 == 1
+            val centre = ((i - WheelPads.PAD_AT_TOP) / pads * 360.0).toFloat()
+            padPaint.color = if (on) lit else dim
+            padPaint.alpha = if (on) 255 else if (ThemeManager.isClassicLightTheme()) 60 else 90
+            canvas.drawArc(ring, centre - 90f - sweep / 2 + gap / 2, sweep - gap, false, padPaint)
+            numberPaint.color = if (on) onLit else dim
+            canvas.drawText(i.toString(), x(cx, r, centre), y(cy, r, centre) + numberShift, numberPaint)
         }
-        if (position != PadDecoder.NONE) {
-            val a = Math.toRadians(position * 360.0 / PadDecoder.POSITIONS - 90.0)
-            dotPaint.color = text
-            canvas.drawCircle(cx + (r * cos(a)).toFloat(), cy + (r * sin(a)).toFloat(), stroke * 0.32f, dotPaint)
-        }
+    }
 
-        // The numbers, left of the ring
-        val lines = if (input == null) listOf("No pad data", file.path) else listOf(
-            "$pads pads, ${PadDecoder.POSITIONS} positions",
-            "Mask 0x" + Integer.toHexString(mask),
-            "Pads " + (0 until pads).filter { mask shr it and 1 == 1 }.joinToString(" ").ifEmpty { "-" },
-            "Position " + if (position == PadDecoder.NONE) "-" else position.toString(),
-            "Groups ${reader.lastGroups}",
-            "Turn %+.2f".format(travel.toDouble() / PadDecoder.POSITIONS),
-            "Reads $reads",
-        )
-        val lineHeight = textPaint.textSize * 1.35f
-        val left = 10 * density
-        var y = (h - lineHeight * lines.size) / 2 + textPaint.textSize
-        textPaint.color = text
-        val maxWidth = min(cx - r - stroke, width.toFloat()) - left
-        for (line in lines) {
-            textPaint.textScaleX = 1f
-            val w = textPaint.measureText(line)
-            if (w > maxWidth) textPaint.textScaleX = maxWidth / w
-            canvas.drawText(line, left, y, textPaint)
+    /**
+     * The buttons at their real places: a tick outside the ring and a glyph inside it ([glyph]: the radius of the
+     * glyphs).
+     */
+    private fun drawButtonMarks(canvas: Canvas, cx: Float, cy: Float, outer: Float, glyph: Float, dim: Int) {
+        linePaint.color = dim
+        linePaint.strokeWidth = dp(2f)
+        for (k in 0 until 4) {
+            val deg = k * 90f
+            val a = dp(2.5f)
+            val b = dp(MARK_ROOM_DP - 1.5f)
+            canvas.drawLine(x(cx, outer + a, deg), y(cy, outer + a, deg), x(cx, outer + b, deg), y(cy, outer + b, deg), linePaint)
+        }
+        menuPaint.color = dim
+        canvas.drawText("MENU", cx, cy - glyph + menuPaint.textSize * CAP_HALF, menuPaint)
+        fillPaint.color = dim
+        drawGlyph(canvas, nextGlyph, cx + glyph, cy)
+        drawGlyph(canvas, playPauseGlyph, cx, cy + glyph)
+        drawGlyph(canvas, previousGlyph, cx - glyph, cy)
+    }
+
+    private fun drawGlyph(canvas: Canvas, glyph: Path, x: Float, y: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.drawPath(glyph, fillPaint)
+        canvas.restore()
+    }
+
+    /** The position of the mask: an open circle on the pads (the number stays readable), with the fading trail. */
+    private fun drawPosition(canvas: Canvas, cx: Float, cy: Float, r: Float, stroke: Float, text: Int, now: Long) {
+        val radius = stroke * 0.36f
+        linePaint.color = text
+        linePaint.strokeWidth = dp(1.5f)
+        for (i in 0 until positionTrail.size) {
+            val s = positionTrail.strength(i, now)
+            if (s <= 0f) continue
+            val deg = (positionTrail.turn(i) * 360).toFloat()
+            linePaint.alpha = (s * 110).toInt()
+            canvas.drawCircle(x(cx, r, deg), y(cy, r, deg), radius, linePaint)
+        }
+        if (position == PadDecoder.NONE) return
+        val deg = (position * 360.0 / PadDecoder.POSITIONS).toFloat()
+        linePaint.alpha = 255
+        linePaint.strokeWidth = dp(2.5f)
+        canvas.drawCircle(x(cx, r, deg), y(cy, r, deg), radius, linePaint)
+    }
+
+    /** The fine angle ([fineTurn]): an orange line across the pads and a dot inside the ring, with a fading trail. */
+    private fun drawFine(canvas: Canvas, cx: Float, cy: Float, outer: Float, inner: Float, now: Long) {
+        val head = inner - dp(9f)
+        fillPaint.color = FINE_COLOR
+        for (i in 0 until fineTrail.size) {
+            val s = fineTrail.strength(i, now)
+            if (s <= 0f) continue
+            val deg = (fineTrail.turn(i) * 360).toFloat()
+            fillPaint.alpha = (s * 200).toInt()
+            canvas.drawCircle(x(cx, head, deg), y(cy, head, deg), dp(1.5f) + dp(1.5f) * s, fillPaint)
+        }
+        fillPaint.alpha = 255
+        val turn = fineTurn ?: return
+        val deg = (turn * 360).toFloat()
+        linePaint.color = FINE_COLOR
+        linePaint.strokeWidth = dp(3f)
+        val a = inner - dp(3f)
+        val b = outer + dp(3f)
+        canvas.drawLine(x(cx, a, deg), y(cy, a, deg), x(cx, b, deg), y(cy, b, deg), linePaint)
+        canvas.drawCircle(x(cx, head, deg), y(cy, head, deg), dp(4f), fillPaint)
+    }
+
+    /** In the centre: the position in degrees ("–" with no touch), and the fine angle under it when there is one. */
+    private fun drawReadout(canvas: Canvas, cx: Float, cy: Float, text: Int, dim: Int) {
+        val fine = fineTurn
+        val big = readoutPaint.textSize * CAP_HALF
+        val baseline = if (fine == null) cy + big else cy + big - dp(9f)
+        if (position == PadDecoder.NONE) {
+            readoutPaint.color = dim
+            canvas.drawText("–", cx, baseline, readoutPaint)
+        } else {
+            readoutPaint.color = text
+            canvas.drawText(degrees(position * 360.0 / PadDecoder.POSITIONS), cx, baseline, readoutPaint)
+        }
+        if (fine != null) {
+            fineReadoutPaint.color = FINE_COLOR
+            canvas.drawText(fineDegrees(fine), cx, baseline + dp(22f), fineReadoutPaint)
+        }
+    }
+
+    /** The numbers, left of the ring, between [left] and [right]: a label column and a value column. */
+    private fun drawStats(canvas: Canvas, left: Float, right: Float, h: Float, text: Int, dim: Int) {
+        val pads = WheelPads.PADS
+        val rows = ArrayList<Pair<String, String>>(7)
+        if (input != null) {
+            rows += "Mask" to String.format(Locale.ROOT, "0x%0${(pads + 3) / 4}X", mask)
+            rows += "Pads" to (0 until pads).filter { mask shr it and 1 == 1 }.joinToString(" ").ifEmpty { "–" }
+            rows += "Position" to if (position == PadDecoder.NONE) "–"
+                else "$position · " + degrees(position * 360.0 / PadDecoder.POSITIONS)
+            if (fineSeen) rows += "Angle" to (fineTurn?.let { fineDegrees(it) } ?: "–")
+            rows += "Groups" to reader.lastGroups.toString()
+            rows += "Turn" to String.format(Locale.ROOT, "%+.2f", travel.toDouble() / PadDecoder.POSITIONS)
+            rows += "Reads" to reads.toString()
+        }
+        val lines = if (input == null) 2 else rows.size
+        val lineHeight = dp(25f)
+        val headerGap = dp(10f)
+        val block = headerPaint.textSize + headerGap + lineHeight * (lines - 1) + labelPaint.textSize
+        var y = (h - block) / 2 + headerPaint.textSize
+        headerPaint.color = dim
+        drawFitted(canvas, "$pads pads · ${PadDecoder.POSITIONS} positions", left, y, right - left, headerPaint)
+        y += headerGap + labelPaint.textSize
+
+        if (input == null) {
+            valuePaint.color = text
+            drawFitted(canvas, "No pad data", left, y, right - left, valuePaint)
+            labelPaint.color = dim
+            drawFitted(canvas, file.path, left, y + lineHeight, right - left, labelPaint)
+            return
+        }
+        var labelWidth = 0f
+        for ((label, _) in rows) labelWidth = max(labelWidth, labelPaint.measureText(label))
+        val valueX = left + labelWidth + dp(12f)
+        labelPaint.color = dim
+        for ((label, value) in rows) {
+            canvas.drawText(label, left, y, labelPaint)
+            valuePaint.color = if (label == "Angle") FINE_COLOR else text
+            drawFitted(canvas, value, valueX, y, right - valueX, valuePaint)
             y += lineHeight
         }
-        textPaint.textScaleX = 1f
     }
+
+    /** Draws [s], narrower when it is wider than [maxWidth]. */
+    private fun drawFitted(canvas: Canvas, s: String, x: Float, y: Float, maxWidth: Float, paint: Paint) {
+        paint.textScaleX = 1f
+        val w = paint.measureText(s)
+        if (w > maxWidth && maxWidth > 0) paint.textScaleX = maxWidth / w
+        canvas.drawText(s, x, y, paint)
+        paint.textScaleX = 1f
+    }
+
+    /** A point at [radius] from the centre, [deg] degrees clockwise from 12 o'clock. */
+    private fun x(cx: Float, radius: Float, deg: Float) = cx + radius * sin(Math.toRadians(deg.toDouble())).toFloat()
+    private fun y(cy: Float, radius: Float, deg: Float) = cy - radius * cos(Math.toRadians(deg.toDouble())).toFloat()
 
     private companion object {
         const val POLL_MS = 20L
         /** Out of view: a check for the return only. */
         const val IDLE_MS = 250L
+        /** How long a point of a trail shows. */
+        const val TRAIL_MS = 450L
+        /** Room around the ring for the button marks. */
+        const val MARK_ROOM_DP = 9f
+        const val PAD_GAP_DP = 4f
+        const val GLYPH_DP = 9f
+        /** Half the cap height of Nimbus Sans, in em: the baseline shift that centres digits and capitals. */
+        const val CAP_HALF = 0.36f
+        /** The fine angle: orange, apart from the blue of the lit pads in both themes. */
+        const val FINE_COLOR = 0xFFFF9500.toInt()
+
+        /** Degrees with one decimal only when they are not whole (22.5° steps on the Y1). */
+        fun degrees(d: Double): String =
+            if (abs(d - d.roundToLong()) < 1e-6) "${d.roundToLong()}°" else String.format(Locale.ROOT, "%.1f°", d)
+
+        fun fineDegrees(turn: Double): String = String.format(Locale.ROOT, "%.1f°", turn * 360)
     }
 }
