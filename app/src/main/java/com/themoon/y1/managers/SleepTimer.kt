@@ -21,7 +21,7 @@ import com.themoon.y1.core.ApiCompat
 import com.themoon.y1.views.Notice
 
 /**
- * The sleep timer (Power screen → Sleep Timer) for everything that plays. Over its last [SleepTimerMath.FADE_MS]
+ * The sleep timer (Power screen or Settings → Playback → Sleep Timer) for everything that plays. Over its last [SleepTimerMath.FADE_MS]
  * the volume fades out; then music, video and radio pause ([PlaybackPause]) and, by Settings → Playback → After
  * Sleep Timer, the screen turns off or the player powers off.
  *

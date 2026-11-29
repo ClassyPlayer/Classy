@@ -181,7 +181,9 @@ class SettingsController(
             toggle("Mono Audio", Prefs.MONO_AUDIO) { AudioEffectManager.getInstance().applyAudioEffects() },
             action("Volume Limit", { volumeLimitText() }, opens = true) { openPage("VolumeLimit") },
             cycle("Playback Speed", { speedIndex() }, { setSpeed(it) }, SPEED_LABELS),
-            // The end of the sleep timer (Power screen → Sleep Timer): pause and screen off, or power off
+            // The same timer and list as Power → Sleep Timer, for each player (the Y1 has no Power button)
+            action("Sleep Timer", { sleepTimerValue() }, opens = true) { showSleepTimerList() },
+            // The end of the sleep timer: pause and screen off, or power off
             cycle("After Sleep Timer", Prefs.SLEEP_TIMER_END, arrayOf("Pause", "Power Off")),
         )),
         // What Now Playing shows (the cover tilt is only on Now Playing: the group gives the place)
@@ -512,7 +514,7 @@ class SettingsController(
     }
 
     /**
-     * The Power screen: Wi-Fi, Bluetooth, Brightness, Restart and Power Off. A switch or action row does its action at
+     * The Power screen: Wi-Fi, Bluetooth, Brightness, Sleep Timer, Restart and Power Off. A switch or action row does its action at
      * once; Back closes the screen. A switch shows "Wait..." while its radio starts or stops, as in the Wi-Fi and
      * Bluetooth screens.
      */
@@ -534,9 +536,9 @@ class SettingsController(
         val brightness = ActionScreens.Action(localize("Brightness"), opensList = true) {
             onNavigateToScreen(MainActivity.STATE_BRIGHTNESS)
         }
-        val sleep = ActionScreens.Action(localize("Sleep Timer"), opensList = true, key = "sleep_timer",
-            value = if (SleepTimer.isActive()) SleepTimerText.duration(SleepTimer.minutesLeft(), localize) else localize("Off")
-        ) { showSleepTimerList() }
+        val sleep = ActionScreens.Action(localize("Sleep Timer"), opensList = true, key = "sleep_timer", value = sleepTimerValue()) {
+            showSleepTimerList()
+        }
         val spec = ActionScreens.Spec(localize("Power"), actions = radios + brightness + sleep + PowerMenu.Action.values().map { action ->
             ActionScreens.Action(localize(action.label)) {
                 PowerMenu.run(activity, action) {
@@ -550,14 +552,18 @@ class SettingsController(
         buildActionUI(SettingsSubMode.Power, spec)
     }
 
+    /** The value of the Sleep Timer rows (Power screen, Settings → Playback): the time left, or Off. */
+    private fun sleepTimerValue(): String =
+        if (SleepTimer.isActive()) SleepTimerText.duration(SleepTimer.minutesLeft(), localize) else localize("Off")
+
     /** The key of the Sleep Timer list (ActionScreens), -1 = never opened. */
     private var sleepListKey = -1
 
     /**
-     * The Sleep Timer list (Power → Sleep Timer): the last custom time (when it is not a preset), the presets, Custom…
+     * The Sleep Timer list (Power → Sleep Timer, Settings → Playback → Sleep Timer): the last custom time (when it is not a preset), the presets, Custom…
      * (the wheel screen) and, while a timer runs, Stop Sleep Timer with the time left. Not an info row on top: with
      * List Edges = Fade the list keeps the selected first row clear of the fade and scrolls an info row out of view. A time row starts the timer and goes
-     * back to Power; Custom… opens the wheel screen over this list (Back comes back here).
+     * back to the screen that opened the list; Custom… opens the wheel screen over this list (Back comes back here).
      */
     private fun sleepListSpec(): ActionScreens.Spec {
         val running = SleepTimer.isActive()
@@ -584,15 +590,16 @@ class SettingsController(
         sleepListKey = ActionScreens.open(sleepListSpec())
     }
 
-    /** The custom screen started the timer and went back to this list: the list closes too, Power shows. */
+    /** The custom screen started the timer and went back to this list: the list closes too, the screen under it shows. */
     fun closeSleepTimerList() {
         if (sleepListKey >= 0) ActionScreens.close(sleepListKey)
         sleepListKey = -1
     }
 
-    /** The sleep timer started, ticked, stopped or ended (MainActivity): the Power screen and the open list show it. */
+    /** The sleep timer started, ticked, stopped or ended (MainActivity): the Power screen, Playback and the open list show it. */
     fun onSleepTimerChanged() {
         if (actionPage == SettingsSubMode.Power) buildPowerUI()
+        else if (page == SettingsSubMode.Group("Playback")) refresh()
         if (sleepListKey >= 0 && ActionScreens.spec(sleepListKey) != null) ActionScreens.replace(sleepListKey, sleepListSpec())
     }
 

@@ -19,7 +19,7 @@ import com.themoon.y1.views.ClassyMetrics
 import com.themoon.y1.views.Notice
 import java.util.Date
 
-/** The sleep timer's texts and start, shared by the Power screen, its list and the custom screen. */
+/** The sleep timer's texts and start, shared by the Sleep Timer rows (Power screen, Settings → Playback), its list and the custom screen. */
 object SleepTimerText {
     /** "45 min", "2 h", "1 h 05 min", translated. */
     fun duration(minutes: Int, t: (String) -> String): String =
@@ -33,10 +33,10 @@ object SleepTimerText {
 }
 
 /**
- * Power → Sleep Timer → Custom…: a time set with the wheel, no bar. The time shows big, with the clock time it ends
+ * Sleep Timer → Custom… (from the Power screen or Settings → Playback): a time set with the wheel, no bar. The time shows big, with the clock time it ends
  * under it. The wheel moves single minutes when it turns slowly and bigger, round steps when it turns fast
  * ([SleepTimerMath.wheelStep]), from 1 minute to 24 hours. Centre starts the timer (and keeps the time as the last
- * custom one, on top of the list) and goes back to the Power screen; Back goes back to the list without a change.
+ * custom one, on top of the list) and goes back to the screen that opened the list; Back goes back to the list without a change.
  */
 class SleepTimerController(
     private val main: MainActivity,
@@ -89,7 +89,7 @@ class SleepTimerController(
         return true
     }
 
-    // Centre on release: the release of a press must not reach the Power screen under this one
+    // Centre on release: the release of a press must not reach the Sleep Timer list under this one
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
             if (!event.isCanceled) startTimer()
@@ -110,7 +110,7 @@ class SleepTimerController(
         Prefs.SLEEP_TIMER_CUSTOM.set(main.prefs, minutes)
         SleepTimerText.start(main, minutes, main::t)
         main.clickFeedback()
-        // Back to the list (its row stays as it was), then the list closes: Power with Sleep Timer selected
+        // Back to the list (its row stays as it was), then the list closes: Power or Playback with Sleep Timer selected
         NavigationManager.getInstance().popBackStack()
         main.settingsController.closeSleepTimerList()
     }
