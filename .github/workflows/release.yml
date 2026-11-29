@@ -300,6 +300,8 @@ jobs:
           | **`rom_type_b.zip`** | **Innioasis Y1** (Type B) | Flashable ROM for Y1 players with original firmware **below 2.0.0** |
           | **`SHA256SUMS.txt`** | All Files | SHA-256 integrity checksums |
 
+          Install from a file in Innioasis Updater CE: Updater CE uses the extracted files of an earlier file with the same name again (other firmwares also use `rom.zip`). If you installed a firmware file before, first click **Settings** → **Clear Firmware Cache**.
+
           #### ⚡ Flashing Instructions (SP Flash Tool)
           1. Extract the corresponding zip file for your device.
           2. Launch `flash_tool.exe` (or Linux `flash_tool`).
