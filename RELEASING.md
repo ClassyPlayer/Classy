@@ -58,7 +58,7 @@ If you type a tag, it must not have the date and number of an existing tag (for 
 1. Merge the changes to `main`.
 2. Open Actions > Build & Release > Run workflow.
 3. Leave "Use workflow from" on `main` and `channel` on `beta`. Leave the tag empty to get the date-based tag.
-4. The workflow publishes a pre-release with the APK, `update.json`, the ROM zips and `SHA256SUMS.txt`.
+4. The workflow publishes a pre-release with the Y2 and Y1 APKs (`Classy-<tag>.apk`, `Classy-<tag>-y1.apk`), `update.json`, `update-y1.json`, the ROM zips and `SHA256SUMS.txt`.
 5. Write the release notes (see [Release notes](#release-notes)).
 
 The same from a terminal, with the [GitHub CLI](https://cli.github.com/):

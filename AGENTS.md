@@ -20,6 +20,7 @@ The app has two flavors with the same `applicationId`: `y2` (Android 4.4, API 19
 | Click wheel | 15 touch pads. The step keys give 9 rows a turn. | 8 touch pads. The step keys give 8 rows a turn. |
 | Wheel pads | The stock kernel gives them (`/proc/tpd_testAdcCh`). | Only with the Classy ROM: its kernel modules (`tools/y1_wheel/`) add the file and put the Classy firmware into the wheel chip. |
 | Bluetooth | A2DP and AVRCP. The ROM turns HFP, PBAP and MAP off. | A2DP. No headset profile (`IBluetoothHeadset` is not found). |
+| Games | The game core runs. | The game core needs Android 4.4: the games show "Games could not start on this Android version." |
 
 - A feature that needs a side button must also have a path on the Y1: a Settings row or a click wheel action. For
   example, the Power screen opens only with a hold of Power, so each of its rows needs a place in Settings too. To turn

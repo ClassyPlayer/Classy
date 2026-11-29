@@ -26,7 +26,7 @@ body:
     id: device
     attributes:
       label: Device
-      description: Which player does this happen on? Support for the Y1 is experimental.
+      description: Which player does this happen on?
       options:
         - Innioasis Y2
         - Innioasis Y1
@@ -61,7 +61,7 @@ body:
       options:
         - System Update over Wi-Fi
         - Innioasis Updater CE
-        - Firmware file (rom_y2.zip) flashed by hand
+        - Firmware file (rom_y2.zip, rom_y1_type_a.zip or rom_y1_type_b.zip) flashed by hand
         - App only (APK)
         - Not sure
     validations:
