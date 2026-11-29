@@ -1602,7 +1602,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
         pairingAgent = BluetoothPairingAgent(this, ::t).also { it.register() }
     }
 
-    /** The sleep timer started, ticked a minute, stopped or ended: the moon and the Power screen show it. */
+    /** The sleep timer started, ticked a minute, stopped or ended: the moon, the Power screen and Settings → Playback show it. */
     private val sleepTimerListener: () -> Unit = {
         updateStatusBarSleepTimer()
         if (::settingsController.isInitialized) settingsController.onSleepTimerChanged()

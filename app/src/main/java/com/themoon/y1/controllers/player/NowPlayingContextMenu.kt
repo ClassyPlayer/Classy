@@ -46,7 +46,7 @@ object NowPlayingContextMenu {
         fun spec(): ActionScreens.Spec {
             val rows = ArrayList<ActionScreens.Action>()
             // Audiobooks: Speed and Chapters first, then the rows of every song (Queue, Play On...).
-            // A new speed shows in its row at once (Back comes back to this menu). The sleep timer is on the Power screen.
+            // A new speed shows in its row at once (Back comes back to this menu). The sleep timer is on the Power screen and in Settings → Playback.
             if (main != null && StoragePaths.isUnderAudiobooks(songFile.absolutePath)) {
                 rows += audiobookRows(main, songFile) { if (menuKey >= 0) ActionScreens.replace(menuKey, spec()) }
             }

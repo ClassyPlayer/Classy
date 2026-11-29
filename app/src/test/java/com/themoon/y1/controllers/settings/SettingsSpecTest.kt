@@ -46,7 +46,7 @@ class SettingsSpecTest {
     fun theGroupsAndTheirRowsAreInTheirOrder() {
         assertEquals(
             listOf(
-                "Playback" to listOf("Shuffle", "Repeat", "Previous Restarts Song", "EQ", "Sound Check", "Mono Audio", "Volume Limit", "Playback Speed", "After Sleep Timer"),
+                "Playback" to listOf("Shuffle", "Repeat", "Previous Restarts Song", "EQ", "Sound Check", "Mono Audio", "Volume Limit", "Playback Speed", "Sleep Timer", "After Sleep Timer"),
                 "Now Playing" to listOf("Spectrum", "Total Time", "Lyrics Script", "Lyrics Keep Screen On", "Cover Tilt"),
                 "Photos" to listOf("Time Per Slide", "Repeat Slideshow", "Shuffle Photos", "Transitions"),
                 "Books" to listOf("Page Colors", "Font Size", "Line Spacing", "Font", "Wheel Scrolls", "Wheel Clicks per Page", "Keep Screen On"),
