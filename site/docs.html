@@ -504,7 +504,14 @@ footer p { margin: 6px 0; max-width: 62em; }
     current = id;
     links.forEach(a => { const on = a === byId.get(id); a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
     const a = byId.get(id);
-    if (a && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = a.offsetLeft - 16;
+    if (a) reveal(a);
+  }
+  /* Keep the active link in view: the phone strip scrolls sideways, the desktop list scrolls down in a short window */
+  function reveal(a) {
+    const s = strip.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (strip.scrollWidth > strip.clientWidth) strip.scrollLeft += r.left - s.left - 16;
+    if (strip.scrollHeight > strip.clientHeight && (r.top < s.top || r.bottom > s.bottom))
+      strip.scrollTop += r.top - s.top - (strip.clientHeight - r.height) / 2;
   }
   function spy() {
     const y = innerHeight * 0.35;
