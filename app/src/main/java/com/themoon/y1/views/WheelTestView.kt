@@ -43,6 +43,11 @@ class WheelTestView(context: Context) : View(context) {
 
     private var mask = 0
     private var position = PadDecoder.NONE
+    /**
+     * The exact centre of the touched pads (turns), for the drawing and the text; null with no touch. [position] is it
+     * rounded to the 30 positions (on the Y2 a pad centre falls half way between two of them).
+     */
+    private var centre: Double? = null
     /** Positions since the thumb touched (clockwise positive). */
     private var travel = 0
     private var reads = 0
@@ -195,6 +200,7 @@ class WheelTestView(context: Context) : View(context) {
         // A touch after the return is a new touch
         mask = 0
         position = PadDecoder.NONE
+        centre = null
         travel = 0
     }
 
@@ -204,12 +210,17 @@ class WheelTestView(context: Context) : View(context) {
         val p = reader.read(m, position)
         if (p == PadDecoder.NONE) travel = 0
         else if (position != PadDecoder.NONE) travel += PadDecoder.shortest(position, p)
-        // The trail: each position that the touch leaves
-        if (p != position && position != PadDecoder.NONE) {
-            positionTrail.add(position.toDouble() / PadDecoder.POSITIONS, SystemClock.uptimeMillis())
+        val c = when {
+            p == PadDecoder.NONE -> null
+            reader.lastGroups <= 1 -> WheelPads.turns(m and WheelPads.MASK)
+            else -> p.toDouble() / PadDecoder.POSITIONS // two fingers: the group that the reader chose
         }
+        // The trail: each place that the touch leaves
+        val old = centre
+        if (old != null && old != c) positionTrail.add(old, SystemClock.uptimeMillis())
         mask = m
         position = p
+        centre = c
         angleInput?.let { a ->
             val fine = PadAngle.position(a.read())
             fineTurn = if (fine == PadDecoder.NONE) null else fine.toDouble() / PadAngle.POSITIONS
@@ -317,8 +328,7 @@ class WheelTestView(context: Context) : View(context) {
             linePaint.alpha = (s * 110).toInt()
             canvas.drawCircle(x(cx, r, deg), y(cy, r, deg), radius, linePaint)
         }
-        if (position == PadDecoder.NONE) return
-        val deg = (position * 360.0 / PadDecoder.POSITIONS).toFloat()
+        val deg = ((centre ?: return) * 360.0).toFloat()
         linePaint.alpha = 255
         linePaint.strokeWidth = dp(2.5f)
         canvas.drawCircle(x(cx, r, deg), y(cy, r, deg), radius, linePaint)
@@ -351,12 +361,13 @@ class WheelTestView(context: Context) : View(context) {
         val fine = fineTurn
         val big = readoutPaint.textSize * CAP_HALF
         val baseline = if (fine == null) cy + big else cy + big - dp(9f)
-        if (position == PadDecoder.NONE) {
+        val c = centre
+        if (c == null) {
             readoutPaint.color = dim
             canvas.drawText("–", cx, baseline, readoutPaint)
         } else {
             readoutPaint.color = text
-            canvas.drawText(degrees(position * 360.0 / PadDecoder.POSITIONS), cx, baseline, readoutPaint)
+            canvas.drawText(degrees(c * 360.0), cx, baseline, readoutPaint)
         }
         if (fine != null) {
             fineReadoutPaint.color = FINE_COLOR
@@ -371,8 +382,7 @@ class WheelTestView(context: Context) : View(context) {
         if (input != null) {
             rows += "Mask" to String.format(Locale.ROOT, "0x%0${(pads + 3) / 4}X", mask)
             rows += "Pads" to (0 until pads).filter { mask shr it and 1 == 1 }.joinToString(" ").ifEmpty { "–" }
-            rows += PAD_CENTRE to if (position == PadDecoder.NONE) "–"
-                else degrees(position * 360.0 / PadDecoder.POSITIONS)
+            rows += PAD_CENTRE to (centre?.let { degrees(it * 360.0) } ?: "–")
             if (fineSeen || angleInput != null) rows += CHIP_ANGLE to (fineTurn?.let { fineDegrees(it) } ?: "–")
             rows += "Groups" to reader.lastGroups.toString()
             rows += "Turn" to String.format(Locale.ROOT, "%+.2f", travel.toDouble() / PadDecoder.POSITIONS)
