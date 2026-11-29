@@ -2,7 +2,7 @@ package com.themoon.y1.navigation
 
 import com.themoon.y1.games.WheelPads
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.max
 
 /**
  * The pure parts of [PadWheel] (no Android code), for unit tests.
@@ -39,10 +39,10 @@ object PadDecoder {
         table.size
     }
 
-    /** The position of a group of pads (its circular centre, to the nearest half pad). */
+    /** The position of a group of pads (its circular centre, to the nearest position). */
     fun centre(group: Int): Int {
         val turns = WheelPads.turns(group) ?: return NONE
-        return (turns * POSITIONS).roundToInt() % POSITIONS
+        return WheelPads.position(turns, POSITIONS)
     }
 
     /**
@@ -81,10 +81,7 @@ object PadDecoder {
     }
 
     /** The shortest way from position [from] to [to]: -14..15 on the Y2, -7..8 on the Y1. */
-    fun shortest(from: Int, to: Int): Int {
-        val d = ((to - from) % POSITIONS + POSITIONS) % POSITIONS
-        return if (d > POSITIONS / 2) d - POSITIONS else d
-    }
+    fun shortest(from: Int, to: Int): Int = WheelPads.shortest(from, to, POSITIONS)
 
     /** Decodes masks on one thread (it keeps a scratch array and the group count of the last mask). */
     class Reader {
@@ -125,47 +122,119 @@ object PadDecoder {
 }
 
 /**
- * The wheel controller's own angle (Y2 with the Classy wheel firmware, `/proc/tpd_wheelAngle`, tools/y2_wheel): 0..199
- * clockwise for each turn, finer than the pad mask. [PadWheel] then counts in [POSITIONS] fine positions a turn: 3 for
- * each angle step, 20 for each position of the mask (Y2).
+ * The wheel controller's own angle (Y2 with the Classy wheel firmware, [WheelProc.ANGLE], tools/y2_wheel): 0..199
+ * clockwise for each turn, finer than the pad mask, on the same grid as the pads (angle = pad × 200 / pads).
+ * [PadWheel] then counts in [POSITIONS] fine positions a turn: 3 for each angle step, 20 for each position of the mask
+ * (Y2).
  */
 object PadAngle {
     const val STEPS = 200
     const val POSITIONS = 600
 
-    /**
-     * The fine position (0 at 12 o'clock, as [PadDecoder]) of [angle], or [PadDecoder.NONE] with no thumb (-1). The
-     * place of the four buttons on the controller's angle is measured ([WheelGeometry.angleMarks]); without it, the
-     * angle is the pad index × 200 / pads (pad 0 at 0).
-     */
+    /** The fine position (0 at 12 o'clock, as [PadDecoder]) of [angle], or [PadDecoder.NONE] with no thumb (-1). */
     fun position(angle: Int): Int {
         if (angle !in 0 until STEPS) return PadDecoder.NONE
-        val marks = WheelPads.geometry.angleMarks
-        val turns = if (marks != null) WheelPads.markTurns(angle.toDouble(), marks, STEPS.toDouble())
-        else WheelPads.padTurns(angle.toDouble() * WheelPads.PADS / STEPS)
-        return (turns * POSITIONS).roundToInt() % POSITIONS
+        return WheelPads.position(WheelPads.padTurns(angle.toDouble() * WheelPads.PADS / STEPS), POSITIONS)
     }
+}
 
-    /** The angle in the text of the file ("123\n", "-1\n"); -1 for any other text. */
-    fun parse(bytes: ByteArray, length: Int): Int {
-        var i = 0
-        while (i < length && bytes[i].toInt().toChar().isWhitespace()) i++
-        if (i < length && bytes[i] == '-'.code.toByte()) return -1
-        val start = i
-        var value = 0
-        while (i < length && bytes[i] in '0'.code.toByte()..'9'.code.toByte() && i - start < 4) {
-            value = value * 10 + (bytes[i] - '0'.code.toByte())
-            i++
+/**
+ * One thumb on the wheel, from the position of each read ([PadDecoder] or [PadAngle], [positionsPerTurn] a turn): the
+ * same for the menus ([PadWheel]) and the games ([com.themoon.y1.games.WheelTracker]).
+ * - A read with no thumb is not yet a lift: the mask can drop to 0 for a moment while the thumb slides fast. The lift
+ *   comes after [LIFT_MS] with no thumb.
+ * - A change of more than [jump] positions between two reads is another finger (or the thumb came back somewhere
+ *   else): the follow starts again there, with no move ([RESTART]). A longer read gap (a GC pause also stops the poll)
+ *   allows a longer real move, at most [MAX_TURNS_PER_SECOND]; after a read with no thumb, only [jump].
+ * - The followed position stays [dead] positions behind the thumb (a dead band): a thumb that rocks that much moves
+ *   nothing. With the mask, 1 (half a pad): a thumb between two pads makes the mask flicker between them.
+ */
+class PadFollower(val positionsPerTurn: Int, private val dead: Int, private val jump: Int) {
+    var touching = false
+        private set
+    /** The last position read in this touch. */
+    var raw = PadDecoder.NONE
+        private set
+    /** The followed position since the touch (or the restart), unwrapped: clockwise positive. */
+    var followed = 0
+        private set
+    /** The followed position on the wheel, 0 until [positionsPerTurn] (0 at 12 o'clock). */
+    val position: Int get() = (start + followed).mod(positionsPerTurn)
+    /** The last read had no thumb (in a touch): it can be the start of a lift. */
+    var afterZero = false
+        private set
+    /** The move of the last [MOVE] (signed positions). */
+    var step = 0
+        private set
+
+    private var start = 0
+    private var rawU = 0
+    private var lastSeenMs = 0L
+    private var lastReadMs = 0L
+
+    /** One read: [pos] (or [PadDecoder.NONE]) at [nowMs]. Returns [IDLE], [TOUCH], [RESTART], [MOVE] or [LIFT]. */
+    fun read(pos: Int, nowMs: Long): Int {
+        val gap = nowMs - lastReadMs
+        lastReadMs = nowMs
+        if (pos == PadDecoder.NONE) {
+            if (!touching) return IDLE
+            afterZero = true
+            if (nowMs - lastSeenMs < LIFT_MS) return IDLE
+            touching = false
+            return LIFT
         }
-        if (i == start) return -1
-        while (i < length) if (!bytes[i++].toInt().toChar().isWhitespace()) return -1
-        return value
+        lastSeenMs = nowMs
+        val wasAfterZero = afterZero
+        afterZero = false
+        if (!touching) {
+            touching = true
+            follow(pos)
+            return TOUCH
+        }
+        val d = WheelPads.shortest(raw, pos, positionsPerTurn)
+        val limit = if (wasAfterZero) jump
+        else max(jump, (MAX_TURNS_PER_SECOND * positionsPerTurn * gap / 1000.0).toInt())
+        if (abs(d) > limit) {
+            follow(pos)
+            return RESTART
+        }
+        raw = pos
+        rawU += d
+        val diff = rawU - followed
+        if (abs(diff) <= dead) return IDLE
+        step = diff - dead * Integer.signum(diff)
+        followed += step
+        return MOVE
     }
 
-    /** The shortest way from fine position [from] to [to], within ±[POSITIONS] / 2. */
-    fun shortest(from: Int, to: Int): Int {
-        val d = ((to - from) % POSITIONS + POSITIONS) % POSITIONS
-        return if (d > POSITIONS / 2) d - POSITIONS else d
+    /** No thumb now (the poll stops): the next read with a thumb is a new touch. */
+    fun reset() {
+        touching = false
+        afterZero = false
+        raw = PadDecoder.NONE
+    }
+
+    private fun follow(pos: Int) {
+        raw = pos
+        start = pos
+        rawU = 0
+        followed = 0
+    }
+
+    companion object {
+        /** No move (or no thumb, or not yet a lift). */
+        const val IDLE = 0
+        /** A new touch, at [raw]. */
+        const val TOUCH = 1
+        /** Another finger, or a jump: the follow starts again at [raw], with no move. */
+        const val RESTART = 2
+        /** The followed position moved by [step]. */
+        const val MOVE = 3
+        /** The thumb lifted ([LIFT_MS] with no thumb). */
+        const val LIFT = 4
+        const val LIFT_MS = 60L
+        /** The fastest thumb (turns a second). */
+        const val MAX_TURNS_PER_SECOND = 4.0
     }
 }
 

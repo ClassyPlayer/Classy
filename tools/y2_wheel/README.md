@@ -28,9 +28,11 @@ write: if a write fails or stops, the next boot writes the stock firmware again 
 `y2_wheelfw.ko` writes nothing when the kernel's firmware CRC, its tag or a changed place is not as expected.
 
 Measured on a Y2 (thumb on the pads, test mode): the angle and the pad mask agree (median 0.03 pad); a still thumb
-changes the angle by at most 1 step; Menu, Next, Play/Pause and Previous are at about 52, 101, 146 and 196 (pads 4,
-7.5, 11 and 15). Between two pads the angle jumps 6–8 steps (the formula uses three pads), so the steps are 1.8° inside
-a pad and about 13° at its edges: still finer than the 12° of the mask, and the same at each turn.
+changes the angle by at most 1 step; thumb taps on Menu, Next, Play/Pause and Previous give about 52, 101, 146 and 196
+(pads 4, 7.5, 11 and 15). A thumb touches off the centre of its tip (a fingertip at 3 o'clock gives about 97), so the app
+uses the even grid: 50, 100, 150 and 200 (pads 3.75, 7.5, 11.25 and 15; the angle is pad × 200 / 15). Between two
+pads the angle jumps 6–8 steps (the formula uses three pads), so the steps are 1.8° inside a pad and about 13° at its
+edges: still finer than the 12° of the mask, and the same at each turn.
 
 ## Build
 

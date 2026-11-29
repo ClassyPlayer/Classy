@@ -1,5 +1,6 @@
 package com.themoon.y1.navigation
 
+import com.themoon.y1.games.WheelPads
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,20 +11,35 @@ class PadTrackTest {
     @Test
     fun knownPositions() {
         val r = PadDecoder.Reader()
-        // Pad 4 is at 12 o'clock; half a pad = one position
-        assertEquals(0, r.read(pads(4), PadDecoder.NONE))
-        assertEquals(1, r.read(pads(4, 5), PadDecoder.NONE))
-        assertEquals(2, r.read(pads(4, 5, 6), PadDecoder.NONE))
-        assertEquals(28, r.read(pads(3), PadDecoder.NONE))
-        // Pad 15 is next to pad 1 (bits 14 and 0): 14.5, between Play/Pause (11) and Previous (15), 0.72 turn
-        assertEquals(22, r.read(pads(14, 0), PadDecoder.NONE))
-        // The measured marks: Next at pad 7.5 (3 o'clock), Play/Pause at pad 11, Previous at pad 15 (0)
-        // 3 o'clock is position 7.5 of 30: it rounds up
+        // The even grid: Menu (12 o'clock) is pad 3.75. Half a pad = one position; each half pad is half way between
+        // two positions, and rounds up
+        assertEquals(0, r.read(pads(3, 4), PadDecoder.NONE))
+        assertEquals(1, r.read(pads(4), PadDecoder.NONE))
+        assertEquals(2, r.read(pads(4, 5), PadDecoder.NONE))
+        assertEquals(3, r.read(pads(4, 5, 6), PadDecoder.NONE))
+        assertEquals(29, r.read(pads(3), PadDecoder.NONE))
+        // Next (3 o'clock) is pad 7.5: position 7.5 of 30
         assertEquals(8, r.read(pads(7, 8), PadDecoder.NONE))
+        // Play/Pause (6 o'clock) is pad 11.25
         assertEquals(PadDecoder.POSITIONS / 2, r.read(pads(11), PadDecoder.NONE))
-        // 9 o'clock is position 22.5 of 30: it rounds up
+        assertEquals(16, r.read(pads(11, 12), PadDecoder.NONE))
+        // Pad 15 is next to pad 1 (bits 14 and 0): 14.5, just before Previous (9 o'clock, pad 15)
+        assertEquals(22, r.read(pads(14, 0), PadDecoder.NONE))
         assertEquals(23, r.read(pads(0), PadDecoder.NONE))
         assertEquals(PadDecoder.NONE, r.read(0, PadDecoder.NONE))
+    }
+
+    @Test
+    fun eachHalfPadIsOnePosition() {
+        // On the even grid, a slow clockwise turn (pad, pad pair, pad...) moves one position at each change
+        val r = PadDecoder.Reader()
+        var last = r.read(pads(0), PadDecoder.NONE)
+        for (step in 1..30) {
+            val pad = step / 2 % 15
+            val p = r.read(if (step % 2 == 0) pads(pad) else pads(pad, (pad + 1) % 15), last)
+            assertEquals("step $step", 1, PadDecoder.shortest(last, p))
+            last = p
+        }
     }
 
     @Test
@@ -40,15 +56,15 @@ class PadTrackTest {
     @Test
     fun aGapOfOnePadJoinsTwoGroupsDoNot() {
         val r = PadDecoder.Reader()
-        assertEquals(2, r.read(pads(4, 6), PadDecoder.NONE))
+        assertEquals(3, r.read(pads(4, 6), PadDecoder.NONE))
         assertEquals(1, r.lastGroups)
         // Two fingers: the group near the followed position, or the largest one
         val two = pads(4, 5, 6, 10)
-        // Pad 10: between Next (7.5) and Play/Pause (11), 0.43 turn
+        // Pad 10: between Next (7.5) and Play/Pause (11.25)
         assertEquals(13, r.read(two, 13))
         assertEquals(2, r.lastGroups)
-        assertEquals(2, r.read(two, 1))
-        assertEquals(2, r.read(two, PadDecoder.NONE))
+        assertEquals(3, r.read(two, 1))
+        assertEquals(3, r.read(two, PadDecoder.NONE))
     }
 
     @Test
@@ -119,17 +135,16 @@ class PadTrackTest {
 
     @Test
     fun angleToFinePositions() {
-        // The measured marks on the controller's angle: Menu 53, Next 104, Play/Pause 146, Previous 198
-        assertEquals(0, PadAngle.position(53))
-        assertEquals(150, PadAngle.position(104))
-        assertEquals(300, PadAngle.position(146))
-        assertEquals(450, PadAngle.position(198))
-        // Linear between two marks: 2 of the 55 steps from Previous to Menu
-        assertEquals(455, PadAngle.position(0))
-        // Each step moves clockwise, round the whole turn
+        // The even grid on the controller's angle (pad × 200 / 15): Menu 50, Next 100, Play/Pause 150, Previous 200 (0)
+        assertEquals(0, PadAngle.position(50))
+        assertEquals(150, PadAngle.position(100))
+        assertEquals(300, PadAngle.position(150))
+        assertEquals(450, PadAngle.position(0))
+        assertEquals(447, PadAngle.position(199))
+        // Each step moves 3 fine positions clockwise, round the whole turn
         for (a in 0 until PadAngle.STEPS) {
-            val d = PadAngle.shortest(PadAngle.position(a), PadAngle.position((a + 1) % PadAngle.STEPS))
-            assertTrue("$a -> $d", d in 2..4)
+            val d = WheelPads.shortest(PadAngle.position(a), PadAngle.position((a + 1) % PadAngle.STEPS), PadAngle.POSITIONS)
+            assertEquals("$a", 3, d)
         }
         // No thumb, or a value out of range
         assertEquals(PadDecoder.NONE, PadAngle.position(-1))
@@ -139,21 +154,10 @@ class PadTrackTest {
 
     @Test
     fun angleShortestWraps() {
-        assertEquals(2, PadAngle.shortest(599, 1))
-        assertEquals(-2, PadAngle.shortest(1, 599))
-        assertEquals(300, PadAngle.shortest(0, 300))
-        assertEquals(-299, PadAngle.shortest(0, 301))
-    }
-
-    @Test
-    fun angleFileText() {
-        fun parse(t: String) = t.toByteArray().let { PadAngle.parse(it, it.size) }
-        assertEquals(123, parse("123\n"))
-        assertEquals(0, parse("0\n"))
-        assertEquals(-1, parse("-1\n"))
-        assertEquals(-1, parse(""))
-        assertEquals(-1, parse("Not in test mode\n"))
-        assertEquals(-1, parse("12a\n"))
+        assertEquals(2, WheelPads.shortest(599, 1, PadAngle.POSITIONS))
+        assertEquals(-2, WheelPads.shortest(1, 599, PadAngle.POSITIONS))
+        assertEquals(300, WheelPads.shortest(0, 300, PadAngle.POSITIONS))
+        assertEquals(-299, WheelPads.shortest(0, 301, PadAngle.POSITIONS))
     }
 
     @Test
@@ -162,5 +166,55 @@ class PadTrackTest {
         val s = PadSpeed(PadAngle.POSITIONS, 3)
         for (i in 0..40) s.change(i * 5L, i * 3)
         assertEquals(1.0, s.turnsPerSecond(200, 160, 100), 0.05)
+    }
+
+    @Test
+    fun aRockingThumbMovesNothing() {
+        val f = PadFollower(30, dead = 1, jump = 4)
+        assertEquals(PadFollower.TOUCH, f.read(10, 0))
+        // Between two pads the mask flickers between two positions
+        for (i in 1..10) assertEquals(PadFollower.IDLE, f.read(if (i % 2 == 1) 11 else 10, i * 4L))
+        // Two positions on: the followed position moves one (it stays one behind)
+        assertEquals(PadFollower.MOVE, f.read(12, 44))
+        assertEquals(1, f.step)
+        assertEquals(11, f.position)
+        // Back: the dead band again before it moves
+        assertEquals(PadFollower.IDLE, f.read(11, 48))
+        assertEquals(PadFollower.IDLE, f.read(10, 52))
+        assertEquals(PadFollower.MOVE, f.read(9, 56))
+        assertEquals(-1, f.step)
+        assertEquals(10, f.position)
+    }
+
+    @Test
+    fun aMomentWithNoThumbIsNotALift() {
+        val f = PadFollower(30, dead = 1, jump = 4)
+        f.read(29, 0)
+        assertEquals(PadFollower.IDLE, f.read(PadDecoder.NONE, 4))
+        assertTrue(f.afterZero)
+        // The thumb slid on, across 12 o'clock
+        assertEquals(PadFollower.MOVE, f.read(2, 8))
+        assertEquals(2, f.step)
+        assertEquals(1, f.position)
+        assertEquals(PadFollower.IDLE, f.read(PadDecoder.NONE, 12))
+        assertEquals(PadFollower.LIFT, f.read(PadDecoder.NONE, 8 + PadFollower.LIFT_MS))
+        assertEquals(false, f.touching)
+        assertEquals(PadFollower.IDLE, f.read(PadDecoder.NONE, 200))
+        assertEquals(PadFollower.TOUCH, f.read(20, 300))
+    }
+
+    @Test
+    fun aJumpIsAnotherFinger() {
+        val f = PadFollower(30, dead = 1, jump = 4)
+        f.read(5, 0)
+        // After a read with no thumb, more than the jump limit is another finger: no move
+        f.read(PadDecoder.NONE, 4)
+        assertEquals(PadFollower.RESTART, f.read(10, 8))
+        assertEquals(10, f.position)
+        assertEquals(0, f.followed)
+        // A long read gap (a GC pause) allows a longer real move: 4 turns a second for 100 ms = 12 positions
+        assertEquals(PadFollower.MOVE, f.read(20, 108))
+        assertEquals(9, f.step)
+        assertEquals(PadFollower.RESTART, f.read(10, 112))
     }
 }

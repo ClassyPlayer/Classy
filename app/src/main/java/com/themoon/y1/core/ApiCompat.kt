@@ -3,7 +3,9 @@ package com.themoon.y1.core
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.os.StatFs
 import android.view.View
 import java.util.zip.ZipFile
@@ -23,6 +25,13 @@ object ApiCompat {
     /** [View.isAttachedToWindow] (API 19). Before API 19: the view has a window token. */
     fun isAttachedToWindow(view: View): Boolean =
         if (Build.VERSION.SDK_INT >= 19) view.isAttachedToWindow else view.windowToken != null
+
+    /** The screen is on: [PowerManager.isInteractive] (API 20), before it isScreenOn. True without a PowerManager. */
+    @Suppress("DEPRECATION")
+    fun isInteractive(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return if (Build.VERSION.SDK_INT >= 20) pm.isInteractive else pm.isScreenOn
+    }
 
     /** The free bytes for apps. Before API 18, StatFs has only the Int forms of the block counts. */
     @Suppress("DEPRECATION")

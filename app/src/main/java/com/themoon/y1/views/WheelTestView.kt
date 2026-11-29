@@ -6,20 +6,16 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import com.themoon.y1.MainActivity
 import com.themoon.y1.ThemeManager
+import com.themoon.y1.core.ApiCompat
 import com.themoon.y1.games.WheelPads
-import com.themoon.y1.games.WheelSensor
 import com.themoon.y1.navigation.PadAngle
 import com.themoon.y1.navigation.PadDecoder
 import com.themoon.y1.navigation.PadWheel
-import java.io.File
-import java.io.FileOutputStream
-import java.io.RandomAccessFile
+import com.themoon.y1.navigation.WheelProc
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -30,21 +26,18 @@ import kotlin.math.sin
 /**
  * Settings → Developer → Wheel Test: the wheel's touch pads as a ring, as the touch test of a phone. A touched pad is
  * lit; the open circle is the position that [PadWheel] reads from the mask ([PadDecoder], half a pad), with a short
- * trail. The ring shows the pads at their measured places ([WheelPads.padTurns]), with their numbers. The
- * marks around the ring are the real places of the buttons (Menu at 12 o'clock, Next at 3, Play/Pause at 6, Previous
- * at 9): a finger on a button must light the pads at its mark. The text gives the player's pads, the mask and the turn
+ * trail. The ring shows the pads at their places ([WheelPads.padTurns]), with their numbers. The marks around the ring
+ * are the places of the buttons (Menu at 12 o'clock, Next at 3, Play/Pause at 6, Previous at 9): a finger on a button
+ * must light the pads at its mark. The text gives the player's pads, the mask and the turn
  * of the touch; the centre gives the position in degrees.
  *
- * It reads /proc/tpd_testAdcCh about 50 times a second while it shows. When the pad wheel does not run (Wheel Mode
+ * It reads [WheelProc.TEST_MODE] (and [WheelProc.ANGLE]) about 50 times a second while it shows. When the pad wheel does not run (Wheel Mode
  * Classic), it turns the test mode on itself, and off when it goes.
  */
 class WheelTestView(context: Context) : View(context) {
-    private val file = File("/proc/tpd_testAdcCh")
-    private var input: RandomAccessFile? = null
+    private var input: WheelProc.Reader? = null
     /** The controller's own angle (Y2 with the Classy wheel firmware, [PadAngle]); null without it. */
-    private val angleFile = File("/proc/tpd_wheelAngle")
-    private var angleInput: RandomAccessFile? = null
-    private val buffer = ByteArray(32)
+    private var angleInput: WheelProc.Reader? = null
     private val reader = PadDecoder.Reader()
     private var ownTestMode = false
 
@@ -59,7 +52,7 @@ class WheelTestView(context: Context) : View(context) {
      * from /proc/tpd_wheelAngle at each poll), or null when there is none.
      *
      * Unit: turns, in [0, 1) (a value out of it is wrapped). Zero and direction are the same as for the pad position:
-     * 0 is 12 o'clock (the centre of pad [WheelPads.PAD_AT_TOP]), and the value goes up clockwise, so position p is
+     * 0 is 12 o'clock (pad [WheelPads.PAD_AT_TOP], Menu), and the value goes up clockwise, so position p is
      * p / [PadDecoder.POSITIONS] turns. 0.25 is 3 o'clock (Next), 0.5 is 6 o'clock (Play/Pause).
      *
      * With a value, the ring shows a second marker (orange) with a short trail, and the text an Angle line in degrees.
@@ -177,40 +170,27 @@ class WheelTestView(context: Context) : View(context) {
      */
     private fun inView(): Boolean {
         if (windowVisibility != VISIBLE || !hasWindowFocus()) return false
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        @Suppress("DEPRECATION")
-        val screenOn = pm == null || (if (Build.VERSION.SDK_INT >= 20) pm.isInteractive else pm.isScreenOn)
-        return screenOn && (context as? MainActivity)?.isFakeScreenOff != true
+        return ApiCompat.isInteractive(context) && (context as? MainActivity)?.isFakeScreenOff != true
     }
 
     private fun acquire() {
         if (acquired) return
         acquired = true
-        if (file.exists() && !PadWheel.isActive) ownTestMode = write(true)
-        input = try {
-            RandomAccessFile(file, "r")
-        } catch (_: Exception) {
-            null
-        }
-        angleInput = try {
-            if (angleFile.exists()) RandomAccessFile(angleFile, "r") else null
-        } catch (_: Exception) {
-            null
-        }
+        if (!PadWheel.isActive) ownTestMode = WheelProc.setTestMode(true)
+        input = WheelProc.Reader(WheelProc.TEST_MODE).takeIf { it.isOpen }
+        angleInput = WheelProc.Reader(WheelProc.ANGLE).takeIf { it.isOpen }
     }
 
     private fun release() {
         if (!acquired) return
         acquired = false
-        try {
-            input?.close()
-            angleInput?.close()
-        } catch (_: Exception) {}
+        input?.close()
+        angleInput?.close()
         input = null
         angleInput = null
         fineTurn = null
         // When the pad wheel started meanwhile, the test mode is its own now
-        if (ownTestMode && !PadWheel.isActive) write(false)
+        if (ownTestMode && !PadWheel.isActive) WheelProc.setTestMode(false)
         ownTestMode = false
         // A touch after the return is a new touch
         mask = 0
@@ -218,22 +198,8 @@ class WheelTestView(context: Context) : View(context) {
         travel = 0
     }
 
-    private fun write(on: Boolean): Boolean = try {
-        FileOutputStream(file).use { it.write(if (on) '1'.code else '0'.code) }
-        true
-    } catch (_: Exception) {
-        false
-    }
-
     private fun read() {
-        val f = input ?: return
-        val m = try {
-            f.seek(0)
-            val n = f.read(buffer)
-            if (n > 0) WheelSensor.parseMask(buffer, n) else 0
-        } catch (_: Exception) {
-            0
-        }
+        val m = (input ?: return).read().coerceAtLeast(0)
         reads++
         val p = reader.read(m, position)
         if (p == PadDecoder.NONE) travel = 0
@@ -245,14 +211,7 @@ class WheelTestView(context: Context) : View(context) {
         mask = m
         position = p
         angleInput?.let { a ->
-            val angle = try {
-                a.seek(0)
-                val n = a.read(buffer)
-                if (n > 0) PadAngle.parse(buffer, n) else -1
-            } catch (_: Exception) {
-                -1
-            }
-            val fine = PadAngle.position(angle)
+            val fine = PadAngle.position(a.read())
             fineTurn = if (fine == PadDecoder.NONE) null else fine.toDouble() / PadAngle.POSITIONS
         }
     }
@@ -295,7 +254,7 @@ class WheelTestView(context: Context) : View(context) {
         drawStats(canvas, margin, cx - outer - dp(MARK_ROOM_DP) - margin, h, text, dim)
     }
 
-    /** The pads at their measured places ([WheelPads.padTurns]): pad i runs from i - 0.5 to i + 0.5. */
+    /** The pads at their places ([WheelPads.padTurns]): pad i runs from i - 0.5 to i + 0.5. */
     private fun drawPads(canvas: Canvas, cx: Float, cy: Float, r: Float, stroke: Float, dim: Int) {
         val pads = WheelPads.PADS
         val lit = ThemeManager.getListButtonFocusedBg()
@@ -438,7 +397,7 @@ class WheelTestView(context: Context) : View(context) {
             valuePaint.color = text
             drawFitted(canvas, "No pad data", left, y, right - left, valuePaint)
             labelPaint.color = dim
-            drawFitted(canvas, file.path, left, y + lineHeight, right - left, labelPaint)
+            drawFitted(canvas, WheelProc.TEST_MODE.path, left, y + lineHeight, right - left, labelPaint)
             return
         }
         val valueX = left + labelWidth + dp(12f)
