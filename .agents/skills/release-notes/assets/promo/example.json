@@ -1,0 +1,19 @@
+{
+  "pill": "BETA 20261129",
+  "headline": "Better support for the *Y1*.",
+  "subtitle": "UI alignment fixes, and a smoother click wheel with a higher touch resolution.",
+  "bullets": [
+    "Smoother wheel: all 8 touch pads, 16 positions a turn",
+    "List text sits on the centre line of its row",
+    "List Glide now works on the Y1",
+    "Clean USB connection, and the Classy boot logo"
+  ],
+  "chipsLabel": "Also new on Y1 and Y2",
+  "chips": ["Sleep timer", "M4A genres", "Cleaner Settings"],
+  "footer": [
+    "For the smooth wheel, flash **rom_y1_type_a.zip** or **rom_y1_type_b.zip** with Innioasis Updater CE.",
+    "A full flash erases the internal storage. github.com/ClassyPlayer/Classy/releases"
+  ],
+  "device": "y1-black",
+  "screen": "example-screen.png"
+}
