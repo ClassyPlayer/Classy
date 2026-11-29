@@ -46,6 +46,10 @@ Y2_BT_APK_PATCHED_SHA256="99d8d244e6dd083266985ef473bbe86fe51026d11ab724f9a78ca6
 BOOT_POLICY_JAR_SHA256="e4a0adb8281e5940220ad810d48bd797ddaf4e961d4cc7ef1a1f9533b4f6880a"
 # Y1 boot animation: the boot logo until the UI starts (tools/build_boot_animation.py)
 BOOT_ANIMATION_SHA256="409d4708d60db5b438cc3a042980e901236328cc118f32f08f933855330000a4"
+# Y1 wheel pads: the kernel modules of tools/y1_wheel (build.sh), in tools/rom_assets
+Y1_WHEEL_MODULES="y1_testadc.ko y1_wheelfw.ko"
+Y1_TESTADC_SHA256="d28b74087240acddfeca38d5a761830ab63fd896a4ec5f226d19b9a4f5f872c3"
+Y1_WHEELFW_SHA256="dd55c46d9534035c780af406492921b5a86be316e6c892779d1729bdcf7bde5d"
 
 usage() {
     cat >&2 <<EOF
@@ -379,6 +383,15 @@ audit_rom_contents() {
         errors=$((errors + 1))
     fi
 
+    # The Y1 wheel pads: install-recovery.sh loads these modules at each boot (tools/y1_wheel)
+    if [ "$rom_type" != "y2" ] \
+        && { [ "$(sha256_of "$sys_mount/lib/modules/y1_testadc.ko" 2>/dev/null)" != "$Y1_TESTADC_SHA256" ] \
+            || [ "$(sha256_of "$sys_mount/lib/modules/y1_wheelfw.ko" 2>/dev/null)" != "$Y1_WHEELFW_SHA256" ] \
+            || ! grep -q y1_testadc.ko "$sys_mount/etc/install-recovery.sh"; }; then
+        echo "audit fail: the Y1 wheel modules are not in /system/lib/modules or not loaded by install-recovery.sh" >&2
+        errors=$((errors + 1))
+    fi
+
     if [ -f "$sys_mount/xbin/preloadfiles.sh" ]; then
         echo "audit fail: /system/xbin/preloadfiles.sh still present" >&2
         errors=$((errors + 1))
@@ -602,6 +615,19 @@ if [ "$TYPE" != "y2" ]; then
     sudo chown root:root "$MOUNT_SYS/media/bootanimation.zip"
 fi
 
+# The Y1 wheel pads (tools/y1_wheel/README.md): install-recovery.sh loads y1_testadc.ko at each boot, and y1_wheelfw.ko
+# puts the Classy wheel firmware into the wheel controller one time
+if [ "$TYPE" != "y2" ]; then
+    echo "==> Installing the Y1 wheel modules (tools/rom_assets: $Y1_WHEEL_MODULES) in /system/lib/modules"
+    verify_sha256 "$REPO_ROOT/tools/rom_assets/y1_testadc.ko" "$Y1_TESTADC_SHA256"
+    verify_sha256 "$REPO_ROOT/tools/rom_assets/y1_wheelfw.ko" "$Y1_WHEELFW_SHA256"
+    for module in $Y1_WHEEL_MODULES; do
+        sudo cp -f "$REPO_ROOT/tools/rom_assets/$module" "$MOUNT_SYS/lib/modules/$module"
+        sudo chmod 644 "$MOUNT_SYS/lib/modules/$module"
+        sudo chown root:root "$MOUNT_SYS/lib/modules/$module"
+    done
+fi
+
 echo "==> Configuring /system/etc/install-recovery.sh for SuperSU and FM radio"
 sudo tee "$MOUNT_SYS/etc/install-recovery.sh" > /dev/null << 'EOF'
 #!/system/bin/sh
@@ -670,6 +696,20 @@ if [ ! -f /data/local/.ui_settings_v1 ]; then
             && settings put secure lockscreen.disabled 1 \
             && touch /data/local/.ui_settings_v1
     ) &
+fi
+
+# Y1: the wheel pads, for Wheel Mode (Smooth, Quick) and the games. y1_testadc.ko adds /proc/tpd_testAdcCh (the pad
+# mask, as the Y2 kernel has it). It needs the Classy wheel firmware (reg 9 = 0xa5): when the wheel controller answers
+# (reg 0 = 0x55) with another firmware, y1_wheelfw.ko puts it in, one time, and y1_testadc.ko loads again: it makes
+# /proc/tpd_testAdcCh only when the firmware is there (tools/y1_wheel/README.md).
+if [ "$(getprop ro.product.model)" = "Y1" ] && [ -f /system/lib/modules/y1_testadc.ko ]; then
+    insmod /system/lib/modules/y1_testadc.ko
+    set -- $(cat /proc/tpd_y1_regs 2>/dev/null)
+    if [ "$1" = 55 ] && [ "${10}" != a5 ]; then
+        insmod /system/lib/modules/y1_wheelfw.ko mode=install
+        rmmod y1_testadc
+        insmod /system/lib/modules/y1_testadc.ko
+    fi
 fi
 EOF
 sudo chmod 755 "$MOUNT_SYS/etc/install-recovery.sh"

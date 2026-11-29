@@ -103,6 +103,13 @@ class SettingsController(
 
     private val rows = SettingRows(prefs, localize) { refresh() }
 
+    // The two kinds of the Wheel Mode row (in the groups below)
+    private val wheelModes = rows.cycle("Wheel Mode", Prefs.WHEEL_MODE, PadWheel.MODE_LABELS,
+        { if (it in PadWheel.MODE_LABELS.indices) it else PadWheel.DEFAULT_MODE })
+    private val wheelFirmware = rows.action("Wheel Mode", value = { localize("Classic") }, opens = false) {
+        Notice.show(activity, localize("For Smooth and Quick, install the new firmware with Innioasis Updater CE (innioasis.app)."))
+    }
+
     private var isUiActive = false
     /** The open action screen (Power, or a screen in place of a dialog: ActionScreen.kt), or null. Back goes to the screen before it. */
     private var actionPage: SettingsSubMode? = null
@@ -237,9 +244,11 @@ class SettingsController(
             // Grey, and the wheel skips it, while Button Vibration is off
             cycle("Vibration Strength", Prefs.VIBRATE_STRENGTH, VIBE_STRENGTH_NAMES, { if (it in VIBE_STRENGTH_NAMES.indices) it else 1 },
                 enabled = { Prefs.VIBRATE.get(prefs) }, feedbackAfter = true),
-            // The Y2 wheel from its touch pads: Classic = its step keys, Smooth = 10 rows a turn, Quick = 15 (PadWheel)
-            cycle("Wheel Mode", Prefs.WHEEL_MODE, PadWheel.MODE_LABELS, { if (it in PadWheel.MODE_LABELS.indices) it else PadWheel.DEFAULT_MODE },
-                visible = { PadWheel.isSupported() }),
+            // The wheel from its touch pads (PadWheel): Classic = its step keys, Smooth and Quick = more rows a turn. A Y1
+            // without the wheel kit of the Classy ROM (only the app updated) shows Classic, and a push tells how to get it.
+            SettingRow("Wheel Mode", visible = { PadWheel.isSupported() || PadWheel.needsFirmware() }) {
+                if (PadWheel.needsFirmware()) wheelFirmware.make() else wheelModes.make()
+            },
             toggle("Wheel Loop Scroll", Prefs.LOOP_SCROLL),
             // A wheel step glides the highlight and the rows (ListGlide)
             toggle("List Glide", Prefs.LIST_GLIDE),

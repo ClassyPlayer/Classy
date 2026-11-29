@@ -11,17 +11,51 @@ import kotlin.math.sign
 import kotlin.math.sin
 
 /**
- * Where a finger rests on the Y2 wheel, from the mask of its 15 touch pads ([WheelSensor] reads it).
+ * The touch pads of one player's wheel, and how [com.themoon.y1.navigation.PadWheel] counts their positions.
+ * [perTurn]: rows a turn for each Wheel Mode (Classic: the step keys); each rate except Classic divides the positions.
+ * [valuePositions]: positions for each step of a value and of the letters. [slopPositions]: travel before the first
+ * move of a touch. [jumpPositions]: a larger change between two reads is another finger, after a read with no pad.
+ */
+class WheelGeometry(
+    val pads: Int,
+    val padAtTop: Double,
+    val perTurn: IntArray,
+    val valuePositions: Int,
+    val slopPositions: Int,
+    val jumpPositions: Int,
+)
+
+/**
+ * Where a finger rests on the wheel, from the mask of its touch pads ([WheelSensor] reads it).
  *
  * Bit i of the mask is pad i; the pads run clockwise, [PAD_AT_TOP] at 12 o'clock. A finger covers 1 to 5 neighbouring
- * pads: their circular centre is where it rests, in steps of half a pad (12°).
+ * pads: their circular centre is where it rests, in steps of half a pad.
  */
 object WheelPads {
-    const val PADS = 15
-    const val MASK = (1 shl PADS) - 1
+    /** The Y2: 15 pads (30 positions a turn, 12° each). Taps at 12, 3, 6 and 9 o'clock centre on pads 4, 8.5, 12 and 0. */
+    val Y2 = WheelGeometry(15, 4.0, intArrayOf(9, 10, 15), valuePositions = 3, slopPositions = 2, jumpPositions = 4)
 
-    /** Measured on a Y2: taps at 12, 3, 6 and 9 o'clock centre on pads 4, 8.5, 12 and 0. */
-    const val PAD_AT_TOP = 4.0
+    /**
+     * The Y1 with the Classy wheel firmware: 8 pads (16 positions a turn, 22.5° each). Pad 2 is at 12 o'clock: checked
+     * with taps at 12, 3, 6 and 9 o'clock in Settings → Developer → Wheel Test. Its step keys give 8 rows a turn.
+     */
+    val Y1 = WheelGeometry(8, 2.0, intArrayOf(8, 8, 16), valuePositions = 2, slopPositions = 1, jumpPositions = 2)
+
+    /** The wheel of this player ([use] at the start of the app); the Y2 until then. */
+    @Volatile
+    var geometry: WheelGeometry = Y2
+        private set
+
+    /** Uses the wheel of the player [model] (`Build.MODEL`). */
+    fun useFor(model: String?) = use(if (com.themoon.y1.DeviceModel.isY1(model)) Y1 else Y2)
+
+    fun use(g: WheelGeometry) {
+        geometry = g
+    }
+
+    val PADS: Int get() = geometry.pads
+    val MASK: Int get() = (1 shl PADS) - 1
+    val PAD_AT_TOP: Double get() = geometry.padAtTop
 
     /** Clockwise turns from 12 o'clock, in [0, 1); null with no finger. */
     fun turns(mask: Int): Double? {
@@ -110,7 +144,8 @@ class WheelTracker {
 
     companion object {
         const val DETENTS_PER_TURN = 96
-        const val DEAD_BAND = 0.55 / WheelPads.PADS
+        /** Half a pad and a little more (turns). */
+        val DEAD_BAND: Double get() = 0.55 / WheelPads.PADS
         const val LIFT_MS = 60L
     }
 }

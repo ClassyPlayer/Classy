@@ -6,23 +6,35 @@ import kotlin.math.roundToInt
 
 /**
  * The pure parts of [PadWheel] (no Android code), for unit tests.
- * A **position** is half a pad: 30 positions a turn (12°), clockwise from 12 o'clock.
+ * A **position** is half a pad, clockwise from 12 o'clock: 30 a turn on the Y2 (12°), 16 on the Y1 (22.5°)
+ * ([WheelPads.geometry]).
  */
 object PadDecoder {
-    const val POSITIONS = 2 * WheelPads.PADS
+    val POSITIONS: Int get() = 2 * WheelPads.PADS
     const val NONE = -1
     private const val MULTI = -2
 
-    /** Position of each mask with one group of pads; [NONE] for 0, [MULTI] for two or more groups. Made one time. */
-    private val table: IntArray by lazy {
-        val t = IntArray(1 shl WheelPads.PADS)
-        val scratch = IntArray(WheelPads.PADS)
-        t[0] = NONE
-        for (mask in 1 until t.size) t[mask] = if (groups(mask, scratch) == 1) centre(mask) else MULTI
-        t
+    /** Position of each mask with one group of pads; [NONE] for 0, [MULTI] for two or more groups; for [pads] pads. */
+    private class Table(val pads: Int) {
+        val positions = IntArray(1 shl pads).also { t ->
+            val scratch = IntArray(pads)
+            t[0] = NONE
+            for (mask in 1 until t.size) t[mask] = if (groups(mask, scratch) == 1) centre(mask) else MULTI
+        }
     }
 
-    /** Makes the table now (one time, ~32 K masks), so that the first read of a touch does not wait for it. */
+    @Volatile
+    private var cached: Table? = null
+
+    /** The table of the wheel now; made again only when the wheel changes (tests). */
+    private val table: IntArray
+        get() {
+            val pads = WheelPads.PADS
+            cached?.let { if (it.pads == pads) return it.positions }
+            return Table(pads).also { cached = it }.positions
+        }
+
+    /** Makes the table now (one time, ~32 K masks on the Y2), so that the first read of a touch does not wait for it. */
     fun prepare() {
         table.size
     }
@@ -68,7 +80,7 @@ object PadDecoder {
         return count
     }
 
-    /** The shortest way from position [from] to [to]: -14..15. */
+    /** The shortest way from position [from] to [to]: -14..15 on the Y2, -7..8 on the Y1. */
     fun shortest(from: Int, to: Int): Int {
         val d = ((to - from) % POSITIONS + POSITIONS) % POSITIONS
         return if (d > POSITIONS / 2) d - POSITIONS else d
@@ -76,7 +88,8 @@ object PadDecoder {
 
     /** Decodes masks on one thread (it keeps a scratch array and the group count of the last mask). */
     class Reader {
-        private val scratch = IntArray(WheelPads.PADS)
+        /** At most one group for each two pads: enough for the 15 pads of the Y2. */
+        private val scratch = IntArray(16)
 
         /** The pad groups of the last mask (1 with one finger, 2+ with two fingers or a resting part of the thumb). */
         var lastGroups = 0
