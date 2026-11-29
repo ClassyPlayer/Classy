@@ -449,8 +449,8 @@ footer p { margin: 6px 0; max-width: 62em; }
   const targets = [...byId.keys()].map(id => document.getElementById(id)).filter(Boolean);
   const strip = document.getElementById("toc");
   let current = null;
-  function mark(id) {
-    if (id === current) return;
+  function mark(id, force) {
+    if (id === current && !force) return;
     current = id;
     links.forEach(a => { const on = a === byId.get(id); a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
     const a = byId.get(id);
@@ -463,16 +463,17 @@ footer p { margin: 6px 0; max-width: 62em; }
     if (strip.scrollHeight > strip.clientHeight && (r.top < s.top || r.bottom > s.bottom))
       strip.scrollTop += r.top - s.top - (strip.clientHeight - r.height) / 2;
   }
-  function spy() {
+  function spy(force) {
     const y = innerHeight * 0.35;
     let id = targets[0].id;
     for (const t of targets) { if (t.getBoundingClientRect().top <= y) id = t.id; }
     if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = targets[targets.length - 1].id;
-    mark(id);
+    mark(id, force);
   }
   let ticking = false;
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; spy(); }); } }, { passive: true });
-  addEventListener("resize", spy);
+  /* After a resize, show the active link again (the strip can change from a list to a row) */
+  addEventListener("resize", () => spy(true));
   spy();
 </script>
 </body>
