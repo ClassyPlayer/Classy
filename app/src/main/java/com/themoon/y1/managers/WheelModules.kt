@@ -59,6 +59,8 @@ object WheelModules {
             DataOutputStream(process.outputStream).use { os ->
                 os.writeBytes("set -e\n")
                 os.writeBytes("mount -o remount,rw /system 2>/dev/null || mount -o remount,rw /system\n")
+                // Read-only again also when a write fails (set -e then exits here)
+                os.writeBytes("trap 'mount -o remount,ro /system 2>/dev/null' EXIT\n")
                 os.writeBytes("mkdir -p $MODULE_DIR\n")
                 for ((file, target) in staged) RootFileInstall.lines(file.absolutePath, target).forEach { os.writeBytes("$it\n") }
                 if (addHook) {

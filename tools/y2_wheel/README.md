@@ -11,7 +11,7 @@ flasher, the loader module and `boot.sh`, so the script puts it in once.
 
 | File | What it does |
 |---|---|
-| `y2_wheelangle.c` → `y2_wheelangle.ko` | Adds `/proc/tpd_wheelAngle` (0444) only when the controller has the Classy wheel firmware (reg 9 = 0xa6) at load time: read = the angle `0`–`199` (clockwise), or `-1` with no thumb. Also `/proc/tpd_y2_regs` (root): regs 0–15. It uses the stock driver's `tpd_read_byte` (I²C 0-0051). |
+| `y2_wheelangle.c` → `y2_wheelangle.ko` | Adds `/proc/tpd_wheelAngle` (0444) only when the controller has the Classy wheel firmware (reg 9 = 0xa6) at load time: read = the angle `0`–`599` (clockwise; pad p at p × 40, from the signals of the strongest pad and two neighbours on each side), or `-1` with no thumb. Also `/proc/tpd_y2_regs` (root): regs 0–15. It uses the stock driver's `tpd_read_byte` (I²C 0-0051). |
 | `y2_wheelfw.c` → `y2_wheelfw.ko` | One shot (the init always returns -EAGAIN). Puts the Classy wheel firmware into the controller with the stock kernel's own update functions (`spt511x_*`, programming port 0-0060). `mode=probe` writes nothing; `install` (the boot script uses it), `trial` (the next boot puts the stock firmware back; where `/system/etc/classy_wheel.sh` is installed, it then puts the Classy firmware in again: remove it first for a lasting return to stock) and `stock`. |
 
 ## The Classy wheel firmware
