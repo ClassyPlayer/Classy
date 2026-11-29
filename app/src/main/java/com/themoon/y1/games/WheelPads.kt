@@ -12,18 +12,24 @@ import kotlin.math.sin
 
 /**
  * The touch pads of one player's wheel, and how [com.themoon.y1.navigation.PadWheel] counts their positions.
+ * [marks]: where a thumb on Menu, Next, Play/Pause and Previous (12, 3, 6 and 9 o'clock) centres, in pads (rising, the
+ * first is [padAtTop]); between two marks the place is linear. [angleMarks]: the same for the controller's own angle
+ * ([com.themoon.y1.navigation.PadAngle], 0..199), null when the player has none.
  * [perTurn]: rows a turn for each Wheel Mode (Classic: the step keys); each rate except Classic divides the positions.
  * [valuePositions]: positions for each step of a value and of the letters. [slopPositions]: travel before the first
  * move of a touch. [jumpPositions]: a larger change between two reads is another finger, after a read with no pad.
  */
 class WheelGeometry(
     val pads: Int,
-    val padAtTop: Double,
+    val marks: DoubleArray,
     val perTurn: IntArray,
     val valuePositions: Int,
     val slopPositions: Int,
     val jumpPositions: Int,
-)
+    val angleMarks: DoubleArray? = null,
+) {
+    val padAtTop: Double get() = marks[0]
+}
 
 /**
  * Where a finger rests on the wheel, from the mask of its touch pads ([WheelSensor] reads it).
@@ -32,14 +38,20 @@ class WheelGeometry(
  * pads: their circular centre is where it rests, in steps of half a pad.
  */
 object WheelPads {
-    /** The Y2: 15 pads (30 positions a turn, 12° each). Taps at 12, 3, 6 and 9 o'clock centre on pads 4, 8.5, 12 and 0. */
-    val Y2 = WheelGeometry(15, 4.0, intArrayOf(9, 10, 15), valuePositions = 3, slopPositions = 2, jumpPositions = 4)
+    /**
+     * The Y2: 15 pads (30 positions a turn). The pads are not evenly round the wheel: light taps (3 at each mark) on
+     * Menu, Next, Play/Pause and Previous centre on pads 4, 7.5, 11 and 15 (0), and on the controller's angles 53, 104,
+     * 146 and 198 (tools/y2_wheel/README.md). With even pads, Play/Pause showed 12° early and Next and Previous 6°.
+     */
+    val Y2 = WheelGeometry(15, doubleArrayOf(4.0, 7.5, 11.0, 15.0), intArrayOf(9, 10, 15), valuePositions = 3,
+        slopPositions = 2, jumpPositions = 4, angleMarks = doubleArrayOf(53.0, 104.0, 146.0, 198.0))
 
     /**
      * The Y1 with the Classy wheel firmware: 8 pads (16 positions a turn, 22.5° each). Pad 2 is at 12 o'clock: checked
      * with taps at 12, 3, 6 and 9 o'clock in Settings → Developer → Wheel Test. Its step keys give 8 rows a turn.
      */
-    val Y1 = WheelGeometry(8, 2.0, intArrayOf(8, 8, 16), valuePositions = 2, slopPositions = 1, jumpPositions = 2)
+    val Y1 = WheelGeometry(8, doubleArrayOf(2.0, 4.0, 6.0, 8.0), intArrayOf(8, 8, 16), valuePositions = 2,
+        slopPositions = 1, jumpPositions = 2)
 
     /** The wheel of this player ([use] at the start of the app); the Y2 until then. */
     @Volatile
@@ -68,8 +80,25 @@ object WheelPads {
             y += sin(a)
         }
         if (hypot(x, y) < 1e-6) return null
-        val pad = atan2(y, x) / (2 * PI) * PADS
-        return wrap((pad - PAD_AT_TOP) / PADS)
+        return padTurns(atan2(y, x) / (2 * PI) * PADS)
+    }
+
+    /** Where [pad] (a pad number, fractions between pads) is on the wheel: clockwise turns from 12 o'clock, in [0, 1). */
+    fun padTurns(pad: Double): Double = markTurns(pad, geometry.marks, PADS.toDouble())
+
+    /**
+     * [value] (in a ring of [period], rising clockwise) to turns from 12 o'clock, from where the four marks are:
+     * [marks] are the values at 12, 3, 6 and 9 o'clock; between two marks the place is linear.
+     */
+    fun markTurns(value: Double, marks: DoubleArray, period: Double): Double {
+        var v = value - marks[0]
+        v -= floor(v / period) * period
+        for (k in 0 until 4) {
+            val a = marks[k] - marks[0]
+            val b = if (k < 3) marks[k + 1] - marks[0] else period
+            if (v < b || k == 3) return wrap((k + (v - a) / (b - a)) / 4)
+        }
+        return 0.0
     }
 
     /** [turns] as the core's touch angle: the counter-clockwise byte ring of the iPod wheel (Right = 0, Top = 64). */

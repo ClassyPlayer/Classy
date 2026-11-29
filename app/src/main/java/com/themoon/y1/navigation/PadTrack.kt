@@ -125,6 +125,51 @@ object PadDecoder {
 }
 
 /**
+ * The wheel controller's own angle (Y2 with the Classy wheel firmware, `/proc/tpd_wheelAngle`, tools/y2_wheel): 0..199
+ * clockwise for each turn, finer than the pad mask. [PadWheel] then counts in [POSITIONS] fine positions a turn: 3 for
+ * each angle step, 20 for each position of the mask (Y2).
+ */
+object PadAngle {
+    const val STEPS = 200
+    const val POSITIONS = 600
+
+    /**
+     * The fine position (0 at 12 o'clock, as [PadDecoder]) of [angle], or [PadDecoder.NONE] with no thumb (-1). The
+     * place of the four buttons on the controller's angle is measured ([WheelGeometry.angleMarks]); without it, the
+     * angle is the pad index × 200 / pads (pad 0 at 0).
+     */
+    fun position(angle: Int): Int {
+        if (angle !in 0 until STEPS) return PadDecoder.NONE
+        val marks = WheelPads.geometry.angleMarks
+        val turns = if (marks != null) WheelPads.markTurns(angle.toDouble(), marks, STEPS.toDouble())
+        else WheelPads.padTurns(angle.toDouble() * WheelPads.PADS / STEPS)
+        return (turns * POSITIONS).roundToInt() % POSITIONS
+    }
+
+    /** The angle in the text of the file ("123\n", "-1\n"); -1 for any other text. */
+    fun parse(bytes: ByteArray, length: Int): Int {
+        var i = 0
+        while (i < length && bytes[i].toInt().toChar().isWhitespace()) i++
+        if (i < length && bytes[i] == '-'.code.toByte()) return -1
+        val start = i
+        var value = 0
+        while (i < length && bytes[i] in '0'.code.toByte()..'9'.code.toByte() && i - start < 4) {
+            value = value * 10 + (bytes[i] - '0'.code.toByte())
+            i++
+        }
+        if (i == start) return -1
+        while (i < length) if (!bytes[i++].toInt().toChar().isWhitespace()) return -1
+        return value
+    }
+
+    /** The shortest way from fine position [from] to [to], within ±[POSITIONS] / 2. */
+    fun shortest(from: Int, to: Int): Int {
+        val d = ((to - from) % POSITIONS + POSITIONS) % POSITIONS
+        return if (d > POSITIONS / 2) d - POSITIONS else d
+    }
+}
+
+/**
  * Whole positions to rows: each row needs exactly [k] positions in one direction. The count starts again at each
  * touch ([reset]) and at each reversal, so the first row of a touch or of a reversal always needs the same travel.
  */
@@ -155,10 +200,14 @@ class RowCounter {
 /**
  * Wheel speed from the times of the position changes (the M/T method of encoders): positions between the first and
  * the last change in a window, over the time between them. The error is one chip frame (~10 ms), not one position as
- * with a fixed window. When no change comes for longer than the last interval, the speed is at most one position over
+ * with a fixed window. When no change comes for longer than the last interval, the speed is at most one step over
  * that time (the thumb slows down). No allocation.
  */
-class PadSpeed {
+class PadSpeed(
+    private val positionsPerTurn: Int = PadDecoder.POSITIONS,
+    /** The smallest change of the position (3 with [PadAngle]). */
+    private val stepPositions: Int = 1,
+) {
     private val times = LongArray(64)
     private val places = IntArray(64)
     private var count = 0
@@ -193,10 +242,10 @@ class PadSpeed {
         }
         val span = times[last] - times[first]
         if (steps == 0 || span < minSpanMs || span <= 0) return 0.0
-        var v = (places[last] - places[first]).toDouble() / PadDecoder.POSITIONS * 1000.0 / span
+        var v = (places[last] - places[first]).toDouble() / positionsPerTurn * 1000.0 / span
         val since = nowMs - times[last]
         if (since > span / steps) {
-            val cap = 1000.0 / PadDecoder.POSITIONS / since
+            val cap = stepPositions * 1000.0 / positionsPerTurn / since
             if (abs(v) > cap) v = Math.signum(v) * cap
         }
         return v

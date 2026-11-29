@@ -1,0 +1,56 @@
+# Y2 wheel angle
+
+The Y2 kernel's `/proc/tpd_testAdcCh` gives the mask of the 15 touch pads under the thumb: 30 positions a turn (12°).
+The wheel controller also computes a finer angle, 200 steps a turn (1.8°), but the stock firmware uses it only for its
+step keys and gives it to no one. These two kernel modules give it to the app. The Y2 ROM (`scripts/build-rom.sh y2`)
+installs them; `/system/etc/install-recovery.sh` loads them at each boot.
+
+| File | What it does |
+|---|---|
+| `y2_wheelangle.c` → `y2_wheelangle.ko` | Adds `/proc/tpd_wheelAngle` (0444) only when the controller has the Classy wheel firmware (reg 9 = 0xa6) at load time: read = the angle `0`–`199` (clockwise), or `-1` with no thumb. Also `/proc/tpd_y2_regs` (root): regs 0–15. It uses the stock driver's `tpd_read_byte` (I²C 0-0051). |
+| `y2_wheelfw.c` → `y2_wheelfw.ko` | One shot (the init always returns -EAGAIN). Puts the Classy wheel firmware into the controller with the stock kernel's own update functions (`spt511x_*`, programming port 0-0060). `mode=probe` writes nothing; `install` (the boot script uses it), `trial` (the next boot puts the stock firmware back) and `stock`. |
+
+## The Classy wheel firmware
+
+The stock firmware (8051 code, `spt511x_firmware` in the kernel, 0xef3 bytes, CRC-32 `b9cdb6ae`) with two changes,
+made by `y2_wheelfw.ko` at run time (no firmware file in this repository):
+
+- The I²C slave gives regs 9 and up. Reg 9 = 0xa6 marks the Classy firmware. Reg 10 = the angle of the stock main loop
+  (0x0932: the strongest pad and its two neighbours; RAM 0x12, 0xff = no thumb). Regs 11–40 = the signal of each pad
+  (low 16 bits, high byte first), for checks. Regs 0–8 and all writes stay as they are.
+- In test mode (reg 5 = 2) the main loop also computes the angle. The stock firmware computes it only in normal mode.
+- The buttons, the step keys and the pad mask (regs 7/8) stay as they are.
+
+The kernel's update at boot compares the version tag in the controller's EEPROM (`20251218_b9cdb6ae`, date and CRC) with
+its own. `install` writes the stock tag after the Classy firmware, so the update keeps it. The tag is erased before each
+write: if a write fails or stops, the next boot writes the stock firmware again (and the boot script tries again).
+
+`y2_wheelfw.ko` writes nothing when the kernel's firmware CRC, its tag or a changed place is not as expected.
+
+Measured on a Y2 (thumb on the pads, test mode): the angle and the pad mask agree (median 0.03 pad); a still thumb
+changes the angle by at most 1 step; Menu, Next, Play/Pause and Previous are at about 52, 101, 146 and 196 (pads 4,
+7.5, 11 and 15). Between two pads the angle jumps 6–8 steps (the formula uses three pads), so the steps are 1.8° inside
+a pad and about 13° at its edges: still finer than the 12° of the mask, and the same at each turn.
+
+## Build
+
+```bash
+tools/y2_wheel/build.sh
+```
+
+Needs Docker. As `tools/y1_wheel/build.sh` (the same image), but against Linux 3.4.67 (`vexpress_defconfig` +
+`y2_config`), into `tools/rom_assets/`; it checks the vermagic (`3.4.67 SMP preempt mod_unload ARMv7 `) and the size of
+`struct module` (0x13c; the stock kernel calls `init` at 0xbc and `exit` at 0x134). After a change, update
+`Y2_WHEELANGLE_SHA256` and `Y2_WHEELFW_SHA256` in `scripts/build-rom.sh`.
+
+## Test on a Y2 (root)
+
+```bash
+adb push tools/rom_assets/y2_wheelangle.ko tools/rom_assets/y2_wheelfw.ko /data/local/tmp/
+adb shell 'insmod /data/local/tmp/y2_wheelfw.ko mode=trial; dmesg | grep y2_wheelfw'
+adb shell 'insmod /data/local/tmp/y2_wheelangle.ko; cat /proc/tpd_y2_regs; cat /proc/tpd_wheelAngle'
+```
+
+The screen must be on (with the screen off the controller sleeps, and each read gives 0xff). Back to stock:
+`am force-stop com.themoon.y1`, `rmmod y2_wheelangle`, `insmod y2_wheelfw.ko mode=stock`, then remove the two modules
+from `/system/lib/modules`.

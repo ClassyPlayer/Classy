@@ -50,6 +50,10 @@ BOOT_ANIMATION_SHA256="409d4708d60db5b438cc3a042980e901236328cc118f32f08f9338553
 Y1_WHEEL_MODULES="y1_testadc.ko y1_wheelfw.ko"
 Y1_TESTADC_SHA256="d28b74087240acddfeca38d5a761830ab63fd896a4ec5f226d19b9a4f5f872c3"
 Y1_WHEELFW_SHA256="dd55c46d9534035c780af406492921b5a86be316e6c892779d1729bdcf7bde5d"
+# Y2 wheel angle: the kernel modules of tools/y2_wheel (build.sh), in tools/rom_assets
+Y2_WHEEL_MODULES="y2_wheelangle.ko y2_wheelfw.ko"
+Y2_WHEELANGLE_SHA256="27e098086db62174ba85bfaa4cede71c21cccf3ad86e5ae7677b99790b3b7964"
+Y2_WHEELFW_SHA256="95933bbcf51d33a90d3cf66dc95d28f9a31e4fe49d032d7b2c73b0cbb7abb646"
 
 usage() {
     cat >&2 <<EOF
@@ -392,6 +396,15 @@ audit_rom_contents() {
         errors=$((errors + 1))
     fi
 
+    # The Y2 wheel angle: install-recovery.sh loads these modules at each boot (tools/y2_wheel)
+    if [ "$rom_type" = "y2" ] \
+        && { [ "$(sha256_of "$sys_mount/lib/modules/y2_wheelangle.ko" 2>/dev/null)" != "$Y2_WHEELANGLE_SHA256" ] \
+            || [ "$(sha256_of "$sys_mount/lib/modules/y2_wheelfw.ko" 2>/dev/null)" != "$Y2_WHEELFW_SHA256" ] \
+            || ! grep -q y2_wheelangle.ko "$sys_mount/etc/install-recovery.sh"; }; then
+        echo "audit fail: the Y2 wheel modules are not in /system/lib/modules or not loaded by install-recovery.sh" >&2
+        errors=$((errors + 1))
+    fi
+
     if [ -f "$sys_mount/xbin/preloadfiles.sh" ]; then
         echo "audit fail: /system/xbin/preloadfiles.sh still present" >&2
         errors=$((errors + 1))
@@ -628,6 +641,20 @@ if [ "$TYPE" != "y2" ]; then
     done
 fi
 
+# The Y2 wheel angle (tools/y2_wheel/README.md): install-recovery.sh loads y2_wheelangle.ko at each boot, and
+# y2_wheelfw.ko puts the Classy wheel firmware into the wheel controller one time
+if [ "$TYPE" = "y2" ]; then
+    echo "==> Installing the Y2 wheel modules (tools/rom_assets: $Y2_WHEEL_MODULES) in /system/lib/modules"
+    verify_sha256 "$REPO_ROOT/tools/rom_assets/y2_wheelangle.ko" "$Y2_WHEELANGLE_SHA256"
+    verify_sha256 "$REPO_ROOT/tools/rom_assets/y2_wheelfw.ko" "$Y2_WHEELFW_SHA256"
+    sudo mkdir -p "$MOUNT_SYS/lib/modules"
+    for module in $Y2_WHEEL_MODULES; do
+        sudo cp -f "$REPO_ROOT/tools/rom_assets/$module" "$MOUNT_SYS/lib/modules/$module"
+        sudo chmod 644 "$MOUNT_SYS/lib/modules/$module"
+        sudo chown root:root "$MOUNT_SYS/lib/modules/$module"
+    done
+fi
+
 echo "==> Configuring /system/etc/install-recovery.sh for SuperSU and FM radio"
 sudo tee "$MOUNT_SYS/etc/install-recovery.sh" > /dev/null << 'EOF'
 #!/system/bin/sh
@@ -709,6 +736,20 @@ if [ "$(getprop ro.product.model)" = "Y1" ] && [ -f /system/lib/modules/y1_testa
         insmod /system/lib/modules/y1_wheelfw.ko mode=install
         rmmod y1_testadc
         insmod /system/lib/modules/y1_testadc.ko
+    fi
+fi
+
+# Y2: the wheel angle, for Wheel Mode (Smooth, Quick). y2_wheelangle.ko adds /proc/tpd_wheelAngle (the controller's own
+# angle, 200 steps a turn) only with the Classy wheel firmware (reg 9 = 0xa6): when the wheel controller answers
+# (reg 0 = 0xaa) with another firmware, y2_wheelfw.ko puts it in, one time, and y2_wheelangle.ko loads again
+# (tools/y2_wheel/README.md). Without it, the app uses the pad mask of /proc/tpd_testAdcCh.
+if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_wheelangle.ko ]; then
+    insmod /system/lib/modules/y2_wheelangle.ko
+    set -- $(cat /proc/tpd_y2_regs 2>/dev/null)
+    if [ "$1" = aa ] && [ "${10}" != a6 ]; then
+        insmod /system/lib/modules/y2_wheelfw.ko mode=install
+        rmmod y2_wheelangle
+        insmod /system/lib/modules/y2_wheelangle.ko
     fi
 fi
 EOF

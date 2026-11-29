@@ -15,8 +15,14 @@ class PadTrackTest {
         assertEquals(1, r.read(pads(4, 5), PadDecoder.NONE))
         assertEquals(2, r.read(pads(4, 5, 6), PadDecoder.NONE))
         assertEquals(28, r.read(pads(3), PadDecoder.NONE))
-        // Pad 15 is next to pad 1 (bits 14 and 0)
-        assertEquals(21, r.read(pads(14, 0), PadDecoder.NONE))
+        // Pad 15 is next to pad 1 (bits 14 and 0): 14.5, between Play/Pause (11) and Previous (15), 0.72 turn
+        assertEquals(22, r.read(pads(14, 0), PadDecoder.NONE))
+        // The measured marks: Next at pad 7.5 (3 o'clock), Play/Pause at pad 11, Previous at pad 15 (0)
+        // 3 o'clock is position 7.5 of 30: it rounds up
+        assertEquals(8, r.read(pads(7, 8), PadDecoder.NONE))
+        assertEquals(PadDecoder.POSITIONS / 2, r.read(pads(11), PadDecoder.NONE))
+        // 9 o'clock is position 22.5 of 30: it rounds up
+        assertEquals(23, r.read(pads(0), PadDecoder.NONE))
         assertEquals(PadDecoder.NONE, r.read(0, PadDecoder.NONE))
     }
 
@@ -38,7 +44,8 @@ class PadTrackTest {
         assertEquals(1, r.lastGroups)
         // Two fingers: the group near the followed position, or the largest one
         val two = pads(4, 5, 6, 10)
-        assertEquals(12, r.read(two, 12))
+        // Pad 10: between Next (7.5) and Play/Pause (11), 0.43 turn
+        assertEquals(13, r.read(two, 13))
         assertEquals(2, r.lastGroups)
         assertEquals(2, r.read(two, 1))
         assertEquals(2, r.read(two, PadDecoder.NONE))
@@ -108,5 +115,52 @@ class PadTrackTest {
         val moving = s.turnsPerSecond(150, 160, 100)
         val stopped = s.turnsPerSecond(300, 400, 100)
         assertTrue("$stopped < $moving", stopped < moving / 4)
+    }
+
+    @Test
+    fun angleToFinePositions() {
+        // The measured marks on the controller's angle: Menu 53, Next 104, Play/Pause 146, Previous 198
+        assertEquals(0, PadAngle.position(53))
+        assertEquals(150, PadAngle.position(104))
+        assertEquals(300, PadAngle.position(146))
+        assertEquals(450, PadAngle.position(198))
+        // Linear between two marks: 2 of the 55 steps from Previous to Menu
+        assertEquals(455, PadAngle.position(0))
+        // Each step moves clockwise, round the whole turn
+        for (a in 0 until PadAngle.STEPS) {
+            val d = PadAngle.shortest(PadAngle.position(a), PadAngle.position((a + 1) % PadAngle.STEPS))
+            assertTrue("$a -> $d", d in 2..4)
+        }
+        // No thumb, or a value out of range
+        assertEquals(PadDecoder.NONE, PadAngle.position(-1))
+        assertEquals(PadDecoder.NONE, PadAngle.position(200))
+        assertEquals(PadDecoder.NONE, PadAngle.position(255))
+    }
+
+    @Test
+    fun angleShortestWraps() {
+        assertEquals(2, PadAngle.shortest(599, 1))
+        assertEquals(-2, PadAngle.shortest(1, 599))
+        assertEquals(300, PadAngle.shortest(0, 300))
+        assertEquals(-299, PadAngle.shortest(0, 301))
+    }
+
+    @Test
+    fun angleFileText() {
+        fun parse(t: String) = t.toByteArray().let { PadAngle.parse(it, it.size) }
+        assertEquals(123, parse("123\n"))
+        assertEquals(0, parse("0\n"))
+        assertEquals(-1, parse("-1\n"))
+        assertEquals(-1, parse(""))
+        assertEquals(-1, parse("Not in test mode\n"))
+        assertEquals(-1, parse("12a\n"))
+    }
+
+    @Test
+    fun speedWithTheAngle() {
+        // One turn a second at 600 positions a turn, a change of 3 every 5 ms
+        val s = PadSpeed(PadAngle.POSITIONS, 3)
+        for (i in 0..40) s.change(i * 5L, i * 3)
+        assertEquals(1.0, s.turnsPerSecond(200, 160, 100), 0.05)
     }
 }

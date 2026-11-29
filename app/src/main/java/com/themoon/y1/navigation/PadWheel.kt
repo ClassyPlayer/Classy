@@ -47,6 +47,11 @@ import kotlin.math.max
  * - The moves of the last [LIFT_GUARD_MS] before a lift are dropped (a lifting thumb rolls). One read with no pad in a
  *   fast slide is not a lift: its moves stay.
  * - Off with the screen off, in the app's own screen-off, outside the app, and during a game (the game owns the test mode).
+ *
+ * On a Y2 with the Classy wheel firmware (tools/y2_wheel), the poll reads the controller's own angle
+ * (`/proc/tpd_wheelAngle`, [PadAngle]: 200 steps a turn) instead of the mask, and counts in 600 fine positions a turn
+ * (20 for each mask position): the rows need the same turn as before, but each row starts and ends at a finer place, and
+ * a reversal needs less travel. The test mode stays on (the firmware computes the angle in it, and it stops the steps).
  */
 object PadWheel {
     /** Settings → Click Wheel → Wheel Mode; the index is the pref value. */
@@ -97,12 +102,23 @@ object PadWheel {
     private const val MAX_BATCH_ROWS = 30
     /** Time limit of the screen lock of [keepScreenOn]: longer than its renewal (1 s). */
     private const val SCREEN_LOCK_MS = 2000L
+    /**
+     * With the angle: the followed position stays this many fine positions behind the thumb (5.4°). A still thumb
+     * changes the angle by 1 step (3); at the edge between two pads the angle can jump 6–8 steps, but a jump back and
+     * forth moves no row (each reversal counts the row again).
+     */
+    private const val ANGLE_DEAD_POSITIONS = 9
     const val SCAN_CODE = 0x7f01
 
     /** True while the pad wheel reads the pads (the test mode is on). */
     val isActive: Boolean get() = thread != null
 
     private val TEST_MODE = File("/proc/tpd_testAdcCh")
+    private val ANGLE = File("/proc/tpd_wheelAngle")
+
+    /** Positions a turn of the moves that the poll sends: [PadAngle.POSITIONS] with the angle, else the mask's. */
+    @Volatile
+    private var positionsPerTurn = PadDecoder.POSITIONS
     private val main = Handler(Looper.getMainLooper())
 
     private var activity: MainActivity? = null
@@ -287,19 +303,25 @@ object PadWheel {
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         PadDecoder.prepare()
         val geometry = WheelPads.geometry
+        val useAngle = ANGLE.exists()
+        val perTurn = if (useAngle) PadAngle.POSITIONS else PadDecoder.POSITIONS
+        // Fine positions for each mask position (the geometry's values are in mask positions)
+        val scale = perTurn / PadDecoder.POSITIONS
+        val dead = if (useAngle) ANGLE_DEAD_POSITIONS else 1
+        positionsPerTurn = perTurn
         val file = try {
-            RandomAccessFile(TEST_MODE, "r")
+            RandomAccessFile(if (useAngle) ANGLE else TEST_MODE, "r")
         } catch (_: Exception) {
             null
         }
         val reader = PadDecoder.Reader()
-        val padSpeed = PadSpeed()
+        val padSpeed = PadSpeed(perTurn, if (useAngle) 3 else 1)
         val buffer = ByteArray(32)
         var touching = false
         var touch = 0 // touch id: the main thread counts rows again for each touch
         var raw = PadDecoder.NONE // the last position read
         var rawU = 0 // raw, unwrapped
-        var followed = 0 // follows rawU one position behind (dead band)
+        var followed = 0 // follows rawU [dead] positions behind (dead band)
         var lastSeenMs = 0L
         var lastReadMs = 0L
         var afterZero = false
@@ -312,15 +334,18 @@ object PadWheel {
         var pending = 0
         try {
             while (thread === Thread.currentThread()) {
-                val mask = try {
+                val pos = try {
                     file?.seek(0)
                     val n = file?.read(buffer) ?: -1
-                    if (n > 0) WheelSensor.parseMask(buffer, n) else 0
+                    when {
+                        n <= 0 -> PadDecoder.NONE
+                        useAngle -> PadAngle.position(PadAngle.parse(buffer, n))
+                        else -> reader.read(WheelSensor.parseMask(buffer, n), if (touching) raw else PadDecoder.NONE)
+                    }
                 } catch (_: Exception) {
-                    0
+                    PadDecoder.NONE
                 }
                 val now = SystemClock.uptimeMillis()
-                val pos = reader.read(mask, if (touching) raw else PadDecoder.NONE)
                 if (pos == PadDecoder.NONE) {
                     if (touching) {
                         if (now - lastSeenMs >= LIFT_MS) {
@@ -351,11 +376,11 @@ object PadWheel {
                         main.post(touchDown)
                     } else {
                         val gap = now - lastReadMs
-                        val d = PadDecoder.shortest(raw, pos)
+                        val d = if (useAngle) PadAngle.shortest(raw, pos) else PadDecoder.shortest(raw, pos)
                         // A longer read gap (a GC pause also stops this thread) allows a longer real move
-                        val jump = geometry.jumpPositions
+                        val jump = geometry.jumpPositions * scale
                         val limit = if (afterZero) jump
-                        else max(jump, (MAX_TURNS_PER_SECOND * PadDecoder.POSITIONS * gap / 1000.0).toInt())
+                        else max(jump, (MAX_TURNS_PER_SECOND * perTurn * gap / 1000.0).toInt())
                         raw = pos
                         if (abs(d) > limit) {
                             // Another finger (or the thumb came back somewhere else): follow it from here, with no move
@@ -369,9 +394,9 @@ object PadWheel {
                         } else if (d != 0) {
                             rawU += d
                             val diff = rawU - followed
-                            if (abs(diff) >= 2) {
-                                // Follow one position behind: a thumb that rocks one position moves nothing
-                                val step = diff - Integer.signum(diff)
+                            if (abs(diff) > dead) {
+                                // Follow [dead] positions behind: a thumb that rocks that much moves nothing
+                                val step = diff - dead * Integer.signum(diff)
                                 followed += step
                                 travel += step
                                 held += step
@@ -391,7 +416,7 @@ object PadWheel {
                         pending = 0
                         touch++
                     } else {
-                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions) released = true
+                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions * scale) released = true
                         if (released && held != 0) {
                             if (pending == pendingMs.size) pending-- // cannot happen at 4 ms polls; keep the newest
                             pendingMs[pending] = now
@@ -462,7 +487,9 @@ object PadWheel {
             rows.reset()
             lastKind = kind
         }
-        val k = if (kind == WheelKind.LIST) PadDecoder.POSITIONS / PER_TURN[mode(a)] else WheelPads.geometry.valuePositions
+        val perTurn = positionsPerTurn
+        val k = if (kind == WheelKind.LIST) perTurn / PER_TURN[mode(a)]
+        else WheelPads.geometry.valuePositions * (perTurn / PadDecoder.POSITIONS)
         val n = rows.add(positions, k).coerceIn(-MAX_BATCH_ROWS, MAX_BATCH_ROWS)
         val delta = Integer.signum(n)
         repeat(abs(n)) {

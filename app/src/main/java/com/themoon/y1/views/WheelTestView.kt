@@ -14,6 +14,7 @@ import com.themoon.y1.MainActivity
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.games.WheelPads
 import com.themoon.y1.games.WheelSensor
+import com.themoon.y1.navigation.PadAngle
 import com.themoon.y1.navigation.PadDecoder
 import com.themoon.y1.navigation.PadWheel
 import java.io.File
@@ -29,7 +30,7 @@ import kotlin.math.sin
 /**
  * Settings → Developer → Wheel Test: the wheel's touch pads as a ring, as the touch test of a phone. A touched pad is
  * lit; the open circle is the position that [PadWheel] reads from the mask ([PadDecoder], half a pad), with a short
- * trail. The ring shows the pads in their order, pad [WheelPads.PAD_AT_TOP] at 12 o'clock, with their numbers. The
+ * trail. The ring shows the pads at their measured places ([WheelPads.padTurns]), with their numbers. The
  * marks around the ring are the real places of the buttons (Menu at 12 o'clock, Next at 3, Play/Pause at 6, Previous
  * at 9): a finger on a button must light the pads at its mark. The text gives the player's pads, the mask and the turn
  * of the touch; the centre gives the position in degrees.
@@ -40,6 +41,9 @@ import kotlin.math.sin
 class WheelTestView(context: Context) : View(context) {
     private val file = File("/proc/tpd_testAdcCh")
     private var input: RandomAccessFile? = null
+    /** The controller's own angle (Y2 with the Classy wheel firmware, [PadAngle]); null without it. */
+    private val angleFile = File("/proc/tpd_wheelAngle")
+    private var angleInput: RandomAccessFile? = null
     private val buffer = ByteArray(32)
     private val reader = PadDecoder.Reader()
     private var ownTestMode = false
@@ -51,7 +55,8 @@ class WheelTestView(context: Context) : View(context) {
     private var reads = 0
 
     /**
-     * The fine angle of the touch from the wheel chip (the Y2 chip gives 0..2999 a turn), or null when there is none.
+     * The fine angle of the touch from the wheel chip (the Y2 with the Classy wheel firmware gives 200 steps a turn, read
+     * from /proc/tpd_wheelAngle at each poll), or null when there is none.
      *
      * Unit: turns, in [0, 1) (a value out of it is wrapped). Zero and direction are the same as for the pad position:
      * 0 is 12 o'clock (the centre of pad [WheelPads.PAD_AT_TOP]), and the value goes up clockwise, so position p is
@@ -153,6 +158,11 @@ class WheelTestView(context: Context) : View(context) {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         post(poll)
+        // The list's height is known after its first layout: measure again with it
+        post {
+            val list = parent as? View ?: return@post
+            if (list.height - list.paddingTop - list.paddingBottom != height) requestLayout()
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -182,6 +192,11 @@ class WheelTestView(context: Context) : View(context) {
         } catch (_: Exception) {
             null
         }
+        angleInput = try {
+            if (angleFile.exists()) RandomAccessFile(angleFile, "r") else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun release() {
@@ -189,8 +204,11 @@ class WheelTestView(context: Context) : View(context) {
         acquired = false
         try {
             input?.close()
+            angleInput?.close()
         } catch (_: Exception) {}
         input = null
+        angleInput = null
+        fineTurn = null
         // When the pad wheel started meanwhile, the test mode is its own now
         if (ownTestMode && !PadWheel.isActive) write(false)
         ownTestMode = false
@@ -226,12 +244,28 @@ class WheelTestView(context: Context) : View(context) {
         }
         mask = m
         position = p
+        angleInput?.let { a ->
+            val angle = try {
+                a.seek(0)
+                val n = a.read(buffer)
+                if (n > 0) PadAngle.parse(buffer, n) else -1
+            } catch (_: Exception) {
+                -1
+            }
+            val fine = PadAngle.position(angle)
+            fineTurn = if (fine == PadDecoder.NONE) null else fine.toDouble() / PadAngle.POSITIONS
+        }
     }
 
+    /** The view is the only row of its list: it takes the list's height (known after the list's first layout). */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, (w * 0.62f).toInt())
+        val list = parent as? View
+        val room = if (list == null) 0 else list.height - list.paddingTop - list.paddingBottom
+        val h = if (room > 0) minOf(room, (w * 0.8f).toInt()) else (w * 0.62f).toInt()
+        setMeasuredDimension(w, h)
     }
+
 
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
@@ -243,13 +277,14 @@ class WheelTestView(context: Context) : View(context) {
         menuPaint.typeface = ThemeManager.getCustomFontBold()
         readoutPaint.typeface = ThemeManager.getCustomFontBold()
 
-        // The ring at the right, with room for the button marks around it
+        // The ring at the right, with the same margin at the top, the bottom and the right (outside the button marks)
         val h = height.toFloat()
-        val outer = h / 2 - dp(MARK_ROOM_DP)
+        val margin = dp(MARGIN_DP)
+        val outer = h / 2 - margin - dp(MARK_ROOM_DP)
         val stroke = outer * 0.26f
         val r = outer - stroke / 2
         val inner = outer - stroke
-        val cx = width - dp(MARK_ROOM_DP) - outer - dp(4f)
+        val cx = width - margin - dp(MARK_ROOM_DP) - outer
         val cy = h / 2
 
         drawPads(canvas, cx, cy, r, stroke, dim)
@@ -257,26 +292,27 @@ class WheelTestView(context: Context) : View(context) {
         drawPosition(canvas, cx, cy, r, stroke, text, now)
         drawFine(canvas, cx, cy, outer, inner, now)
         drawReadout(canvas, cx, cy, text, dim)
-        drawStats(canvas, dp(14f), cx - outer - dp(MARK_ROOM_DP) - dp(10f), h, text, dim)
+        drawStats(canvas, margin, cx - outer - dp(MARK_ROOM_DP) - margin, h, text, dim)
     }
 
-    /** The pads, clockwise from 12 o'clock: pad i is centred (i - PAD_AT_TOP) / PADS turns from the top. */
+    /** The pads at their measured places ([WheelPads.padTurns]): pad i runs from i - 0.5 to i + 0.5. */
     private fun drawPads(canvas: Canvas, cx: Float, cy: Float, r: Float, stroke: Float, dim: Int) {
         val pads = WheelPads.PADS
         val lit = ThemeManager.getListButtonFocusedBg()
         val onLit = ThemeManager.getListButtonFocusedTextColor()
         ring.set(cx - r, cy - r, cx + r, cy + r)
         padPaint.strokeWidth = stroke
-        val sweep = 360f / pads
         // The same gap (in pixels) between the pads on all players
         val gap = Math.toDegrees(dp(PAD_GAP_DP) / r.toDouble()).toFloat()
         val numberShift = numberPaint.textSize * CAP_HALF
         for (i in 0 until pads) {
             val on = mask shr i and 1 == 1
-            val centre = ((i - WheelPads.PAD_AT_TOP) / pads * 360.0).toFloat()
+            val centre = (WheelPads.padTurns(i.toDouble()) * 360.0).toFloat()
+            val start = (WheelPads.padTurns(i - 0.5) * 360.0).toFloat()
+            val sweep = ((WheelPads.padTurns(i + 0.5) * 360.0).toFloat() - start + 360f) % 360f
             padPaint.color = if (on) lit else dim
             padPaint.alpha = if (on) 255 else if (ThemeManager.isClassicLightTheme()) 60 else 90
-            canvas.drawArc(ring, centre - 90f - sweep / 2 + gap / 2, sweep - gap, false, padPaint)
+            canvas.drawArc(ring, start - 90f + gap / 2, sweep - gap, false, padPaint)
             numberPaint.color = if (on) onLit else dim
             canvas.drawText(i.toString(), x(cx, r, centre), y(cy, r, centre) + numberShift, numberPaint)
         }
@@ -370,7 +406,7 @@ class WheelTestView(context: Context) : View(context) {
     }
 
     /** The numbers, left of the ring, between [left] and [right]: a label column and a value column. */
-    private fun drawStats(canvas: Canvas, left: Float, right: Float, h: Float, text: Int, dim: Int) {
+    private fun drawStats(canvas: Canvas, areaLeft: Float, right: Float, h: Float, text: Int, dim: Int) {
         val pads = WheelPads.PADS
         val rows = ArrayList<Pair<String, String>>(7)
         if (input != null) {
@@ -383,13 +419,19 @@ class WheelTestView(context: Context) : View(context) {
             rows += "Turn" to String.format(Locale.ROOT, "%+.2f", travel.toDouble() / PadDecoder.POSITIONS)
             rows += "Reads" to reads.toString()
         }
+        val header = "$pads pads · ${PadDecoder.POSITIONS} positions"
+        var labelWidth = 0f
+        for ((label, _) in rows) labelWidth = max(labelWidth, labelPaint.measureText(label))
+        // The block in the middle of its space: its width from the labels and a typical wide value (no move at each read)
+        val block = max(headerPaint.measureText(header), labelWidth + dp(12f) + valuePaint.measureText(WIDE_VALUE))
+        val left = areaLeft + max(0f, (right - areaLeft - block) / 2)
         val lines = if (input == null) 2 else rows.size
         val lineHeight = dp(25f)
         val headerGap = dp(10f)
-        val block = headerPaint.textSize + headerGap + lineHeight * (lines - 1) + labelPaint.textSize
-        var y = (h - block) / 2 + headerPaint.textSize
+        val blockHeight = headerPaint.textSize + headerGap + lineHeight * (lines - 1) + labelPaint.textSize
+        var y = (h - blockHeight) / 2 + headerPaint.textSize
         headerPaint.color = dim
-        drawFitted(canvas, "$pads pads · ${PadDecoder.POSITIONS} positions", left, y, right - left, headerPaint)
+        drawFitted(canvas, header, left, y, right - left, headerPaint)
         y += headerGap + labelPaint.textSize
 
         if (input == null) {
@@ -399,8 +441,6 @@ class WheelTestView(context: Context) : View(context) {
             drawFitted(canvas, file.path, left, y + lineHeight, right - left, labelPaint)
             return
         }
-        var labelWidth = 0f
-        for ((label, _) in rows) labelWidth = max(labelWidth, labelPaint.measureText(label))
         val valueX = left + labelWidth + dp(12f)
         labelPaint.color = dim
         for ((label, value) in rows) {
@@ -432,6 +472,9 @@ class WheelTestView(context: Context) : View(context) {
         const val TRAIL_MS = 450L
         /** Room around the ring for the button marks. */
         const val MARK_ROOM_DP = 9f
+        /** The margin round the ring and left of the stats. */
+        const val MARGIN_DP = 24f
+        private const val WIDE_VALUE = "29 · 348°"
         const val PAD_GAP_DP = 4f
         const val GLYPH_DP = 9f
         /** Half the cap height of Nimbus Sans, in em: the baseline shift that centres digits and capitals. */
