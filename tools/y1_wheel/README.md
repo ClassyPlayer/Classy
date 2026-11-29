@@ -47,4 +47,6 @@ adb shell su -c 'insmod /data/local/tmp/y1_wheelfw.ko mode=probe; dmesg | grep y
 adb shell su -c 'insmod /data/local/tmp/y1_testadc.ko; cat /proc/tpd_y1_regs'
 ```
 
-Back to stock: `insmod y1_wheelfw.ko mode=stock`, then remove the two modules from `/system/lib/modules`.
+Back to stock: `am force-stop com.themoon.y1` (it stops the pad reads), `rmmod y1_testadc` (it removes
+`/proc/tpd_testAdcCh` and sets test mode off), `insmod y1_wheelfw.ko mode=stock`, then remove the two modules from
+`/system/lib/modules`. Check that `/proc/tpd_testAdcCh` is not there.
