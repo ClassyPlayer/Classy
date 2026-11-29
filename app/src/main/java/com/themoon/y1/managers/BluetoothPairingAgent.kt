@@ -115,7 +115,7 @@ class BluetoothPairingAgent(
                     }
                 }
                 Action.CANCEL -> {
-                    toast(deviceName(device) + ": " + localize("asks for a code that the Y2 cannot type. Pairing stopped."))
+                    toast(deviceName(device) + ": " + localize("asks for a code that the player cannot type. Pairing stopped."))
                     val ok = device.javaClass.getMethod("cancelBondProcess").invoke(device)
                     Log.w(TAG, "cancelBondProcess for $address (variant $variant): $ok")
                 }

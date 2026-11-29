@@ -1,5 +1,6 @@
 package com.themoon.y1.managers
 
+import com.themoon.y1.DeviceModel
 import java.util.Locale
 
 /** Pure rules for the Discoverable row of the Bluetooth screen and for the Bluetooth name. */
@@ -8,8 +9,11 @@ object BluetoothDiscoverableLogic {
     /** How long the Y2 stays discoverable after the user turns it on. */
     const val DURATION_S = 120
 
-    /** The Bluetooth name of the Y2 (the name in a car list). The app sets it; there is no setting. */
-    const val DEVICE_NAME = "Innioasis Y2"
+    /**
+     * The Bluetooth name of the player [model] (`Build.MODEL`): "Innioasis Y1" or "Innioasis Y2" (the name in a car
+     * list). The app sets it; there is no setting.
+     */
+    fun deviceName(model: String?): String = DeviceModel.productName(model)
 
     /** True if discoverable mode must stop: the Y2 is discoverable, but not from a press on the row (no timer). */
     fun mustTurnOff(discoverable: Boolean, timerRunning: Boolean): Boolean = discoverable && !timerRunning
@@ -28,6 +32,7 @@ object BluetoothDiscoverableLogic {
     fun timeLeftText(discoverable: Boolean, remainingMs: Long?): String? =
         if (!discoverable || remainingMs == null) null else formatRemaining(remainingMs)
 
-    /** The name to give the adapter, or null if it already has [DEVICE_NAME]. */
-    fun nameToSet(current: String?): String? = if (current == DEVICE_NAME) null else DEVICE_NAME
+    /** The name to give the adapter of the player [model], or null if it already has [deviceName]. */
+    fun nameToSet(current: String?, model: String?): String? =
+        deviceName(model).takeIf { it != current }
 }
