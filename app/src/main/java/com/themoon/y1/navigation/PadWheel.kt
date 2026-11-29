@@ -24,7 +24,7 @@ import kotlin.math.max
 
 /**
  * The wheel from its touch pads (the controller's test mode, /proc/tpd_testAdcCh, as the games use it) instead of
- * its step keys. Settings → Controls → Wheel Mode: Classic (the step keys), Smooth (the default) or Quick; the rows a
+ * its step keys. Settings → Click Wheel → Wheel Mode: Classic (the step keys), Smooth (the default) or Quick; the rows a
  * turn come from [WheelPads.geometry]: Y2 9, 10 and 15 (15 pads), Y1 8, 8 and 16 (8 pads). On the Y1 the file comes
  * from the Classy ROM (a kernel module and the Classy wheel firmware); there the controller keeps its step keys in the
  * test mode, and [filterKey] drops them while the thumb is on the pads. A turn moves the same rows in all menus and lists, with no speed-up: the letter
@@ -49,7 +49,7 @@ import kotlin.math.max
  * - Off with the screen off, in the app's own screen-off, outside the app, and during a game (the game owns the test mode).
  */
 object PadWheel {
-    /** Settings → Controls → Wheel Mode; the index is the pref value. */
+    /** Settings → Click Wheel → Wheel Mode; the index is the pref value. */
     val MODE_LABELS = arrayOf("Classic", "Smooth", "Quick")
 
     /**
@@ -98,6 +98,9 @@ object PadWheel {
     /** Time limit of the screen lock of [keepScreenOn]: longer than its renewal (1 s). */
     private const val SCREEN_LOCK_MS = 2000L
     const val SCAN_CODE = 0x7f01
+
+    /** True while the pad wheel reads the pads (the test mode is on). */
+    val isActive: Boolean get() = thread != null
 
     private val TEST_MODE = File("/proc/tpd_testAdcCh")
     private val main = Handler(Looper.getMainLooper())

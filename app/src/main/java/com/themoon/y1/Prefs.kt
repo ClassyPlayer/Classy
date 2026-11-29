@@ -146,7 +146,7 @@ object Prefs {
     val PHOTOS_TRANSITION = add(IntPref("photos_transition", 1, PrefGroup.DISPLAY, resettable = true))
 
     // --- Books (the reader: Settings → Books, and Reader Settings in a book) ---
-    /** Page Colours: 0 = Follow System (the Classy theme), 1 = Light, 2 = Dark ([com.themoon.y1.controllers.books.ReaderSettings]). */
+    /** Page Colors: 0 = Theme (the Classy theme), 1 = Light, 2 = Dark ([com.themoon.y1.controllers.books.ReaderSettings]). */
     val READER_COLORS = add(IntPref("reader_colors", 0, PrefGroup.DISPLAY, resettable = true))
     /** Index in ReaderSettings.FONT_SIZES. */
     val READER_FONT_SIZE = add(IntPref("reader_font_size", 2, PrefGroup.DISPLAY, resettable = true))
@@ -191,7 +191,7 @@ object Prefs {
     val MUSIC_MENU_ORDER = add(StringPref("music_menu_order", "", PrefGroup.MENUS))
     /** Music Menu Items: "hide_music_btn_<item id>" = true hides the item. */
     val MUSIC_MENU_HIDDEN = add(PrefFamily("hide_music_btn_", PrefGroup.MENUS))
-    /** Settings → Library → No Duplicates in Playlists. */
+    /** Settings → Library → No Playlist Duplicates. */
     val PLAYLIST_NO_DUPLICATES = add(BoolPref("playlist_no_duplicates", false, PrefGroup.GENERAL, resettable = true))
     val GROUP_ALBUMS_BY_ARTIST = add(BoolPref(AlbumKey.PREF_BY_ARTIST, false, PrefGroup.MENUS, resettable = true))
     val ALBUMS_BY_YEAR = add(BoolPref(AlbumYear.PREF, false, PrefGroup.MENUS, resettable = true))
@@ -213,10 +213,12 @@ object Prefs {
     val LIST_GLIDE = add(BoolPref("list_glide", true, PrefGroup.CONTROLS, resettable = true))
     /** The iPod letter jump in the A–Z lists and Cover Flow ([LetterJump]). */
     val LETTER_JUMP = add(BoolPref("letter_jump", true, PrefGroup.CONTROLS, resettable = true))
-    /** Letter Jump Sensitivity: the [LetterJump.Sensitivity] ordinal (0 = Low, 1 = Normal, 2 = High). */
+    /** Letter Jump Speed: the [LetterJump.Sensitivity] ordinal (0 = Low, 1 = Normal, 2 = High). */
     val LETTER_JUMP_SENSITIVITY = add(IntPref("letter_jump_sensitivity", LetterJump.Sensitivity.DEFAULT.ordinal, PrefGroup.CONTROLS, resettable = true))
     /** Wheel Mode ([com.themoon.y1.navigation.PadWheel.MODE_LABELS]; 0 = Classic, the wheel's step keys). */
     val WHEEL_MODE = add(IntPref("wheel_mode", com.themoon.y1.navigation.PadWheel.DEFAULT_MODE, PrefGroup.CONTROLS, resettable = true))
+    /** Settings shows Developer (7 pushes on About → Software Version, [com.themoon.y1.controllers.settings.DeveloperUnlock]). */
+    val DEVELOPER_OPTIONS = add(BoolPref("developer_options", false, PrefGroup.GENERAL))
     val SCREEN_OFF_CONTROL = add(BoolPref("screen_off_control", false, PrefGroup.CONTROLS, resettable = true))
     val DOUBLE_CLICK_FAVORITE = add(BoolPref("double_click_favorite", true, PrefGroup.CONTROLS, resettable = true))
     val BACK_HOLD_NOW_PLAYING = add(BoolPref("back_hold_now_playing", true, PrefGroup.CONTROLS, resettable = true))

@@ -311,7 +311,7 @@ class InputRouter private constructor() {
             // Back on release (onKeyUp), like the other buttons: a held press does nothing yet
             val now = System.currentTimeMillis()
             if (!isBackSuppressed && now >= backDebounceUntil) backPress.onPress(event.repeatCount)
-            // Held (the first key repeat): to Now Playing, when Settings > Controls > Hold Back for Now Playing is On
+            // Held (the first key repeat): to Now Playing, when Settings > Buttons > Hold Back for Now Playing is On
             val main = MainActivity.instance
             val nav = NavigationManager.getInstance()
             if (main != null && holdOpensNowPlaying(event.repeatCount, backPress.isArmed, Prefs.BACK_HOLD_NOW_PLAYING.get(main.prefs), nav.currentState ?: ScreenState.MainMenu)) {

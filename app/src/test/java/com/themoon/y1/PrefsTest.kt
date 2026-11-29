@@ -42,11 +42,11 @@ class PrefsTest {
             "reader_colors", "reader_font_size", "reader_line_spacing", "reader_font", "reader_wheel_mode",
             "reader_wheel_clicks", "reader_keep_screen_on"
         )
-        // Added after the model: Settings → Controls → Letter Jump and Letter Jump Sensitivity
+        // Added after the model: Settings → Click Wheel → Letter Jump and Letter Jump Speed
         val added = setOf("letter_jump", "letter_jump_sensitivity", "back_hold_now_playing",
             // Settings → Photos (the slideshow)
             "photos_slide_time", "photos_repeat", "photos_shuffle", "photos_transition",
-            // Settings → Controls → Wheel Mode (Y2) and List Glide
+            // Settings → Click Wheel → Wheel Mode (Y2) and List Glide
             "wheel_mode", "list_glide", "albums_by_year",
             // Settings → Library
             "playlist_no_duplicates",

@@ -51,7 +51,7 @@ class PlaylistController(
     private val clickFeedback: () -> Unit,
     private val onPlaylistSelected: (m3uFile: File) -> Unit,
     private val localize: (String) -> String,
-    /** Settings → Library → No Duplicates in Playlists: a song that a playlist has already is not added again. */
+    /** Settings → Library → No Playlist Duplicates: a song that a playlist has already is not added again. */
     private val noDuplicates: () -> Boolean = { false }
 ) : ScreenController {
 
@@ -222,7 +222,7 @@ class PlaylistController(
     private fun songKeysIn(m3uFile: File): Set<String> =
         readLines(m3uFile).orEmpty().filter(M3uEdit::isEntry).mapTo(HashSet()) { M3uEdit.key(resolveEntry(it, m3uFile)) }
 
-    /** With No Duplicates in Playlists on: the songs of [songFiles] that [m3uFile] does not have yet. */
+    /** With No Playlist Duplicates on: the songs of [songFiles] that [m3uFile] does not have yet. */
     private fun songsToAdd(m3uFile: File, songFiles: List<File>): List<File> =
         if (noDuplicates()) M3uEdit.newSongs(songFiles, if (m3uFile.exists()) songKeysIn(m3uFile) else emptySet()) else songFiles
 

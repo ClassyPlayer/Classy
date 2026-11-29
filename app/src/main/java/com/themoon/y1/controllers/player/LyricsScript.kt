@@ -15,8 +15,8 @@ object LyricsScript {
 
     /** English label of a value (the app translates it). The stored value of [BOTH] stays 2. */
     fun label(mode: Int): String = when (mode) {
-        ROMANISED -> "Romanised"
-        BOTH -> "Original + Romanised"
+        ROMANISED -> "Romanized"
+        BOTH -> "Original + Romanized"
         else -> "Original"
     }
 

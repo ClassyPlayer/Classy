@@ -5,7 +5,7 @@ import com.themoon.y1.Prefs
 import org.json.JSONArray
 
 /**
- * Settings → General → System Update → Update Channel: which releases System Update offers.
+ * Settings → About → Update Channel: which releases System Update offers.
  * - [STABLE]: the releases marked Latest on GitHub (`releases/latest`, which never is a pre-release); when the Latest
  *   release has no metadata for this player, the newest stable release that has it ([manifestTexts]).
  * - [BETA]: the newest release of either kind (betas are GitHub pre-releases), so a tester also gets a newer stable.

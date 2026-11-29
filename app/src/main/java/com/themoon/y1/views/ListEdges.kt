@@ -272,7 +272,7 @@ open class EdgeFadeScrollView @JvmOverloads constructor(
 
     private val painter = EdgeFadePainter()
 
-    /** Settings → Controls → List Glide ([ListGlide]). */
+    /** Settings → Click Wheel → List Glide ([ListGlide]). */
     internal val glide = RowGlide(this)
 
     override fun dispatchDraw(canvas: Canvas) = glide.draw(canvas) { super.dispatchDraw(it) }
@@ -343,7 +343,7 @@ open class EdgeFadeListView(context: Context) : ListView(context) {
 
     private val painter = EdgeFadePainter()
 
-    /** Settings → Controls → List Glide ([ListGlide]). */
+    /** Settings → Click Wheel → List Glide ([ListGlide]). */
     internal val glide = RowGlide(this)
 
     override fun dispatchDraw(canvas: Canvas) = glide.draw(canvas) { super.dispatchDraw(it) }

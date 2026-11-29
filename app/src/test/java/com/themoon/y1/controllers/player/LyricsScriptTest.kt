@@ -44,7 +44,7 @@ class LyricsScriptTest {
 
     @Test
     fun invisibleRomanisedLineShowsTheOriginal() {
-        // No blank lyrics view in Romanised: a NUL or a zero-width space is no romanised text
+        // No blank lyrics view in Romanized: a NUL or a zero-width space is no romanised text
         assertEquals(Pair("七里香", -1), LyricsScript.line("七里香", "\u0000", LyricsScript.ROMANISED))
         assertEquals(Pair("七里香", -1), LyricsScript.line("七里香", "\u200B", LyricsScript.ROMANISED))
         assertEquals(listOf("一", "二"), LyricsScript.plainLines("一\n二", "\u0000\n\uFEFF", LyricsScript.ROMANISED)!!.map { it.first })
@@ -76,7 +76,7 @@ class LyricsScriptTest {
     fun unknownValueIsOriginal() {
         assertEquals(LyricsScript.ORIGINAL, LyricsScript.normalize(7))
         assertEquals("Original", LyricsScript.label(7))
-        assertEquals("Romanised", LyricsScript.label(LyricsScript.ROMANISED))
-        assertEquals("Original + Romanised", LyricsScript.label(LyricsScript.BOTH))
+        assertEquals("Romanized", LyricsScript.label(LyricsScript.ROMANISED))
+        assertEquals("Original + Romanized", LyricsScript.label(LyricsScript.BOTH))
     }
 }

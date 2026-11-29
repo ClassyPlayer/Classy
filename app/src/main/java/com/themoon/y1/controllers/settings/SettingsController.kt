@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.themoon.y1.ClockSettings
 import com.themoon.y1.Prefs
 import com.themoon.y1.battery.BatteryUsageView
 import com.themoon.y1.MainActivity
@@ -36,6 +37,7 @@ import com.themoon.y1.managers.LastFmScrobbler
 import com.themoon.y1.managers.PowerMenu
 import com.themoon.y1.managers.SleepTimer
 import com.themoon.y1.managers.SleepTimerMath
+import com.themoon.y1.managers.WirelessAdbManager
 import com.themoon.y1.managers.RadioSwitch
 import com.themoon.y1.managers.UpdateChannel
 import com.themoon.y1.managers.UsbDrive
@@ -55,7 +57,6 @@ import com.themoon.y1.sync.webdav.WebDavSyncProvider
 import com.themoon.y1.views.ListEdges
 import com.themoon.y1.views.ListItemViewFactory
 import com.themoon.y1.views.Notice
-import com.themoon.y1.views.TablerIcons
 import com.themoon.y1.views.ToggleStyle
 import java.util.Calendar
 import java.util.Locale
@@ -132,7 +133,7 @@ class SettingsController(
         /** Backlight Timer is the one screen timer: it also sets Android's SCREEN_OFF_TIMEOUT (see BacklightTimer). */
         val BACKLIGHT_TIMER_LABELS = com.themoon.y1.managers.BacklightTimer.LABELS
         val VIBE_STRENGTH_NAMES = com.themoon.y1.managers.ButtonVibration.LABELS
-        val SPEED_LABELS = arrayOf("1.0x (Normal)", "1.2x (Fast)", "1.5x (Faster)", "2.0x (Very Fast)")
+        val SPEED_LABELS = arrayOf("1.0x", "1.2x", "1.5x", "2.0x")
         val SPEED_VALUES = floatArrayOf(1.0f, 1.2f, 1.5f, 2.0f)
 
         // Common IANA zones covering the main UTC offsets, short enough to scroll with the wheel
@@ -183,19 +184,12 @@ class SettingsController(
             // The end of the sleep timer (Power screen → Sleep Timer): pause and screen off, or power off
             cycle("After Sleep Timer", Prefs.SLEEP_TIMER_END, arrayOf("Pause", "Power Off")),
         )),
-        SettingsGroup("Display", listOf(
-            action("Brightness") { onNavigateToScreen(MainActivity.STATE_BRIGHTNESS) },
-            cycle("Backlight", Prefs.BACKLIGHT_TIMER, BACKLIGHT_TIMER_LABELS) {
-                PowerBacklightManager.getInstance(activity).backlightTimerIndex = it
-                resetBacklightTimer()
-            },
-        )),
         // What Now Playing shows (the cover tilt is only on Now Playing: the group gives the place)
         SettingsGroup("Now Playing", listOf(
             toggle("Spectrum", { mainActivity?.isVisualizerShowing == true }, { mainActivity?.toggleVisualizer() }),
             toggle("Total Time", Prefs.TOTAL_TIME),
-            // Original (native script), Romanised (pinyin, romaji) or both lines, for songs with a .romanised.lrc file
-            cycle("Lyrics", Prefs.LYRICS_SCRIPT, Array(3) { LyricsScript.label(it) }, LyricsScript::normalize),
+            // Original (native script), Romanized (pinyin, romaji) or both lines, for songs with a .romanised.lrc file
+            cycle("Lyrics Script", Prefs.LYRICS_SCRIPT, Array(3) { LyricsScript.label(it) }, LyricsScript::normalize),
             // The screen stays on while the lyrics show on Now Playing and music plays (LyricsKeepScreenOn)
             toggle("Lyrics Keep Screen On", Prefs.LYRICS_KEEP_SCREEN_ON),
             toggle("Cover Tilt", Prefs.ALBUM_TILT) { applyAlbumTiltSetting() },
@@ -212,7 +206,13 @@ class SettingsController(
                 mainActivity?.batteryIconView?.setShowPercentage(it)
             },
         )),
-        SettingsGroup("Appearance", listOf(
+        // The screen and the look of the lists
+        SettingsGroup("Display", listOf(
+            action("Brightness", { brightnessText() }, opens = true) { onNavigateToScreen(MainActivity.STATE_BRIGHTNESS) },
+            cycle("Backlight", Prefs.BACKLIGHT_TIMER, BACKLIGHT_TIMER_LABELS) {
+                PowerBacklightManager.getInstance(activity).backlightTimerIndex = it
+                resetBacklightTimer()
+            },
             action("Theme", { AutoThemeManager.settingsRowValue(prefs, localize) }, opens = true) { openPage("Theme") },
             toggle("Toggle Style", { ToggleStyle.isSwitch(activity) }, { ToggleStyle.setSwitch(activity, it) }, { ToggleStyle.label(it, localize) }),
             toggle("List Edges", { ListEdges.isFade(activity) }, { ListEdges.setFade(activity, it) }, { localize(if (it) "Fade" else "Cut") }),
@@ -221,29 +221,19 @@ class SettingsController(
             toggle("Fill Video Screen", Prefs.VIDEO_FILL),
         )),
         SettingsGroup("Menus", listOf(
-            action("Main Menu Items", { localize("Edit") }, opens = true) { openPage("MainMenuItems") },
-            action("Music Menu Items", { localize("Edit") }, opens = true) { openPage("MusicMenuItems") },
-            toggle("Group Albums", Prefs.GROUP_ALBUMS_BY_ARTIST, { localize(if (it) "By Title and Artist" else "By Title") }) {
+            action("Main Menu Items") { openPage("MainMenuItems") },
+            action("Music Menu Items") { openPage("MusicMenuItems") },
+            toggle("Group Albums", Prefs.GROUP_ALBUMS_BY_ARTIST, { localize(if (it) "Title + Artist" else "Title") }) {
                 applyAlbumGrouping()
             },
             // Which albums Cover Flow shows: without the singles and EPs (issue #140). Albums and Artists keep them
             action("Cover Flow", { localize(CoverFlowAlbums.summary(CoverFlowAlbums.Filter.of(prefs))) }, opens = true) {
                 openPage("CoverFlow")
             },
+            // The Series Cover Flow item in the Audiobooks menu
+            toggle("Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
         )),
-        // The rows that change the click sound or vibration give the click after the change: it plays the new value
-        SettingsGroup("Controls", listOf(
-            toggle("Button Sound", Prefs.BUTTON_SOUND, feedbackAfter = true) { applySoundSetting() },
-            cycle("Click Volume", Prefs.CLICK_VOLUME, ClickVolume.LABELS, ClickVolume::validLevel, feedbackAfter = true),
-            toggle("Button Vibration", Prefs.VIBRATE, feedbackAfter = true) {
-                // Always off, as in MainActivity: else Android also vibrates on each key press
-                try {
-                    Settings.System.putInt(activity.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 0)
-                } catch (_: Exception) {}
-            },
-            // Grey, and the wheel skips it, while Button Vibration is off
-            cycle("Vibration Strength", Prefs.VIBRATE_STRENGTH, VIBE_STRENGTH_NAMES, { if (it in VIBE_STRENGTH_NAMES.indices) it else 1 },
-                enabled = { Prefs.VIBRATE.get(prefs) }, feedbackAfter = true),
+        SettingsGroup("Click Wheel", listOf(
             // The wheel from its touch pads (PadWheel): Classic = its step keys, Smooth and Quick = more rows a turn. A Y1
             // without the wheel kit of the Classy ROM (only the app updated) shows Classic, and a push tells how to get it.
             SettingRow("Wheel Mode", visible = { PadWheel.isSupported() || PadWheel.needsFirmware() }) {
@@ -255,18 +245,39 @@ class SettingsController(
             // The iPod letter jump: a fast wheel turn in an A–Z list or Cover Flow goes letter by letter (LetterJump)
             toggle("Letter Jump", Prefs.LETTER_JUMP),
             // How fast the turn must be (High: a slower turn starts it). Grey, and the wheel skips it, while Letter Jump is off
-            cycle("Letter Jump Sensitivity", Prefs.LETTER_JUMP_SENSITIVITY, LetterJump.Sensitivity.LABELS,
+            cycle("Letter Jump Speed", Prefs.LETTER_JUMP_SENSITIVITY, LetterJump.Sensitivity.LABELS,
                 { LetterJump.Sensitivity.of(it).ordinal }, enabled = { Prefs.LETTER_JUMP.get(prefs) }),
+        )),
+        // The rows that change the click sound or vibration give the click after the change: it plays the new value
+        SettingsGroup("Buttons", listOf(
+            toggle("Button Sound", Prefs.BUTTON_SOUND, feedbackAfter = true) { applySoundSetting() },
+            // Grey, and the wheel skips it, while Button Sound is off
+            cycle("Click Volume", Prefs.CLICK_VOLUME, ClickVolume.LABELS, ClickVolume::validLevel,
+                enabled = { Prefs.BUTTON_SOUND.get(prefs) }, feedbackAfter = true),
+            toggle("Button Vibration", Prefs.VIBRATE, feedbackAfter = true) {
+                // Always off, as in MainActivity: else Android also vibrates on each key press
+                try {
+                    Settings.System.putInt(activity.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 0)
+                } catch (_: Exception) {}
+            },
+            // Grey, and the wheel skips it, while Button Vibration is off
+            cycle("Vibration Strength", Prefs.VIBRATE_STRENGTH, VIBE_STRENGTH_NAMES, { if (it in VIBE_STRENGTH_NAMES.indices) it else 1 },
+                enabled = { Prefs.VIBRATE.get(prefs) }, feedbackAfter = true),
             toggle("Screen-Off Control", Prefs.SCREEN_OFF_CONTROL),
             toggle("Double-Click to Favorite", Prefs.DOUBLE_CLICK_FAVORITE),
             toggle("Hold Back for Now Playing", Prefs.BACK_HOLD_NOW_PLAYING),
         )),
         SettingsGroup("Connectivity", listOf(
-            action("Bluetooth") { onNavigateToScreen(MainActivity.STATE_BLUETOOTH) },
-            action("Wi-Fi") { onNavigateToScreen(MainActivity.STATE_WIFI) },
+            // On, Off or Wait..., as on the Power screen (onRadioStateChanged shows a change)
+            action("Bluetooth", { RadioSwitch.valueText(RadioSwitch.bluetoothState(), localize) }, opens = true) {
+                onNavigateToScreen(MainActivity.STATE_BLUETOOTH)
+            },
+            action("Wi-Fi", { RadioSwitch.valueText(RadioSwitch.wifiState(activity), localize) }, opens = true) {
+                onNavigateToScreen(MainActivity.STATE_WIFI)
+            },
             action("Web Server") { onNavigateToScreen(MainActivity.STATE_WEBSERVER) },
             // What a cable plug to a computer does with the microSD card: the question, a USB drive at once, or nothing
-            action("USB Drive", { localize(UsbDrive.LABELS[usbDrive()]) }, opens = true) { openPage("UsbDrive") },
+            cycle("Auto USB Drive", Prefs.USB_DRIVE, UsbDrive.LABELS, UsbDrive::normalize),
             // Only while a computer is connected (without a card, the share gives the notice No microSD card.)
             action("Use as USB Drive", visible = { mainActivity?.usbStorageManager?.isComputerConnected == true }) {
                 mainActivity?.startUsbStorage()
@@ -278,7 +289,13 @@ class SettingsController(
             action("Battery") { openPage(BATTERY_USAGE) },
         ), direct = true),
         SettingsGroup("Library", listOf(
-            toggle("Audiobook Series Cover Flow", Prefs.AUDIOBOOK_SERIES_COVER_FLOW),
+            action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
+            action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },
+            toggle("No Playlist Duplicates", Prefs.PLAYLIST_NO_DUPLICATES),
+            // The account first, then the switch that uses it
+            action("Last.fm Account", { lastFmAccountText() }, opens = true) { openLastFmAccount() },
+            toggle("Scrobble to Last.fm", { scrobbler().isEnabled() }, { scrobbler().setEnabled(it) }),
+            // It deletes data: last
             action("Clear Album Art & Info") {
                 ActionScreens.open(confirmScreen(
                     localize("Clear Album Art & Info"),
@@ -286,11 +303,6 @@ class SettingsController(
                     localize("Clear")
                 ) { onClearCacheConfirmed() })
             },
-            action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
-            action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },
-            toggle("No Duplicates in Playlists", Prefs.PLAYLIST_NO_DUPLICATES),
-            toggle("Sync Scrobbles to Last.fm", { scrobbler().isEnabled() }, { scrobbler().setEnabled(it) }),
-            action("Last.fm Account", { lastFmAccountText() }, opens = true) { openLastFmAccount() },
         )),
         SettingsGroup("Date & Time", listOf(
             action("Date & Time") {
@@ -299,11 +311,9 @@ class SettingsController(
             },
         ), direct = true),
         SettingsGroup("General", listOf(
-            action("About") { onNavigateToScreen(MainActivity.STATE_STORAGE) },
             action("Language", { LanguageNames.of(LanguageManager.getInstance(activity).currentLangFileName) }, opens = true) { openPage("Language") },
-            action("System Update", { "v" + versionName() }, opens = true) { openPage("Update") },
-            action("Legal") { openPage("Legal") },
-            action("Export Settings") { SettingsBackupUi.exportSettings(activity, localize) },
+            // It acts at once (no arrow)
+            action("Export Settings", opens = false) { SettingsBackupUi.exportSettings(activity, localize) },
             action("Import Settings") { SettingsBackupUi.confirmImport(activity, localize) },
             action("Reset Settings") {
                 ActionScreens.open(confirmScreen(
@@ -312,9 +322,31 @@ class SettingsController(
                     localize("Reset")
                 ) { resetAllAppSettings() })
             },
-            // The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off), as a long press of the Power button opens it
-            action("Power") { mainActivity?.showPowerMenu() },
+            // They ask first: a push in a list can be a mistake. The Power screen is only for a long press of the Power button.
+            action("Restart", opens = false) { confirmPower(PowerMenu.Action.RESTART, "Restart the player?") },
+            action("Power Off", opens = false) { confirmPower(PowerMenu.Action.POWER_OFF, "Power off the player?") },
         )),
+        // The player and the app, as About on Android: 7 quick pushes on Software Version turn on Developer
+        SettingsGroup("About", listOf(
+            SettingRow("Software Version") {
+                RowSpec(localize("Software Version"), RowLook.VALUE, value = versionName().removePrefix("v"), onClick = { versionPushed() })
+            },
+            // Which releases Check for Updates offers: a push goes Stable ↔ Beta (Beta asks first)
+            action("Update Channel", { localize(UpdateChannel.label(updateChannel())) }, opens = false) { cycleUpdateChannel() },
+            action("Check for Updates") { onOpenUpdateCheck() },
+            // The library counts, the storage and the player (StorageController)
+            action("Library & Storage") { onNavigateToScreen(MainActivity.STATE_STORAGE) },
+            action("Legal") { openPage("Legal") },
+        )),
+        // Developer options: shown after 7 pushes on About → Software Version (as Build number on Android)
+        SettingsGroup("Developer", listOf(
+            // On top, as on Android: Off hides the group again
+            toggle("Developer Options", Prefs.DEVELOPER_OPTIONS),
+            // adb over Wi-Fi (root): Off, or the address for adb connect; a restart goes back to USB adb
+            action("Wireless ADB", { wirelessAdbValue() }, opens = false) { toggleWirelessAdb() },
+            // The wheel's touch pads as a ring, with the mask and the position (WheelTestView)
+            action("Wheel Test", visible = { PadWheel.isSupported() }) { openPage("WheelTest") },
+        ), visible = { Prefs.DEVELOPER_OPTIONS.get(prefs) }),
     ) } }
 
     /** The list that shows, as its route key: the top level, a group, or the screen of a row (a back-stack entry). */
@@ -348,10 +380,9 @@ class SettingsController(
                 }
                 "TimeZone" -> return timeZoneList()
                 "VolumeLimit" -> return volumeLimitList()
-                "UsbDrive" -> return usbDriveList()
                 "Legal" -> return legalSpec()
-                "Update" -> return updateSpec()
-                "UpdateChannel" -> return updateChannelList()
+                "WheelTest" -> return ListSpec(localize("Wheel Test"),
+                    listOf(RowSpec("wheel", RowLook.CUSTOM, view = com.themoon.y1.views.WheelTestView(activity))))
                 "MainMenuItems" -> return mainMenuItemsSpec()
                 "MusicMenuItems" -> return musicMenuItemsSpec()
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
@@ -365,7 +396,7 @@ class SettingsController(
      * The top level: one menu row for each group that has rows in this build (a direct group: the row that opens its
      * screen), with the cover pane, as the main menu.
      */
-    private fun topLevelSpec(): ListSpec = ListSpec(localize("Settings"), groups.filter { it.rows.isNotEmpty() }.map { group ->
+    private fun topLevelSpec(): ListSpec = ListSpec(localize("Settings"), groups.filter { it.rows.isNotEmpty() && it.visible() }.map { group ->
         if (group.direct) group.rows.first().make().let { RowSpec(it.label, onClick = it.onClick) }
         else RowSpec(localize(group.title), onClick = {
             mainActivity?.changeScreen(ScreenState.Settings(SettingsSubMode.Group(group.title)))
@@ -439,13 +470,18 @@ class SettingsController(
         return if (index < eqPresetNames.size) localize(eqPresetNames[index]) else localize("Normal")
     }
 
-    private fun volumeLimitText(): String = Prefs.VOLUME_LIMIT.get(prefs).let { if (it < 0) localize("Off") else it.toString() }
+    /** Off, or the limit step and the highest step, for example "24 / 30". */
+    private fun volumeLimitText(): String =
+        Prefs.VOLUME_LIMIT.get(prefs).let { if (it < 0) localize("Off") else "$it / ${VolumeSteps.STEPS}" }
+
+    /** The screen brightness in percent, as the Brightness screen shows it. */
+    private fun brightnessText(): String =
+        "${BrightnessController.percent(Settings.System.getInt(activity.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 255))}%"
 
     private fun speedIndex(): Int = SPEED_VALUES.indexOfLast { it == AudioPlayerManager.getInstance().getCurrentSpeed() }.coerceAtLeast(0)
 
     private fun setSpeed(index: Int) {
         AudioPlayerManager.getInstance().setPlaybackSpeed(SPEED_VALUES[index])
-        Notice.show(activity, localize("Speed set to ") + localize(SPEED_LABELS[index]))
     }
 
     private fun scrobbler() = LastFmScrobbler.getInstance(activity)
@@ -560,9 +596,13 @@ class SettingsController(
         if (sleepListKey >= 0 && ActionScreens.spec(sleepListKey) != null) ActionScreens.replace(sleepListKey, sleepListSpec())
     }
 
-    /** A radio starts, stops or fails to (MainActivity: the Wi-Fi and Bluetooth state broadcasts): an open Power screen shows it. */
+    /**
+     * A radio starts, stops or fails to (MainActivity: the Wi-Fi and Bluetooth state broadcasts): an open Power screen
+     * or Connectivity page shows it.
+     */
     fun onRadioStateChanged() {
         if (actionPage == SettingsSubMode.Power) buildPowerUI()
+        else if (page == SettingsSubMode.Group("Connectivity")) refresh()
     }
 
     private fun radioRequested(request: RadioSwitch.Request) {
@@ -612,7 +652,7 @@ class SettingsController(
                     mainActivity?.changeTheme(theme.name)
                 }
             }
-        return rows.valueList(localize("Theme"), values, focus = Focus.FIRST)
+        return rows.valueList(localize("Theme"), values)
     }
 
     /** Volume Limit: the loudest volume step (1..30, see VolumeSteps), or Off. */
@@ -626,17 +666,6 @@ class SettingsController(
             }
         }, view = ::centredRow)
     }
-
-    private fun usbDrive(): Int = UsbDrive.normalize(Prefs.USB_DRIVE.get(prefs))
-
-    /** USB Drive: Ask, Always or Never. */
-    private fun usbDriveList(): ListSpec =
-        rows.valueList(localize("USB Drive"), UsbDrive.LABELS.mapIndexed { value, label ->
-            SettingValue(localize(label), value == usbDrive()) {
-                Prefs.USB_DRIVE.set(prefs, value)
-                onNavigateBack()
-            }
-        })
 
     private fun centredRow(text: String): View = ListItemViewFactory.createListButtonSimple(activity, text).apply { gravity = Gravity.CENTER }
 
@@ -659,6 +688,13 @@ class SettingsController(
 
     private fun twoDigits(value: Int): String = String.format(Locale.US, "%02d", value)
 
+    /** The text of a Date & Time value. The hour follows Time Format (12 Hour: "1 PM"); the stored hour stays 0..23. */
+    private fun dateTimeText(type: String, value: Int): String = when (type) {
+        "Year" -> value.toString()
+        "Hour" -> ClockSettings.hourLabel(value, Prefs.CLOCK_24_HOUR.get(prefs))
+        else -> twoDigits(value)
+    }
+
     /** Date & Time: Time Format, Time Zone, Year...Minute (a new value applies at once: no Apply row), Sync Time Now. */
     private fun dateTimeSpec(): ListSpec {
         val is24Hour = Prefs.CLOCK_24_HOUR.get(prefs)
@@ -670,9 +706,8 @@ class SettingsController(
         })
         list += RowSpec(localize("Time Zone"), RowLook.VALUE, value = timeZoneCityName(TimeZone.getDefault().id), opens = true,
             onClick = { openPage("TimeZone") })
-        for ((type, label) in listOf("Year" to "Year", "Month" to "Month", "Day" to "Day", "Hour" to "Hour (24H)", "Minute" to "Minute")) {
-            val value = dateTimeValue(type)
-            list += RowSpec(localize(label), RowLook.VALUE, value = if (type == "Year") value.toString() else twoDigits(value),
+        for (type in listOf("Year", "Month", "Day", "Hour", "Minute")) {
+            list += RowSpec(localize(type), RowLook.VALUE, value = dateTimeText(type, dateTimeValue(type)),
                 opens = true, onClick = { openPage("DateTime", type) })
         }
         list += syncTimeRow()
@@ -682,8 +717,8 @@ class SettingsController(
     /** Year...Minute: the clock changes at once, the other values stay (DateTimeSync.withField); then Back to Date & Time. */
     private fun dateTimeValueList(type: String, range: IntRange): ListSpec {
         val current = dateTimeValue(type)
-        return rows.valueList(localize(if (type == "Hour") "Hour (24H)" else type), range.map { value ->
-            SettingValue(if (type == "Year") value.toString() else twoDigits(value), value == current) {
+        return rows.valueList(localize(type), range.map { value ->
+            SettingValue(dateTimeText(type, value), value == current) {
                 when (type) {
                     "Year" -> dtYear = value
                     "Month" -> dtMonth = value
@@ -826,48 +861,65 @@ class SettingsController(
         return ListSpec(localize("Legal"), listOf(RowSpec("legal", RowLook.CUSTOM, view = tvLegal)))
     }
 
-    /** System Update: the version, a divider, and Check for Updates (selected). */
-    private fun updateSpec(): ListSpec {
-        val version = versionName()
-        return ListSpec(localize("System Update"), listOf(
-            RowSpec(localize("Current Version"), RowLook.VALUE, value = if (version.startsWith("v")) version else "v$version"),
-            RowSpec(localize("Update Channel"), RowLook.VALUE, value = localize(UpdateChannel.label(updateChannel())),
-                opens = true, onClick = { openPage("UpdateChannel") }),
-            RowSpec("", RowLook.HEADER, key = "divider"),
-            RowSpec(localize("Check for Updates"), RowLook.ICON, icon = TablerIcons.REFRESH, checked = true, onClick = { onOpenUpdateCheck() })
-        ), focus = Focus.CHECKED)
+    private val developerUnlock = DeveloperUnlock()
+
+    /** General → Restart / Power Off: the question [question] (a language key), then the action of the Power screen. */
+    private fun confirmPower(action: PowerMenu.Action, question: String) {
+        ActionScreens.open(confirmScreen(localize(action.label), localize(question), localize(action.label)) {
+            PowerMenu.run(activity, action) {
+                Notice.error(activity, localize("System security prevents powering off directly from the app."))
+            }
+        })
+    }
+
+    private fun wirelessAdbValue(): String = WirelessAdbManager.currentPort()
+        ?.let { WirelessAdbManager.address(it, WirelessAdbManager.wifiIp(activity)) } ?: localize("Off")
+
+    private fun toggleWirelessAdb() {
+        val turnOn = WirelessAdbManager.currentPort() == null
+        // With no Wi-Fi address adbd would listen where nothing can reach it, and USB adb would stop
+        if (turnOn && WirelessAdbManager.wifiIp(activity) == null) {
+            Notice.error(activity, localize("Connect to a Wi-Fi network first."))
+            return
+        }
+        WirelessAdbManager.setOn(activity, turnOn) { port ->
+            refresh()
+            if ((port != null) != turnOn) Notice.error(activity, localize("Failed: Root access required."))
+        }
+    }
+
+    /** A push on About → Software Version: the seventh quick push turns on the Developer options (Settings → Developer). */
+    private fun versionPushed() {
+        if (!developerUnlock.push(android.os.SystemClock.uptimeMillis())) return
+        Prefs.DEVELOPER_OPTIONS.set(prefs, true)
+        Notice.show(activity, localize("Developer options are on."))
     }
 
     private fun updateChannel(): String = UpdateChannel.current(prefs, versionName())
 
-    /** System Update → Update Channel: Stable or Beta. Beta asks first; the choice holds for this build (UpdateChannel). */
-    private fun updateChannelList(): ListSpec {
-        val current = updateChannel()
-        return rows.valueList(localize("Update Channel"), UpdateChannel.VALUES.mapIndexed { i, channel ->
-            SettingValue(localize(UpdateChannel.LABELS[i]), channel == current) {
-                // Read again: the list can stay open after the Beta question closed
-                if (channel == updateChannel()) {
-                    onNavigateBack()
-                } else if (channel == UpdateChannel.BETA) {
-                    ActionScreens.open(ActionScreens.Spec(
-                        localize("Beta"),
-                        listOf(
-                            localize("Beta versions get new features first and can have bugs."),
-                            localize("To leave, choose Stable: the player then waits for the next stable version.")
-                        ),
-                        listOf(ActionScreens.Action(localize("Use Beta")) {
-                            UpdateChannel.store(prefs, UpdateChannel.BETA, versionName())
-                            // The question closes before this runs, so the list under it was made with the old value
-                            refresh()
-                        }),
-                        selectAction = false
-                    ))
-                } else {
-                    UpdateChannel.store(prefs, channel, versionName())
-                    onNavigateBack()
-                }
-            }
-        })
+    /**
+     * About → Update Channel: a push goes to the other channel. Beta asks first (Back keeps Stable); the choice holds
+     * for this build (UpdateChannel).
+     */
+    private fun cycleUpdateChannel() {
+        if (updateChannel() == UpdateChannel.BETA) {
+            UpdateChannel.store(prefs, UpdateChannel.STABLE, versionName())
+            refresh()
+            return
+        }
+        ActionScreens.open(ActionScreens.Spec(
+            localize("Beta"),
+            listOf(
+                localize("Beta versions get new features first and can have bugs."),
+                localize("To leave, choose Stable: the player then waits for the next stable version.")
+            ),
+            listOf(ActionScreens.Action(localize("Use Beta")) {
+                UpdateChannel.store(prefs, UpdateChannel.BETA, versionName())
+                // The question closes before this runs, so the list under it was made with the old value
+                refresh()
+            }),
+            selectAction = false
+        ))
     }
 
     private var batteryUsageView: BatteryUsageView? = null
@@ -918,9 +970,10 @@ class SettingsController(
      */
     private val coverFlowRows: List<SettingRow> by lazy { with(rows) { listOf(
         toggle("Show Singles", Prefs.COVER_FLOW_SINGLES) { mainActivity?.rebuildUniqueAlbumList() },
-        toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
+        // Under Show Singles, which makes it grey
         cycle("Untagged Singles", Prefs.COVER_FLOW_UNTAGGED_SINGLES, CoverFlowAlbums.UNTAGGED_SINGLE_LABELS, CoverFlowAlbums::validUntaggedStep,
             enabled = { !Prefs.COVER_FLOW_SINGLES.get(prefs) }) { mainActivity?.rebuildUniqueAlbumList() },
+        toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
     ) } }
 
     /** Reads Group Albums and rebuilds the album lists, so the next Albums or Cover Flow screen uses it. */

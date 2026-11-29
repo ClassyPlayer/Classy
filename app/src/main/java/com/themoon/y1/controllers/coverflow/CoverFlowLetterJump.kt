@@ -13,7 +13,7 @@ import com.themoon.y1.navigation.LetterJump
 class CoverFlowLetterJump(
     private val albums: List<SongItem>,
     private val ui: Ui,
-    /** Settings → Controls → Letter Jump Sensitivity, read at each step; null = Letter Jump Off. */
+    /** Settings → Click Wheel → Letter Jump Speed, read at each step; null = Letter Jump Off. */
     sensitivity: () -> LetterJump.Sensitivity? = { LetterJump.Sensitivity.DEFAULT },
 ) {
 
