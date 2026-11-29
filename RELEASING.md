@@ -114,5 +114,6 @@ Never delete a release that players may be on. Players need a newer release to m
 The workflow publishes a release with a template body. Replace it with the real notes. Follow the [release-notes skill](.agents/skills/release-notes/SKILL.md):
 
 - A beta's notes start with a line saying it is a beta.
+- The promo picture of the release comes after that line (first in a stable release). The skill has the template and the render script.
 - A beta compares against the previous release of either kind.
 - A stable release compares against the previous stable release, so its notes cover the betas in between.

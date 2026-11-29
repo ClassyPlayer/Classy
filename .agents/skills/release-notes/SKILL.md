@@ -2,9 +2,11 @@
 name: release-notes
 description: >-
   Draft, audit, and update GitHub Release descriptions and changelogs for
-  ClassyPlayer/Classy using the gh CLI and Humanizer writing rules.
+  ClassyPlayer/Classy using the gh CLI and Humanizer writing rules, render the
+  1920x1080 release promo picture, and write the Reddit and Discord posts.
   Use this skill whenever preparing a new release, updating existing GitHub
-  Releases, or writing user-facing changelog entries for Classy.
+  Releases, writing user-facing changelog entries for Classy, or making a
+  release picture or release post.
 ---
 
 # Classy Release Notes & Changelog Guide
@@ -18,6 +20,7 @@ Every GitHub release body must follow this exact structure:
 1. **Human-readable changelog first**:
    - For a beta (a GitHub pre-release, tag `YYYYMMDD-beta` or `YYYYMMDD-beta.N`), the first line says it is a beta, for example: `This is a beta release. To get it on the player, choose Settings > About > Update Channel > Beta.` The bullets follow after a blank line.
    - Otherwise, start immediately with the changelog bullets (or a short one-sentence overview for major milestone releases, followed by bullets).
+   - The promo picture comes before the bullets: after the beta line, or first in a stable release, as `![<headline>](<attachment URL>)`. See [Promo picture and posts](#promo-picture-and-posts).
    - Do **not** include a top-level `### Classy Release` heading or "Automated build with full support..." boilerplate.
    - Focus on what changed for the user (features, UI changes, audio/hardware behavior, bug fixes) with light technical context where helpful (for example, `mtkbt` daemon, `libaudiocustparam.so`, `/system/app`, `.y1_thumbs_cache`).
 2. **Release assets table**:
@@ -92,12 +95,23 @@ Note: Triggering the **Build & Release** workflow manually from GitHub Actions (
    - Write the release body using the template above.
    - Check against the Humanizer rules (no `—`/`–`, no `- **Label:**`, varied bullet openings, no AI watch words, no `Flashing Instructions`).
    - Compare against past examples in [release-history.md](./references/release-history.md).
-4. **Update the GitHub Release**:
+4. **Make the promo picture** and upload it ([Promo picture and posts](#promo-picture-and-posts)). Put its link after the beta line.
+5. **Update the GitHub Release**:
    ```bash
    gh release edit <NEW_TAG> --repo ClassyPlayer/Classy --notes-file /tmp/release_notes.md
    rm -f /tmp/release_notes.md
    ```
-5. **Verify**:
+6. **Verify**:
    ```bash
    gh release view <NEW_TAG> --repo ClassyPlayer/Classy
    ```
+7. **Write the posts** for Reddit and Discord ([release-posts.md](./references/release-posts.md)).
+
+## Promo picture and posts
+
+Every release gets a 1920x1080 promo picture: the main theme as a one-line headline, a few bullets, and a drawing of the player with a real Classy screenshot on its screen.
+
+1. Copy `assets/promo/example.json` to a work folder (not the repo) and change the texts, the device and the screenshot. Rules and fields: [promo-picture.md](./references/promo-picture.md).
+2. Run `python3 .agents/skills/release-notes/scripts/render_promo.py <work>/promo.json <work>/promo.png`. On exit 2, shorten the texts that it names and run it again.
+3. Look at the PNG. Then upload it as a GitHub user attachment (command in [promo-picture.md](./references/promo-picture.md)).
+4. Post texts for Reddit and Discord: [release-posts.md](./references/release-posts.md).
