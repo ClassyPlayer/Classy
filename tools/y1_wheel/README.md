@@ -3,7 +3,9 @@
 The Y2 kernel has `/proc/tpd_testAdcCh`: in its test mode, the wheel controller gives the mask of the touch pads under
 the thumb, and Wheel Mode (Smooth, Quick) and the games use it (`PadWheel`, `WheelSensor`). The stock Y1 kernel has no
 such file, and the stock Y1 wheel firmware does not give the mask. These two kernel modules add both. The Y1 ROMs
-(`scripts/build-rom.sh a|b`) install them; `/system/etc/install-recovery.sh` loads them at each boot.
+(`scripts/build-rom.sh a|b`) install them from the Y1 app's assets (`app/src/y1/assets/wheel/`) and add `boot.sh` (the
+boot block) to `/system/etc/install-recovery.sh`, which loads them at each boot; on a player that got Classy by an app
+update, migration 22 (`Migration022WheelModules`, root) does the same and runs `boot.sh` once.
 
 | File | What it does |
 |---|---|
@@ -35,14 +37,14 @@ tools/wheel_kmod/build.sh y1
 ```
 
 Needs Docker. It builds the modules against Linux 3.4.5 (`vexpress_defconfig` + `y1_config`) with GCC 4.7 (Ubuntu 14.04,
-`arm-linux-gnueabi`), into `tools/rom_assets/`, and checks the vermagic (`3.4.5 SMP preempt mod_unload ARMv7 `) and
+`arm-linux-gnueabi`), into `app/src/y1/assets/wheel/` (with `boot.sh`, the boot block), and checks the vermagic (`3.4.5 SMP preempt mod_unload ARMv7 `) and
 the size of `struct module` (0x13c, as the stock modules). The build gives the same bytes each time. After a change,
 update `Y1_TESTADC_SHA256` and `Y1_WHEELFW_SHA256` in `scripts/build-rom.sh`.
 
 ## Test on a Y1 (root)
 
 ```bash
-adb push tools/rom_assets/y1_testadc.ko tools/rom_assets/y1_wheelfw.ko /data/local/tmp/
+adb push app/src/y1/assets/wheel/y1_testadc.ko app/src/y1/assets/wheel/y1_wheelfw.ko /data/local/tmp/
 adb shell su -c 'insmod /data/local/tmp/y1_wheelfw.ko mode=probe; dmesg | grep y1_wheelfw'
 adb shell su -c 'insmod /data/local/tmp/y1_testadc.ko; cat /proc/tpd_y1_regs'
 ```

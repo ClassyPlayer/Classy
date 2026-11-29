@@ -2,8 +2,10 @@
 
 The Y2 kernel's `/proc/tpd_testAdcCh` gives the mask of the 15 touch pads under the thumb: 30 positions a turn (12°).
 The wheel controller also computes a finer angle, 200 steps a turn (1.8°), but the stock firmware uses it only for its
-step keys and gives it to no one. These two kernel modules give it to the app. The Y2 ROM (`scripts/build-rom.sh y2`)
-installs them; `/system/etc/install-recovery.sh` loads them at each boot.
+step keys and gives it to no one. These two kernel modules give it to the app. They are in the Y2 app's assets
+(`app/src/y2/assets/wheel/`, with `boot.sh`, the boot block). The Y2 ROM (`scripts/build-rom.sh y2`) installs them and
+adds `boot.sh` to `/system/etc/install-recovery.sh`, which loads them at each boot; on a player that got Classy by an app
+update, migration 22 (`Migration022WheelModules`, root) does the same and runs `boot.sh` once.
 
 | File | What it does |
 |---|---|
@@ -41,14 +43,14 @@ tools/wheel_kmod/build.sh y2
 ```
 
 Needs Docker. As for the Y1 (the same script and image), but against Linux 3.4.67 (`vexpress_defconfig` +
-`y2_config`), into `tools/rom_assets/`; it checks the vermagic (`3.4.67 SMP preempt mod_unload ARMv7 `) and the size of
+`y2_config`), into `app/src/y2/assets/wheel/` (with `boot.sh`, the boot block); it checks the vermagic (`3.4.67 SMP preempt mod_unload ARMv7 `) and the size of
 `struct module` (0x13c; the stock kernel calls `init` at 0xbc and `exit` at 0x134). After a change, update
 `Y2_WHEELANGLE_SHA256` and `Y2_WHEELFW_SHA256` in `scripts/build-rom.sh`.
 
 ## Test on a Y2 (root)
 
 ```bash
-adb push tools/rom_assets/y2_wheelangle.ko tools/rom_assets/y2_wheelfw.ko /data/local/tmp/
+adb push app/src/y2/assets/wheel/y2_wheelangle.ko app/src/y2/assets/wheel/y2_wheelfw.ko /data/local/tmp/
 adb shell 'insmod /data/local/tmp/y2_wheelfw.ko mode=trial; dmesg | grep y2_wheelfw'
 adb shell 'insmod /data/local/tmp/y2_wheelangle.ko; cat /proc/tpd_y2_regs; cat /proc/tpd_wheelAngle'
 ```

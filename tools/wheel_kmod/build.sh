@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds the wheel kernel modules of tools/y1_wheel and tools/y2_wheel for the stock Y1 and Y2 kernels into
-# tools/rom_assets/ (see the README.md of each folder). Usage: build.sh [y1] [y2] (no argument: both).
+# Builds the wheel kernel modules of tools/y1_wheel and tools/y2_wheel for the stock Y1 and Y2 kernels into the app's
+# assets, app/src/<player>/assets/wheel/ (the ROM build and the app's migration take them from there; see the README.md
+# of each folder). Usage: build.sh [y1] [y2] (no argument: both).
 # Needs Docker. The first run downloads the kernel sources (~65 MB each) into the Docker volume classy-y1-ksrc.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-assets="$here/../rom_assets"
 image=classy-y1-kmod:gcc4.7
 volume=classy-y1-ksrc
 
@@ -39,6 +39,7 @@ build() {
             [ \"\$size\" = 00013c ] || { echo \"\$m: struct module is 0x\$size bytes, not 0x13c\" >&2; exit 1; }
         done
     "
+    local assets="$here/../../app/src/$player/assets/wheel"
     for m in $modules; do
         cp "$mod/$m.ko" "$assets/$m.ko"
         shasum -a 256 "$assets/$m.ko"
