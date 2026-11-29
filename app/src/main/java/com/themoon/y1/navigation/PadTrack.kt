@@ -122,13 +122,13 @@ object PadDecoder {
 }
 
 /**
- * The wheel controller's own angle (Y2 with the Classy wheel firmware, [WheelProc.ANGLE], tools/y2_wheel): 0..199
- * clockwise for each turn, finer than the pad mask, on the same grid as the pads (angle = pad × 200 / pads).
- * [PadWheel] then counts in [POSITIONS] fine positions a turn: 3 for each angle step, 20 for each position of the mask
- * (Y2).
+ * Where the thumb is, from the pad signals (Y2 with the Classy wheel firmware, [WheelProc.ANGLE], tools/y2_wheel: the
+ * centre of 5 pads): 0..599 clockwise for each turn, finer than the pad mask, on the same grid as the pads (angle =
+ * pad × 600 / pads). [PadWheel] then counts in [POSITIONS] positions a turn: 1 for each angle step, 20 for each position
+ * of the mask (Y2).
  */
 object PadAngle {
-    const val STEPS = 200
+    const val STEPS = 600
     const val POSITIONS = 600
 
     /** The fine position (0 at 12 o'clock, as [PadDecoder]) of [angle], or [PadDecoder.NONE] with no thumb (-1). */

@@ -4,13 +4,15 @@ The Y2 kernel's `/proc/tpd_testAdcCh` gives the mask of the 15 touch pads under 
 The wheel controller also computes a finer angle, 200 steps a turn (1.8°), but the stock firmware uses it only for its
 step keys and gives it to no one. These two kernel modules give it to the app. They are in the Y2 app's assets
 (`app/src/y2/assets/wheel/`, with `boot.sh`, the boot block). The Y2 ROM (`scripts/build-rom.sh y2`) installs them and
-adds `boot.sh` to `/system/etc/install-recovery.sh`, which loads them at each boot; on a player that got Classy by an app
-update, migration 22 (`Migration022WheelModules`, root) does the same and runs `boot.sh` once.
+`boot.sh` as `/system/etc/classy_wheel.sh`, which `/system/etc/install-recovery.sh` runs at each boot (one line); on a player that got Classy by an app
+update, the app (`WheelModules`, at each start, with root) does the same and runs the script once; it also brings a new
+version of a module or of the script with a later app update. A new firmware patch takes a new marker (reg 9) in the
+flasher, the loader module and `boot.sh`, so the script puts it in once.
 
 | File | What it does |
 |---|---|
 | `y2_wheelangle.c` → `y2_wheelangle.ko` | Adds `/proc/tpd_wheelAngle` (0444) only when the controller has the Classy wheel firmware (reg 9 = 0xa6) at load time: read = the angle `0`–`199` (clockwise), or `-1` with no thumb. Also `/proc/tpd_y2_regs` (root): regs 0–15. It uses the stock driver's `tpd_read_byte` (I²C 0-0051). |
-| `y2_wheelfw.c` → `y2_wheelfw.ko` | One shot (the init always returns -EAGAIN). Puts the Classy wheel firmware into the controller with the stock kernel's own update functions (`spt511x_*`, programming port 0-0060). `mode=probe` writes nothing; `install` (the boot script uses it), `trial` (the next boot puts the stock firmware back) and `stock`. |
+| `y2_wheelfw.c` → `y2_wheelfw.ko` | One shot (the init always returns -EAGAIN). Puts the Classy wheel firmware into the controller with the stock kernel's own update functions (`spt511x_*`, programming port 0-0060). `mode=probe` writes nothing; `install` (the boot script uses it), `trial` (the next boot puts the stock firmware back; where `/system/etc/classy_wheel.sh` is installed, it then puts the Classy firmware in again: remove it first for a lasting return to stock) and `stock`. |
 
 ## The Classy wheel firmware
 
@@ -57,4 +59,5 @@ adb shell 'insmod /data/local/tmp/y2_wheelangle.ko; cat /proc/tpd_y2_regs; cat /
 
 The screen must be on (with the screen off the controller sleeps, and each read gives 0xff). Back to stock:
 `am force-stop com.themoon.y1`, `rmmod y2_wheelangle`, `insmod y2_wheelfw.ko mode=stock`, then remove the two modules
-from `/system/lib/modules`.
+from `/system/lib/modules`. Also remove `/system/etc/classy_wheel.sh`. Note: the app
+(`WheelModules`) installs all of it again at its next start.

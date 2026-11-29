@@ -19,8 +19,8 @@ object WheelProc {
     val TEST_MODE = File("/proc/tpd_testAdcCh")
 
     /**
-     * The controller's own angle (Y2 with the Classy wheel firmware, y2_wheelangle.ko, tools/y2_wheel): 0..199
-     * ([PadAngle]), or -1 with no thumb. Only in the test mode.
+     * Where the thumb is, from the pad signals (Y2 with the Classy wheel firmware, y2_wheelangle.ko, tools/y2_wheel):
+     * 0..599 ([PadAngle]), or -1 with no thumb. Only in the test mode.
      */
     val ANGLE = File("/proc/tpd_wheelAngle")
 
@@ -120,11 +120,10 @@ class PadSource private constructor(val useAngle: Boolean) : Closeable {
 
     companion object {
         /**
-         * With the angle: the followed position stays this many positions behind the thumb (5.4°). A still thumb
-         * changes the angle by 1 step (3); at the edge between two pads the angle can jump 6–8 steps, but a jump back and
-         * forth moves no row (each reversal counts the row again).
+         * With the angle: the followed position stays this many positions behind the thumb (1.8°). A still thumb changes
+         * the angle by 1–2 steps (measured on a Y2).
          */
-        const val ANGLE_DEAD_POSITIONS = 9
+        const val ANGLE_DEAD_POSITIONS = 3
 
         /** The angle when this player has it, else the pad mask. */
         fun open(): PadSource = PadSource(WheelProc.ANGLE.exists())

@@ -56,7 +56,7 @@ static const u8 read_helper[] = {
 	0xe6,			/* 0f0c MOV A,@R0 */
 	0x80, 0x24,		/* 0f0d SJMP 0f33 */
 	0x70, 0x04,		/* 0f0f JNZ 0f15 */
-	0x74, 0xa6,		/* 0f11 MOV A,#a6          reg 9: marker */
+	0x74, 0xa6,		/* 0f11 MOV A,#a6          reg 9: marker of this version (y2_wheelangle.c, boot.sh) */
 	0x80, 0x1e,		/* 0f13 SJMP 0f33 */
 	0x14,			/* 0f15 DEC A */
 	0x70, 0x04,		/* 0f16 JNZ 0f1c */

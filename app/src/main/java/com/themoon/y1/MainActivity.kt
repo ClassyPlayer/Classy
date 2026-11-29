@@ -1103,6 +1103,10 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 val mgr = com.themoon.y1.migrations.MigrationManager.getInstance(applicationContext)
                 val count = mgr.applyPendingMigrations()
                 com.themoon.y1.migrations.Migration003MigrateVideoDirectories.updateSyncLedgerPaths()
+                // Not a migration: a new module version must also arrive with a later app update
+                if (com.themoon.y1.managers.WheelModules.ensure(applicationContext)) {
+                    runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                }
                 if (count > 0 && mgr.migrationContext?.isMediaRescanRequested == true) {
                     runOnUiThread {
                         scanVideos()

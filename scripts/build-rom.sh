@@ -50,7 +50,7 @@ BOOT_ANIMATION_SHA256="409d4708d60db5b438cc3a042980e901236328cc118f32f08f9338553
 # tools/wheel_kmod/build.sh into app/src/<flavor>/assets/wheel
 Y1_TESTADC_SHA256="d28b74087240acddfeca38d5a761830ab63fd896a4ec5f226d19b9a4f5f872c3"
 Y1_WHEELFW_SHA256="cc7b974ea201fa0177bfe61915099aaa944105e4d81afe2ffcd584e620ff0031"
-Y2_WHEELANGLE_SHA256="27e098086db62174ba85bfaa4cede71c21cccf3ad86e5ae7677b99790b3b7964"
+Y2_WHEELANGLE_SHA256="857468dc99b363f82f1dd0e26db8c30302d57da6d287c5d5661c8868cf714bfa"
 Y2_WHEELFW_SHA256="410c35dc33beb3b5ae5d82ebdd674e3366c684556d3e6e6ba9ca56d63106ef8c"
 
 usage() {
@@ -213,6 +213,9 @@ sha256_of() {
         shasum -a 256 "$1" | awk '{ print $1 }'
     fi
 }
+
+# The line of install-recovery.sh that runs the wheel boot script (WheelModules.HOOK in the app: the same text)
+WHEEL_HOOK='[ -f /system/etc/classy_wheel.sh ] && sh /system/etc/classy_wheel.sh'
 
 # The app flavor of ROM type $1 (y1 or y2): its assets have the wheel modules and their boot block (app/src/<flavor>/assets/wheel)
 wheel_flavor() {
@@ -400,14 +403,14 @@ audit_rom_contents() {
     fi
 
     # The wheel modules: install-recovery.sh loads them at each boot (tools/y1_wheel, tools/y2_wheel)
-    local wheel_entry wheel_module wheel_ok=1 wheel_loaded=""
+    local wheel_entry wheel_module wheel_ok=1
     for wheel_entry in $(wheel_modules "$rom_type"); do
         wheel_module="${wheel_entry%%:*}"
-        wheel_loaded="${wheel_loaded:-$wheel_module}"
         [ "$(sha256_of "$sys_mount/lib/modules/$wheel_module" 2>/dev/null)" = "${wheel_entry#*:}" ] || wheel_ok=0
     done
-    if [ "$wheel_ok" != 1 ] || ! grep -q "$wheel_loaded" "$sys_mount/etc/install-recovery.sh"; then
-        echo "audit fail: the wheel modules are not in /system/lib/modules or not loaded by install-recovery.sh" >&2
+    cmp -s "$sys_mount/etc/classy_wheel.sh" "$REPO_ROOT/app/src/$(wheel_flavor "$rom_type")/assets/wheel/boot.sh" || wheel_ok=0
+    if [ "$wheel_ok" != 1 ] || ! grep -qxF "$WHEEL_HOOK" "$sys_mount/etc/install-recovery.sh"; then
+        echo "audit fail: the wheel modules or /system/etc/classy_wheel.sh are not the app's, or install-recovery.sh does not run it" >&2
         errors=$((errors + 1))
     fi
 
@@ -720,8 +723,11 @@ if [ ! -f /data/local/.ui_settings_v1 ]; then
     ) &
 fi
 EOF
-# The wheel modules at each boot: the block of this player (the same file the app's migration adds on OTA players)
-sudo tee -a "$MOUNT_SYS/etc/install-recovery.sh" > /dev/null < "$REPO_ROOT/app/src/$(wheel_flavor "$TYPE")/assets/wheel/boot.sh"
+# The wheel modules at each boot: the boot script of this player (as the app's WheelModules installs it on OTA players)
+sudo cp -f "$wheel_assets/boot.sh" "$MOUNT_SYS/etc/classy_wheel.sh"
+sudo chmod 644 "$MOUNT_SYS/etc/classy_wheel.sh"
+sudo chown root:root "$MOUNT_SYS/etc/classy_wheel.sh"
+printf '\n# The wheel modules of Classy (tools/y1_wheel, tools/y2_wheel)\n%s\n' "$WHEEL_HOOK" | sudo tee -a "$MOUNT_SYS/etc/install-recovery.sh" > /dev/null
 sudo chmod 755 "$MOUNT_SYS/etc/install-recovery.sh"
 sudo chown root:root "$MOUNT_SYS/etc/install-recovery.sh"
 

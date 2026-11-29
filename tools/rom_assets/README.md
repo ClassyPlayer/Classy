@@ -82,5 +82,5 @@ When rebuilding `rom.zip`, use `logo_classy.bin` in place of `logo.bin` from the
 ## Wheel kernel modules (Y1 pads, Y2 angle)
 
 They are not here: they are in the app's assets (`app/src/y1/assets/wheel/`, `app/src/y2/assets/wheel/`), so that the
-ROM build and the app's migration 22 use the same files. See [`tools/y1_wheel`](../y1_wheel) and
+ROM build and the app (`WheelModules`) use the same files. See [`tools/y1_wheel`](../y1_wheel) and
 [`tools/y2_wheel`](../y2_wheel).

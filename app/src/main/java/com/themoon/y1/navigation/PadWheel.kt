@@ -45,7 +45,7 @@ import kotlin.math.abs
  * - Off with the screen off, in the app's own screen-off, outside the app, and during a game (the game owns the test mode).
  *
  * On a Y2 with the Classy wheel firmware (tools/y2_wheel), the poll reads the controller's own angle
- * ([WheelProc.ANGLE], [PadAngle]: 200 steps a turn) instead of the mask, and counts in 600 fine positions a turn
+ * ([WheelProc.ANGLE], [PadAngle]: 600 steps a turn) instead of the mask, and counts in 600 fine positions a turn
  * (20 for each mask position): the rows need the same turn as before, but each row starts and ends at a finer place, and
  * a reversal needs less travel. The test mode stays on (the firmware computes the angle in it, and it stops the steps).
  */
@@ -198,6 +198,14 @@ object PadWheel {
     }
 
     private val rearmLater = Runnable { if (thread != null) arm() }
+
+    /** The wheel's files in /proc changed (new modules): read them again now, not only after the next screen-on. */
+    fun reopen() {
+        if (thread == null) return
+        stop(write = false)
+        main.removeCallbacks(tick)
+        main.post(tick)
+    }
 
     private fun arm() {
         lastArmMs = SystemClock.uptimeMillis()

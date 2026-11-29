@@ -1,9 +1,11 @@
 
-# Added to the end of /system/etc/install-recovery.sh (init runs it as root at each boot) by scripts/build-rom.sh, and by
-# the app's migration 22 on players that got Classy by an app update (Migration022WheelModules), which also runs it once.
-# Keep it idempotent: it can run again while the modules are loaded.
+# /system/etc/classy_wheel.sh: /system/etc/install-recovery.sh runs it (as root, at each boot) from one line. Installed
+# by scripts/build-rom.sh, and by the app (WheelModules, at each app start: also on players that got Classy by an app
+# update, and when this file changes), which also runs it once. Keep it idempotent: it can run again while the modules
+# are loaded. Reg 9 is the marker of this version of the Classy wheel firmware (a6): a new firmware patch takes a
+# new marker in y2_wheelfw.c and y2_wheelangle.c and here, so that this script puts the new firmware in once.
 # Y2: the wheel angle, for Wheel Mode (Smooth, Quick). y2_wheelangle.ko adds /proc/tpd_wheelAngle (the controller's own
-# angle, 200 steps a turn) only with the Classy wheel firmware (reg 9 = 0xa6): when the wheel controller answers
+# angle: the centre of 5 pads, 600 steps a turn) only with the Classy wheel firmware (reg 9 = 0xa6): when the wheel controller answers
 # (reg 0 = 0xaa) with another firmware, y2_wheelfw.ko puts it in, one time, and y2_wheelangle.ko loads again
 # (tools/y2_wheel/README.md). Without it, the app uses the pad mask of /proc/tpd_testAdcCh.
 if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_wheelangle.ko ]; then

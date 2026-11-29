@@ -53,7 +53,7 @@ class WheelTestView(context: Context) : View(context) {
     private var reads = 0
 
     /**
-     * The fine angle of the touch from the wheel chip (the Y2 with the Classy wheel firmware gives 200 steps a turn, read
+     * The fine angle of the touch from the wheel chip (the Y2 with the Classy wheel firmware gives 600 steps a turn, read
      * from /proc/tpd_wheelAngle at each poll), or null when there is none.
      *
      * Unit: turns, in [0, 1) (a value out of it is wrapped). Zero and direction are the same as for the pad position:
@@ -473,7 +473,7 @@ class WheelTestView(context: Context) : View(context) {
         const val STATS_GAP_DP = 10f
         /** The centre of the touched pads (the open circle on the ring; 30 positions a turn on the Y2). */
         const val PAD_CENTRE = "Pad centre"
-        /** The wheel chip's own angle (the orange mark; Y2 with the Classy wheel firmware, 200 steps a turn). */
+        /** The wheel chip's own angle (the orange mark; Y2 with the Classy wheel firmware, 600 steps a turn). */
         const val CHIP_ANGLE = "Chip angle"
         const val PAD_GAP_DP = 4f
         const val GLYPH_DP = 9f

@@ -135,21 +135,21 @@ class PadTrackTest {
 
     @Test
     fun angleToFinePositions() {
-        // The even grid on the controller's angle (pad × 200 / 15): Menu 50, Next 100, Play/Pause 150, Previous 200 (0)
-        assertEquals(0, PadAngle.position(50))
-        assertEquals(150, PadAngle.position(100))
-        assertEquals(300, PadAngle.position(150))
+        // The even grid (pad × 600 / 15): Menu 150 (pad 3.75), Next 300, Play/Pause 450, Previous 600 (0)
+        assertEquals(0, PadAngle.position(150))
+        assertEquals(150, PadAngle.position(300))
+        assertEquals(300, PadAngle.position(450))
         assertEquals(450, PadAngle.position(0))
-        assertEquals(447, PadAngle.position(199))
-        // Each step moves 3 fine positions clockwise, round the whole turn
+        assertEquals(449, PadAngle.position(599))
+        // Each step moves 1 position clockwise, round the whole turn
         for (a in 0 until PadAngle.STEPS) {
             val d = WheelPads.shortest(PadAngle.position(a), PadAngle.position((a + 1) % PadAngle.STEPS), PadAngle.POSITIONS)
-            assertEquals("$a", 3, d)
+            assertEquals("$a", 1, d)
         }
         // No thumb, or a value out of range
         assertEquals(PadDecoder.NONE, PadAngle.position(-1))
-        assertEquals(PadDecoder.NONE, PadAngle.position(200))
-        assertEquals(PadDecoder.NONE, PadAngle.position(255))
+        assertEquals(PadDecoder.NONE, PadAngle.position(600))
+        assertEquals(PadDecoder.NONE, PadAngle.position(1000))
     }
 
     @Test
@@ -220,14 +220,14 @@ class PadTrackTest {
 
     @Test
     fun theAngleFollowerHasItsOwnDeadBand() {
-        // The games and the menus get the same follower from PadSource: with the angle, 600 a turn and 9 behind
+        // The games and the menus get the same follower from PadSource: with the angle, 600 a turn and 3 behind
         val f = PadSource.follower(useAngle = true)
         assertEquals(PadAngle.POSITIONS, f.positionsPerTurn)
-        assertEquals(PadFollower.TOUCH, f.read(PadAngle.position(60), 0))
-        // A rock of 3 angle steps (9 positions) moves nothing; one step more moves 3
-        assertEquals(PadFollower.IDLE, f.read(PadAngle.position(63), 4))
-        assertEquals(PadFollower.MOVE, f.read(PadAngle.position(64), 8))
-        assertEquals(3, f.step)
+        assertEquals(PadFollower.TOUCH, f.read(PadAngle.position(160), 0))
+        // A rock of 3 steps moves nothing; one step more moves 1
+        assertEquals(PadFollower.IDLE, f.read(PadAngle.position(163), 4))
+        assertEquals(PadFollower.MOVE, f.read(PadAngle.position(164), 8))
+        assertEquals(1, f.step)
         assertEquals(PadDecoder.POSITIONS, PadSource.follower(useAngle = false).positionsPerTurn)
     }
 }
