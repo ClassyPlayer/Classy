@@ -197,6 +197,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The Innioasis Updater CE names: rom_y2.zip (Y2), rom.zip (Y1 Type A), rom_type_b.zip (Y1 Type B)
         include:
           - type: y2
             name: "Y2"
@@ -204,11 +205,11 @@ jobs:
             artifact: rom-y2
           - type: a
             name: "Y1 Type A"
-            filename: rom_y1_type_a.zip
+            filename: rom.zip
             artifact: rom-y1-type-a
           - type: b
             name: "Y1 Type B"
-            filename: rom_y1_type_b.zip
+            filename: rom_type_b.zip
             artifact: rom-y1-type-b
     steps:
       - name: Checkout repository
@@ -295,8 +296,8 @@ jobs:
           | **`${{ needs.build-apk.outputs.apk_name_y1 }}`** | **Innioasis Y1** (Android 4.2) | Standalone launcher APK (sideload or install) |
           | **`update.json`** / **`update-y1.json`** | Y2 / Y1 | OTA update metadata for in-app updater |
           | **`rom_y2.zip`** | **Innioasis Y2** (MT6582) | Complete flashable ROM with dual-storage, watchdog & clickwheel keylayout |
-          | **`rom_y1_type_a.zip`** | **Innioasis Y1** (Type A) | Flashable ROM for Y1 players with original firmware **2.0.0 or higher** |
-          | **`rom_y1_type_b.zip`** | **Innioasis Y1** (Type B) | Flashable ROM for Y1 players with original firmware **below 2.0.0** |
+          | **`rom.zip`** | **Innioasis Y1** (Type A) | Flashable ROM for Y1 players with original firmware **2.0.0 or higher** |
+          | **`rom_type_b.zip`** | **Innioasis Y1** (Type B) | Flashable ROM for Y1 players with original firmware **below 2.0.0** |
           | **`SHA256SUMS.txt`** | All Files | SHA-256 integrity checksums |
 
           #### ⚡ Flashing Instructions (SP Flash Tool)
