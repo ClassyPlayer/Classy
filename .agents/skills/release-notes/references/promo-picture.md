@@ -57,7 +57,8 @@ python3 .agents/skills/release-notes/scripts/render_promo.py <work>/promo.json <
 
 `--device y2-black` (or another device) overrides the JSON. The script needs Python 3, Google Chrome or Chromium
 (set `CHROME=/path/to/chrome` if it does not find it) and the Internet for the fonts (Google Fonts: EB Garamond and
-Inter).
+Inter). It renders until two renders are the same (at most three), because headless Chrome can leave an area unpainted
+in one render; a good render is the same each time.
 
 - Exit 0: PNG written and the layout check is OK.
 - Exit 2: PNG written, but a text is too long or the left column is too tall. Fix the JSON from the message and render

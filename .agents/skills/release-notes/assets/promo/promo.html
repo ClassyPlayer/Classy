@@ -42,21 +42,29 @@ window.PROMO = /*PROMO_DATA*/null/*END_PROMO_DATA*/;
   // Device drawings in "device units" (front face 600 units wide).
   // Measured from the Innioasis product shapes: screens are 4:3 (480x360 pixels on both players).
   const MODELS = {
-    y1: { w: 600, h: 964, r: 70,
-          bezel: { x: 38, y: 35, w: 524, h: 410, r: 14 },
-          screen: { x: 62, y: 59, w: 476, h: 357 },
+    // rim: the raised edge round the front face (its corners follow the outer corners)
+    // Y1: from a product photo (body 932 px = 600 units): rim to its groove 8, bezel 39/36 from the edge, screen 63/61
+    // with corners of 6. Case corner 62 (the photo: 71; a little less looks right), and the bezel corner in proportion
+    // to it (26/405 = 62/964)
+    y1: { w: 600, h: 964, r: 62, rim: 8,
+          bezel: { x: 39, y: 36, w: 522, h: 405, r: 26 },
+          screen: { x: 63, y: 61, w: 474, h: 355.5, r: 6 },
           wheel: { cx: 300, cy: 701, R: 176, r: 73 }, side: null },
-    y2: { w: 600, h: 1010, r: 42,
-          bezel: { x: 36, y: 34, w: 528, h: 412, r: 12 },
-          screen: { x: 57, y: 56, w: 486, h: 364.5 },
-          wheel: { cx: 300, cy: 726, R: 194, r: 65 },
-          // Side face seen at the left (Y2 has Power and volume keys there).
-          side: { dx: 64, buttons: [[120, 258], [372, 446]] } }
+    // Y2: the same rules (bezel corner in proportion to the case corner: 23/412 = 56/1010)
+    y2: { w: 600, h: 1010, r: 56, rim: 8,
+          bezel: { x: 36, y: 34, w: 528, h: 412, r: 23 },
+          screen: { x: 57, y: 56, w: 486, h: 364.5, r: 6 },
+          wheel: { cx: 300, cy: 726, R: 194, r: 65 }, side: null }
   };
   const COLOURS = {
-    black:  { body: ['#626366', '#4a4b4e', '#3a3b3d'], edge: 'rgba(255,255,255,.22)', side: ['#3d3e41', '#2a2b2d'],
+    black:  { body: ['#535457', '#45464a', '#37383b'], edge: 'rgba(255,255,255,.22)', side: ['#3d3e41', '#2a2b2d'],
+              // The edge from outside in (as on a photo of the Y1, all four sides alike): the rear shell's rounded edge,
+              // bright, then darker toward the seam with the front part; the front part's thin bright lip, a dark groove,
+              // then the face. [place 0..1 across the rim, grey]
+              rim: [[0, 104], [.1, 90], [.3, 66], [.5, 50], [.66, 40], [.76, 34], [.84, 116], [.9, 94], [.95, 34], [1, 46]],
               ring: ['#2c2d30', '#242527'], icon: '#a7a9ad', btn: ['#5d5e61', '#46474a'], key: '#55565a' },
     silver: { body: ['#e4e6e9', '#c9ccd0', '#aeb2b7'], edge: 'rgba(255,255,255,.75)', side: ['#b9bdc2', '#9a9ea4'],
+              rim: [[0, 255], [.1, 246], [.3, 226], [.5, 206], [.66, 190], [.76, 176], [.84, 255], [.9, 238], [.95, 160], [1, 180]],
               ring: ['#fbfbfc', '#eceef0'], icon: '#74787e', btn: ['#dadde0', '#bfc3c8'], key: '#a3a7ad' }
   };
 
@@ -64,12 +72,45 @@ window.PROMO = /*PROMO_DATA*/null/*END_PROMO_DATA*/;
   const accentText = s => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');       // *Y1* -> accent colour
   const boldText = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');          // **file.zip** -> bold
 
+  // The case edge: concentric rounded outlines from the outer edge to the face, the same all round (an even bevel),
+  // with the grey of each from the colour's rim profile.
+  function rimBevel(m, c) {
+    const grey = t => {
+      const st = c.rim;
+      for (let i = 1; i < st.length; i++) if (t <= st[i][0]) {
+        const [t0, g0] = st[i - 1], [t1, g1] = st[i];
+        return g0 + (g1 - g0) * (t - t0) / (t1 - t0);
+      }
+      return st[st.length - 1][1];
+    };
+    const rgb = g => `rgb(${Math.round(g)},${Math.round(g + 1)},${Math.round(g + 4)})`;
+    const steps = 30, out = [];
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps, inset = t * m.rim;
+      out.push(`<rect x="${inset}" y="${inset}" width="${m.w - 2 * inset}" height="${m.h - 2 * inset}" rx="${m.r - inset}" fill="none" stroke="${rgb(grey(t))}" stroke-width="${m.rim / steps + 0.3}"/>`);
+    }
+    return `<rect width="${m.w}" height="${m.h}" rx="${m.r}" fill="${rgb(grey(0))}"/>` + out.join('');
+  }
+
+  // The face (the front shell) is darker next to the rim and lighter inward, over 24 units: a soft inner shadow.
+  function faceShade(m) {
+    const width = 24, steps = 24, out = [];
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps, inset = m.rim + t * width;
+      out.push(`<rect x="${inset}" y="${inset}" width="${m.w - 2 * inset}" height="${m.h - 2 * inset}" rx="${m.r - inset}" fill="none" stroke="#000" stroke-opacity="${(0.3 * (1 - t) * (1 - t)).toFixed(3)}" stroke-width="${width / steps + 0.3}"/>`);
+    }
+    return out.join('');
+  }
+
   function deviceSvg(model, colour, screenUrl) {
     const m = MODELS[model], c = COLOURS[colour];
     const { bezel: b, screen: s, wheel: w } = m;
     const sideW = m.side ? m.side.dx : 0;
     const vb = `${-sideW - 8} -4 ${m.w + sideW + 12} ${m.h + 8}`;
-    const ic = c.icon, k = w.R * 0.64, sc = w.R / 176 * 1.45;   // icon distance and scale (as on the real wheel)
+    // Each icon's optical centre (the centre of its ink, measured on the shapes below: not the centre of its box, which
+    // makes a triangle or a mixed icon look off centre) sits on the middle line of the ring band.
+    // The eye puts an icon a little further out than its ink centre (the ring's outer edge is longer): 4 units in.
+    const ic = c.icon, k = (w.R + w.r) / 2 - 4, sc = w.R / 176 * 1.2;
     let side = '';
     if (m.side) {
       const keys = m.side.buttons.map(([y0, y1]) =>
@@ -85,8 +126,10 @@ window.PROMO = /*PROMO_DATA*/null/*END_PROMO_DATA*/;
     <stop offset="0" stop-color="${c.body[0]}"/><stop offset=".45" stop-color="${c.body[1]}"/><stop offset="1" stop-color="${c.body[2]}"/></linearGradient>
   <linearGradient id="gSide" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="${c.side[1]}"/><stop offset=".5" stop-color="${c.side[0]}"/><stop offset="1" stop-color="${c.side[1]}"/></linearGradient>
+  <linearGradient id="gRim" x1="0" y1="0" x2="0.35" y2="1">
+    <stop offset="0" stop-color="${c.rim[0]}"/><stop offset=".5" stop-color="${c.rim[1]}"/><stop offset="1" stop-color="${c.rim[2]}"/></linearGradient>
   <radialGradient id="gSheen" cx=".22" cy=".08" r=".9">
-    <stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
   <linearGradient id="gRing" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="${c.ring[0]}"/><stop offset="1" stop-color="${c.ring[1]}"/></linearGradient>
   <linearGradient id="gBtn" x1="0" y1="0" x2="0.4" y2="1">
@@ -99,36 +142,37 @@ window.PROMO = /*PROMO_DATA*/null/*END_PROMO_DATA*/;
     <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/>
     <feColorMatrix in="n" type="matrix" values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .07 0"/>
     <feComposite in2="SourceGraphic" operator="in"/></filter>
-  <clipPath id="cScreen"><rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="3"/></clipPath>
+  <clipPath id="cScreen"><rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r}"/></clipPath>
 </defs>
 ${side}
-<rect width="${m.w}" height="${m.h}" rx="${m.r}" fill="url(#gBody)"/>
-<rect width="${m.w}" height="${m.h}" rx="${m.r}" fill="#000" filter="url(#fGrain)"/>
-<rect width="${m.w}" height="${m.h}" rx="${m.r}" fill="url(#gSheen)"/>
-<rect x="1.5" y="1.5" width="${m.w - 3}" height="${m.h - 3}" rx="${m.r - 1.5}" fill="none" stroke="${c.edge}" stroke-width="2.5"/>
-<rect x="5" y="5" width="${m.w - 10}" height="${m.h - 10}" rx="${m.r - 5}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2"/>
+${rimBevel(m, c)}
+<rect x="${m.rim}" y="${m.rim}" width="${m.w - 2 * m.rim}" height="${m.h - 2 * m.rim}" rx="${m.r - m.rim}" fill="url(#gBody)"/>
+<rect x="${m.rim}" y="${m.rim}" width="${m.w - 2 * m.rim}" height="${m.h - 2 * m.rim}" rx="${m.r - m.rim}" fill="#000" filter="url(#fGrain)"/>
+<rect x="${m.rim}" y="${m.rim}" width="${m.w - 2 * m.rim}" height="${m.h - 2 * m.rim}" rx="${m.r - m.rim}" fill="url(#gSheen)"/>
+${faceShade(m)}
+
 <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.r}" fill="url(#gBezel)"/>
 <rect x="${b.x + .75}" y="${b.y + .75}" width="${b.w - 1.5}" height="${b.h - 1.5}" rx="${b.r}" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="1.5"/>
-<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" fill="#000"/>
+<rect x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r}" fill="#000"/>
 <image href="${screenUrl}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" preserveAspectRatio="none" clip-path="url(#cScreen)" style="image-rendering:auto"/>
 <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.r}" fill="url(#gGlass)"/>
 <circle cx="${w.cx}" cy="${w.cy}" r="${w.R + 1.5}" fill="#000" fill-opacity=".22"/>
 <circle cx="${w.cx}" cy="${w.cy}" r="${w.R}" fill="url(#gRing)"/>
 <circle cx="${w.cx}" cy="${w.cy}" r="${w.R - 1}" fill="none" stroke="#fff" stroke-opacity=".06" stroke-width="2"/>
 <g fill="${ic}" stroke="${ic}" stroke-linecap="round" stroke-linejoin="round">
-  <g transform="translate(${w.cx},${w.cy - k}) scale(${sc}) translate(-27,-11)" fill="none" stroke-width="2.6">
+  <g transform="translate(${w.cx},${w.cy - k}) scale(${sc}) translate(-31.8,-11.4)" fill="none" stroke-width="2.6">
     <path d="M8 2.5 L3 7.5 L8 12.5 M3 7.5 H14.5 A6.25 6.25 0 0 1 14.5 20 H6"/>
     <path d="M22 21 L29 1"/>
     <circle cx="38.5" cy="6" r="3.6"/><path d="M49.5 1.4 L54.1 6 L49.5 10.6 L44.9 6 Z"/>
     <rect x="34.9" y="12.4" width="7.2" height="7.2" rx="1.4"/><rect x="45.9" y="12.4" width="7.2" height="7.2" rx="1.4"/>
   </g>
-  <g transform="translate(${w.cx - k},${w.cy}) scale(${sc}) translate(-17,-8)" stroke="none">
+  <g transform="translate(${w.cx - k},${w.cy}) scale(${sc}) translate(-16.5,-8)" stroke="none">
     <rect x="0" y="0" width="3.6" height="16" rx=".8"/><path d="M18 0 L4.5 8 L18 16 Z M32 0 L18.5 8 L32 16 Z"/>
   </g>
-  <g transform="translate(${w.cx + k},${w.cy}) scale(${sc}) translate(-15,-8)" stroke="none">
+  <g transform="translate(${w.cx + k},${w.cy}) scale(${sc}) translate(-15.4,-8)" stroke="none">
     <path d="M0 0 L13.5 8 L0 16 Z M14 0 L27.5 8 L14 16 Z"/><rect x="28.4" y="0" width="3.6" height="16" rx=".8"/>
   </g>
-  <g transform="translate(${w.cx},${w.cy + k}) scale(${sc}) translate(-27,-9)">
+  <g transform="translate(${w.cx},${w.cy + k}) scale(${sc}) translate(-29.5,-9)">
     <path d="M0 1 L12 9 L0 17 Z" stroke="none"/><rect x="14.5" y="1" width="3.4" height="16" rx=".6" stroke="none"/><rect x="20.5" y="1" width="3.4" height="16" rx=".6" stroke="none"/>
     <path d="M29 19 L36 -1" fill="none" stroke-width="2.6"/><rect x="40" y="2" width="14" height="14" rx="1" stroke="none"/>
   </g>

@@ -101,11 +101,21 @@ def main():
         match = re.search(r'data-check="([^"]*)"', dom)
         check = html.unescape(match.group(1)) if match else "the page did not finish the check (fonts or screenshot not loaded?)"
 
-        if out.exists():
-            out.unlink()
-        shot = run_chrome(chrome, profile, f"--screenshot={out}", url)
-        if not out.exists():
-            sys.exit(f"Chrome wrote no PNG.\n{shot.stderr[-2000:]}")
+        # Headless Chrome can leave an area unpainted in one render (seen as dark blocks). A good render is the same
+        # each time: render until two agree (at most three), and keep that one.
+        shots = []
+        for i in range(3):
+            path = Path(tmp) / f"shot{i}.png"
+            shot = run_chrome(chrome, profile, f"--screenshot={path}", url)
+            if not path.exists():
+                sys.exit(f"Chrome wrote no PNG.\n{shot.stderr[-2000:]}")
+            data_png = path.read_bytes()
+            if data_png in shots:
+                break
+            shots.append(data_png)
+        else:
+            sys.exit("Three renders were all different (Chrome left areas unpainted): render again.")
+        out.write_bytes(data_png)
 
     size = png_size(out)
     if size != (WIDTH, HEIGHT):
