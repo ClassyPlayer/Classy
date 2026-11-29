@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tips</title>
+<meta name="description" content="Controls of the iPod classic-style player on the Innioasis Y2 and Y1 that are easy to miss: holds, double clicks and wheel settings.">
+<link rel="icon" href="media/y2-icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="media/favicon-32.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500&display=swap">
+<script>
+  /* The product name and the links: the same as in index.html. */
+  const SITE = {
+    name: "Classy",
+    repo: "https://github.com/ClassyPlayer/Classy",
+    download: "https://github.com/ClassyPlayer/Classy/releases/latest",
+  };
+  document.title = SITE.name + " — " + document.title;
+  try {
+    const t = localStorage.getItem("theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<style>
+/* The tokens, top bar, sidebar and sections of index.html and docs.html: change them in all pages. */
+:root {
+  --ic-body: #d5d8dd; --ic-line: #55585e; --ic-glass: #1d1d1f; --ic-wheel: #ffffff;
+  --bg: #f5f5f7; --bg-alt: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7;
+  --accent: #2f8ede; --accent-hi: #5ab0f1; --accent-text: #1a6fc0;
+  --card: #ffffff; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.10);
+  --code-bg: #ebebef; --radius: 16px;
+  --side-bg: #ffffff; --side-head-top: #f4f4f6; --side-head-bot: #d6d7dc; --side-text: #1d1d1f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000; --bg-alt: #111113; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --accent-text: #5ab0f1;
+    --card: #1c1c1e; --shadow: 0 1px 2px rgba(0,0,0,.5), 0 8px 28px rgba(0,0,0,.6); --code-bg: #1c1c1e;
+    --side-bg: #0b0b0c; --side-head-top: #3a3a3d; --side-head-bot: #1f1f21; --side-text: #f5f5f7; --badge: #ffb340; --ic-body: #55585e; --ic-line: #c7c9ce; --ic-glass: #000; --ic-wheel: #1d1d1f;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000; --bg-alt: #111113; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --accent-text: #5ab0f1;
+  --card: #1c1c1e; --shadow: 0 1px 2px rgba(0,0,0,.5), 0 8px 28px rgba(0,0,0,.6); --code-bg: #1c1c1e;
+  --side-bg: #0b0b0c; --side-head-top: #3a3a3d; --side-head-bot: #1f1f21; --side-text: #f5f5f7; --badge: #ffb340; --ic-body: #55585e; --ic-line: #c7c9ce; --ic-glass: #000; --ic-wheel: #1d1d1f;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; overflow-wrap: break-word; }
+a { color: var(--accent-text); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font: .88em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-bg); padding: .1em .35em; border-radius: 5px; }
+pre { max-width: 100%; background: var(--code-bg); padding: 14px 16px; border-radius: 12px; overflow-x: auto; overflow-wrap: normal; font: 14px/1.5 ui-monospace, "SF Mono", Menlo, monospace; margin: 12px 0 16px; }
+pre code { background: none; padding: 0; font: inherit; }
+
+/* Top bar */
+.nav { position: sticky; top: 0; z-index: 20; height: 52px; background: var(--bg); background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px); border-bottom: 1px solid var(--line); }
+.nav-in { display: flex; align-items: center; gap: 16px; height: 100%; padding: 0 24px; max-width: 1360px; margin: 0 auto; }
+.brand { font-weight: 700; font-size: 19px; color: var(--text); display: flex; align-items: center; gap: 8px; letter-spacing: -.01em; }
+.brand:hover { text-decoration: none; }
+.y2-icon { height: 28px; width: auto; flex: none; }
+.y2-icon .ib { fill: var(--ic-body); stroke: var(--ic-line); stroke-width: 18; }
+.y2-icon .ig { fill: var(--ic-glass); }
+.y2-icon .iw { fill: var(--ic-wheel); stroke: var(--ic-line); stroke-width: 14; }
+.y2-icon .ic { fill: var(--ic-body); stroke: var(--ic-line); stroke-width: 12; }
+.nav-pages { display: flex; align-items: center; gap: 16px; padding-left: 16px; border-left: 1px solid var(--line); height: 20px; font-size: 14px; }
+.nav-pages a { color: var(--muted); }
+.nav-pages a:hover { color: var(--text); text-decoration: none; }
+.nav-pages a[aria-current="page"] { color: var(--text); font-weight: 600; }
+.nav-r { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; }
+.nav-r a.plain { color: var(--muted); }
+.nav-r a.plain:hover { color: var(--text); text-decoration: none; }
+.pill { padding: 6px 14px; border-radius: 999px; color: #fff !important; font-weight: 600; background: linear-gradient(var(--accent-hi), var(--accent)); }
+.pill:hover { text-decoration: none; filter: brightness(1.06); }
+.theme-btn { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.theme-btn:hover { color: var(--text); }
+.theme-btn svg { width: 16px; height: 16px; }
+@media (max-width: 560px) { .nav-in { padding: 0 16px; gap: 10px; } .nav-r a.plain { display: none; } .nav-pages { gap: 12px; padding-left: 10px; } }
+/* Three page links: on a phone the brand shows only the icon */
+@media (max-width: 440px) { .brand .wordmark { display: none; } }
+@media (max-width: 380px) { .nav-in { gap: 8px; } .nav-pages { gap: 10px; } }
+@media (max-width: 340px) { .nav-in { padding: 0 12px; gap: 6px; } .nav-pages { gap: 7px; padding-left: 7px; } .pill { padding: 6px 10px; } .theme-btn { width: 28px; height: 28px; } }
+
+/* Layout: iPod-menu sidebar + content */
+.layout { max-width: 1360px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 48px; padding: 0 24px; }
+.side { position: sticky; top: 76px; align-self: start; margin-top: 24px; }
+.side-box { background: var(--side-bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+.side-head { display: flex; justify-content: space-between; align-items: center; height: 26px; padding: 0 10px; font-size: 13px; font-weight: 700; color: var(--side-text);
+  background: linear-gradient(var(--side-head-top), var(--side-head-bot)); border-bottom: 1px solid var(--line); }
+.side-head .bat { width: 22px; height: 11px; border: 1.5px solid currentColor; border-radius: 2px; position: relative; opacity: .8; }
+.side-head .bat::before { content: ""; position: absolute; inset: 1.5px; right: 35%; background: #34c759; border-radius: 1px; }
+.side-head .bat::after { content: ""; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
+.side ol { list-style: none; margin: 0; padding: 4px 0; }
+/* On a short window the list scrolls in the box (top 76 + margin 24 + head 26 + a gap of 24); on a very short one
+   the sidebar scrolls with the page */
+@media (min-width: 1081px) and (min-height: 420px) { .side ol { max-height: calc(100vh - 150px); overflow-y: auto; } }
+@media (min-width: 1081px) and (max-height: 419px) { .side { position: static; } }
+.side a { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 10px; color: var(--side-text); font-size: 15px; font-weight: 700; letter-spacing: -.005em; white-space: nowrap; }
+.side a:hover { text-decoration: none; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.side a .chev { width: 7px; height: 11px; opacity: 0; }
+.side a.on { color: #fff; background: linear-gradient(#5ab0f1, #409de7 45%, #2f8ede 55%, #2a83d2); }
+.side a.on .chev { opacity: 1; }
+/* The parts of a guide: one step in, as the rows of an iPod sub-menu */
+.side a.toc-sub { padding-left: 24px; font-size: 14px; font-weight: 500; height: 28px; }
+main { min-width: 0; }
+@media (max-width: 1080px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+  .side { position: sticky; top: 52px; z-index: 15; margin: 0; }
+  .side-box { border-radius: 0; border-width: 0 0 1px; box-shadow: none; background: var(--bg); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .side-head { display: none; }
+  .side ol { display: flex; gap: 6px; overflow-x: auto; padding: 8px 16px; scrollbar-width: none; }
+  .side ol::-webkit-scrollbar { display: none; }
+  .side a { height: 30px; border-radius: 999px; padding: 0 12px; font-size: 14px; border: 1px solid var(--line); background: var(--bg-alt); }
+  .side a.toc-sub { height: 30px; padding: 0 12px; }
+  .side a .chev { display: none; }
+  .side a.on { border-color: transparent; }
+  main { padding: 0 24px; }
+  html { scroll-padding-top: 116px; }
+}
+@media (max-width: 600px) { main { padding: 0 16px; } }
+
+/* Head of the page */
+.doc-head { padding: 56px 0 64px; }
+@media (max-width: 900px) { .doc-head { padding: 36px 0 48px; } }
+.eyebrow { font-size: 15px; font-weight: 600; color: var(--accent-text); margin: 0 0 10px; }
+h1 { font-size: clamp(40px, 5.6vw, 64px); line-height: 1.04; letter-spacing: -.03em; margin: 0 0 18px; }
+/* The name as in the Classy icon: EB Garamond 500 at 85 % width (see index.html) */
+.wordmark { display: inline-block; font-family: "EB Garamond", Garamond, "Times New Roman", serif; font-weight: 500; letter-spacing: 0; transform: scaleX(.85); transform-origin: left center; margin-right: -.15em; }
+.brand .wordmark { font-size: 1.3em; font-weight: 500; }
+.lead { font-size: clamp(19px, 2vw, 22px); line-height: 1.42; color: var(--muted); margin: 0; max-width: 32em; }
+
+/* Sections */
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+@media (max-width: 600px) { section { padding: 52px 0; } }
+.kicker { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-text); margin: 0 0 8px; }
+h2 { font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 16px; }
+h3 { font-size: 20px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -.01em; }
+.sub { color: var(--muted); font-size: clamp(17px, 1.8vw, 20px); max-width: 42em; margin: 0 0 32px; }
+ul.points { list-style: none; padding: 0; margin: 12px 0 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 46em; }
+ul.points li { padding-left: 26px; position: relative; }
+ul.points li::before { content: ""; position: absolute; left: 4px; top: .55em; width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(var(--accent-hi), var(--accent)); }
+
+/* The text of a guide */
+.part { font-size: 24px; margin: 52px 0 12px; }
+h4 { font-size: 17px; line-height: 1.3; margin: 28px 0 6px; }
+.prose p { margin: 0 0 14px; max-width: 46em; }
+.prose ol { padding-left: 24px; margin: 8px 0 18px; max-width: 46em; }
+.prose ol li { margin: 8px 0; padding-left: 4px; }
+.path { font-size: 15px; color: var(--muted); }
+.table-wrap { overflow-x: auto; margin: 8px 0 18px; max-width: 52em; }
+table.ref { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.45; }
+table.ref th, table.ref td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+table.ref th { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding-top: 0; }
+table.ref td:first-child { font-weight: 600; width: 34%; min-width: 120px; }
+table.ref td:first-child code { font-weight: 400; }
+.tip, .warn { margin: 16px 0 18px; padding: 12px 14px; border-radius: 10px; font-size: 15px; max-width: 46em; }
+.tip { background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.warn { background: color-mix(in srgb, #ff9f0a 14%, transparent); border: 1px solid color-mix(in srgb, #ff9f0a 45%, transparent); }
+
+/* Cards */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 36px; max-width: 900px; }
+@media (max-width: 600px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+.card p { margin: 0; color: var(--muted); font-size: 16px; }
+a.card { color: inherit; display: block; transition: transform .15s, box-shadow .15s; }
+a.card:hover { text-decoration: none; transform: translateY(-2px); box-shadow: var(--shadow); }
+a.card h3::after { content: " ›"; color: var(--accent-text); }
+/* For developers: a card under the guide, in smaller text */
+.card.dev { margin-top: 52px; font-size: 15px; }
+.card.dev .part { margin: 0 0 4px; font-size: 20px; }
+.card.dev > p { color: var(--muted); margin: 0 0 12px; }
+.card.dev ul { padding-left: 20px; margin: 0; }
+.card.dev li { margin: 8px 0; }
+.card.dev code { background: color-mix(in srgb, var(--text) 7%, transparent); }
+
+footer { border-top: 1px solid var(--line); padding: 36px 0 56px; color: var(--muted); font-size: 14px; }
+footer p { margin: 6px 0; max-width: 62em; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } a.card { transition: none; } }
+/* This page only: the wheel in the head of the page */
+.wheel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 40px; margin-top: 36px; max-width: 900px; }
+.wheel-row ul.points { flex: 1 1 280px; margin: 0; }
+.wheel { width: 220px; height: auto; flex: none; }
+.wheel .w-ring { fill: var(--ic-wheel); stroke: var(--ic-line); stroke-width: 2; }
+.wheel .w-centre { fill: var(--ic-body); stroke: var(--ic-line); stroke-width: 2; }
+.wheel text { fill: var(--text); font: 600 14px/1 "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+@media (max-width: 600px) { .wheel { width: 190px; } }
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Site">
+  <div class="nav-in">
+    <a class="brand" href="index.html" aria-label="Main page">
+      <svg class="y2-icon" viewBox="-8 -8 426 683" aria-hidden="true"><rect class="ib" x="0" y="0" width="410" height="667" rx="55"/><rect class="ig" x="30" y="29" width="348" height="269" rx="20"/><circle class="iw" cx="205" cy="477" r="126"/><circle class="ic" cx="205" cy="477" r="46"/></svg>
+      <span class="wordmark" data-name></span>
+    </a>
+    <div class="nav-pages">
+      <a href="index.html">Features</a>
+      <a href="docs.html">Docs</a>
+      <a href="tips.html" aria-current="page">Tips</a>
+    </div>
+    <div class="nav-r">
+      <a class="plain" data-link="repo" href="#">GitHub</a>
+      <a class="pill" href="index.html#install">Download</a>
+      <button class="theme-btn" id="theme" type="button" aria-label="Change light or dark mode" title="Light or dark">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div class="layout">
+  <aside class="side" aria-label="Tips">
+    <div class="side-box">
+      <div class="side-head"><span>Tips</span><span class="bat" aria-hidden="true"></span></div>
+      <ol id="toc">
+        <li><a href="#top">Overview<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a href="#anywhere">Most screens<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a href="#now-playing">Now Playing<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a href="#wheel">The wheel<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a href="#rows">Hold a row<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a href="#more">Keyboard and games<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+      </ol>
+    </div>
+  </aside>
+
+  <main>
+    <header id="top" class="doc-head">
+      <p class="eyebrow">Controls</p>
+      <h1>Tips</h1>
+      <p class="lead">The controls that are easy to miss: holds, double clicks and the wheel settings.</p>
+      <div class="wheel-row">
+        <svg class="wheel" viewBox="0 0 260 260" role="img" aria-label="The click wheel: Back at the top, Previous at the left, Next at the right, Play/Pause at the bottom and Center in the middle">
+          <circle class="w-ring" cx="130" cy="130" r="126"/>
+          <circle class="w-centre" cx="130" cy="130" r="44"/>
+          <text x="130" y="47">Back</text>
+          <text x="46" y="130">Previous</text>
+          <text x="216" y="130">Next</text>
+          <text x="130" y="213">Play/Pause</text>
+          <text x="130" y="130">Center</text>
+        </svg>
+        <ul class="points">
+          <li><strong>Hold</strong>: keep the button pushed for approximately half a second.</li>
+          <li>A <strong>Y1</strong> note shows a difference on the Innioasis Y1.</li>
+        </ul>
+      </div>
+      <div class="cards">
+        <a class="card" href="#anywhere"><h3>Most screens</h3><p>The Power screen, Hold Back, screen off and seek.</p></a>
+        <a class="card" href="#now-playing"><h3>Now Playing</h3><p>The bars under the song, favorites and the song menu.</p></a>
+        <a class="card" href="#wheel"><h3>The wheel</h3><p>Letter jump, Wheel Mode, List Glide and Wheel Loop Scroll.</p></a>
+        <a class="card" href="#rows"><h3>Hold a row</h3><p>The menus of songs, albums and playlists.</p></a>
+      </div>
+    </header>
+
+<section id="anywhere" class="prose">
+  <p class="kicker">Most screens</p>
+  <h2>Buttons that work on most screens</h2>
+
+  <h3 class="part" id="power">Hold Power: the Power screen</h3>
+  <p>Hold <strong>Power</strong>. The Power screen opens in place of the Android power menu. It has Wi-Fi, Bluetooth, Brightness, Sleep Timer, Restart and Power Off.</p>
+  <p class="path">Restart and Power Off are also in <em>Main menu → Settings → General</em>.</p>
+  <h4>Sleep Timer</h4>
+  <ul class="points">
+    <li>Select <strong>Sleep Timer</strong> on the Power screen. Select 15, 30, 60, 90 or 120 minutes, or <strong>Custom…</strong> to set the time with the wheel.</li>
+    <li>At the end, the music pauses and the screen goes off. To power off the player: <em>Main menu → Settings → Playback → After Sleep Timer</em> (last row) → Power Off.</li>
+    <li>The volume decreases during the last 30 s. Push a button during this time to cancel the timer.</li>
+  </ul>
+  <p class="tip"><strong>Y1:</strong> the Y1 has no Power button. Wi-Fi and Bluetooth are in <em>Main menu → Settings → Connectivity</em>, Brightness is in <em>Main menu → Settings → Display</em>. To turn the screen off, hold Center on the main menu (<a href="#screen-off">Screen off</a>).</p>
+
+  <h3 class="part" id="back-hold">Hold Back: Now Playing</h3>
+  <p>Hold <strong>Back</strong>. Now Playing opens.</p>
+  <ul class="points">
+    <li>The setting is <em>Main menu → Settings → Buttons → Hold Back for Now Playing</em> (last row). It is On by default.</li>
+    <li>In <em>Music → Folders</em> and in the folders of Photos and Books, a hold of Back goes out of all folders in one step.</li>
+    <li>It does not open Now Playing in Music Quiz, FM Radio, the video player, games and the keyboard. On the keyboard, a hold of Back closes it.</li>
+  </ul>
+
+  <h3 class="part" id="screen-off">Hold Center on the main menu: screen off</h3>
+  <p>On the main menu, hold <strong>Center</strong> on a row. The screen goes off. The music continues.</p>
+  <ul class="points">
+    <li>This works only on the main menu. On other screens, see <a href="#rows">Hold a row</a>.</li>
+    <li>Push a button to turn the screen on again.</li>
+  </ul>
+
+  <h3 class="part" id="seek">Hold Next, Previous or Play/Pause</h3>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>Hold</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Next</td><td>Seeks forward. The speed increases from 4× to 120× while you hold.</td></tr>
+      <tr><td>Previous</td><td>Seeks back.</td></tr>
+      <tr><td>Play/Pause</td><td>Stops the music.</td></tr>
+    </tbody>
+  </table></div>
+  <p>On the FM Radio tuner, hold Next or Previous to find the next or previous station.</p>
+  <p>In Videos, Photos, Books, the keyboard and games, these buttons do other things. For example, in a video, Next and Previous move 10 s for each push.</p>
+
+  <h3 class="part" id="screen-off-control">Screen-Off Control</h3>
+  <p>Set <em>Main menu → Settings → Buttons → Screen-Off Control</em> to On. Then Play/Pause, Next and Previous work while the screen is off. Their holds also work.</p>
+  <ul class="points">
+    <li>It is Off by default, so that the buttons do nothing in a pocket.</li>
+    <li>The media buttons of Bluetooth headphones, a car or a wired headset always work, also with the setting Off.</li>
+  </ul>
+</section>
+
+<section id="now-playing" class="prose">
+  <p class="kicker">Now Playing</p>
+  <h2>Center does three things</h2>
+
+  <h3 class="part" id="np-bar">Push Center: the bar under the song</h3>
+  <p>Push <strong>Center</strong> to show the next bar. The wheel changes its value.</p>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>Bar</th><th>The wheel</th></tr></thead>
+    <tbody>
+      <tr><td>Progress</td><td>Changes the volume.</td></tr>
+      <tr><td>Lyrics</td><td>Scrolls the lyrics. Only for a song with lyrics.</td></tr>
+      <tr><td>Scrub</td><td>Moves the time by 5 s for each step. Push Center: the song goes to that time, and the next bar shows. Push Back to cancel.</td></tr>
+      <tr><td>Shuffle and Repeat</td><td>Clockwise changes Repeat: Off, One, All. Counter-clockwise turns Shuffle On or Off. An audiobook has no Shuffle.</td></tr>
+      <tr><td>Rating</td><td>Sets 0 to 5 stars.</td></tr>
+    </tbody>
+  </table></div>
+  <p>After Rating, Progress comes again. Back goes to Progress.</p>
+
+  <h3 class="part" id="favorite">Double-click Center: favorite</h3>
+  <p>Push <strong>Center</strong> two times quickly. The song goes into <em>Main menu → Music → My Favorites</em>. Do it again to remove the song.</p>
+  <ul class="points">
+    <li>The setting is <em>Main menu → Settings → Buttons → Double-Click to Favorite</em>. It is On by default.</li>
+    <li>With the setting On, a single push acts after 0.3 s.</li>
+  </ul>
+
+  <h3 class="part" id="np-menu">Hold Center: the song menu</h3>
+  <p>Hold <strong>Center</strong>. The song menu opens: Queue, Add to Favorites, Add to On-The-Go, Add to Playlist, Browse Album, Browse Artist and Play On.</p>
+  <p>Queue shows only when more than one song is in the queue. For an audiobook, the menu also has the speed and the chapters (<a href="docs.html#ab-menu">Docs</a>).</p>
+</section>
+
+<section id="wheel" class="prose">
+  <p class="kicker">Click wheel</p>
+  <h2>The wheel</h2>
+
+  <h3 class="part" id="letter-jump">Letter jump</h3>
+  <p>In a list in A–Z order, turn the wheel fast. A large letter shows, and each step goes to the next letter. This also works in Cover Flow.</p>
+  <ul class="points">
+    <li>Stop the wheel to go row by row again.</li>
+    <li>During the letter jump, a push of Center only stops it.</li>
+    <li>The settings are <em>Main menu → Settings → Click Wheel → Letter Jump</em> (On or Off) and <em>Letter Jump Speed</em> (Low, Normal or High). With High, a slower turn starts the letter jump.</li>
+  </ul>
+
+  <h3 class="part" id="wheel-mode">Wheel Mode</h3>
+  <p><em>Main menu → Settings → Click Wheel → Wheel Mode</em> sets how the wheel reads your thumb.</p>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>Mode</th><th>Rows for each turn</th></tr></thead>
+    <tbody>
+      <tr><td>Classic</td><td>9, from the step keys of the wheel.</td></tr>
+      <tr><td>Smooth</td><td>10, from the touch pads of the wheel. This is the default.</td></tr>
+      <tr><td>Quick</td><td>15, from the touch pads.</td></tr>
+    </tbody>
+  </table></div>
+  <p>A fast turn does not move more rows. For a long list, use the letter jump.</p>
+  <p class="tip"><strong>Y1:</strong> Classic and Smooth give 8 rows for each turn, Quick gives 16. Smooth and Quick need the wheel firmware of the Classy ROM. Without it, the row shows Classic, and a push tells how to install the firmware.</p>
+
+  <h3 class="part" id="glide">List Glide and Wheel Loop Scroll</h3>
+  <p>Both are in <em>Main menu → Settings → Click Wheel</em>. Both are On by default.</p>
+  <ul class="points">
+    <li><strong>List Glide</strong>: the highlight glides to the next row. Off: it moves at once.</li>
+    <li><strong>Wheel Loop Scroll</strong>: after the last row, the wheel goes to the first row. In Smooth and Quick, a turn stops at the end of the list. Lift your thumb and turn again, or wait a moment.</li>
+  </ul>
+</section>
+
+<section id="rows" class="prose">
+  <p class="kicker">Lists</p>
+  <h2>Hold a row</h2>
+  <p class="sub">On many rows, a hold of <strong>Center</strong> does a different action from a push.</p>
+
+  <h3 class="part" id="hold-music">Music</h3>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>Row</th><th>The hold</th></tr></thead>
+    <tbody>
+      <tr><td>A song</td><td>Opens Add to Playlist.</td></tr>
+      <tr><td>A song in a playlist</td><td>Removes the song from the playlist. A question comes first.</td></tr>
+      <tr><td>A song in My Favorites</td><td>Removes the song from My Favorites at once.</td></tr>
+      <tr><td>An album</td><td>Opens Shuffle Play, Add to Queue, Add to Playlist and Sort by Year.</td></tr>
+      <tr><td>All Songs (first row of an artist)</td><td>Plays all songs of the artist in random order.</td></tr>
+      <tr><td>A playlist</td><td>Opens Rename Playlist and Delete Playlist. On-The-Go has only Delete Playlist.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="part" id="hold-other">Other screens</h3>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>Row</th><th>The hold</th></tr></thead>
+    <tbody>
+      <tr><td><em>Main menu → Settings → Menus → Main Menu Items</em> or <em>Music Menu Items</em></td><td>Picks up the item. Turn the wheel to move it. Push Center to put it down.</td></tr>
+      <tr><td>A photo in Photos</td><td>Starts a slideshow from that photo.</td></tr>
+      <tr><td><em>Main menu → FM Radio</em>, push Back, <em>Saved Channels</em></td><td>Deletes the channel. A question comes first.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="more" class="prose">
+  <p class="kicker">Keyboard and games</p>
+  <h2>Type and play</h2>
+
+  <h3 class="part" id="keyboard">Keyboard</h3>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>Button</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>Back, Play/Pause</td><td>Move up or down one row of keys.</td></tr>
+      <tr><td>Previous, Next</td><td>Move left or right.</td></tr>
+      <tr><td>Hold Back</td><td>Closes the keyboard.</td></tr>
+      <tr><td>Hold Center on ⌫</td><td>Deletes all the text.</td></tr>
+      <tr><td>Hold Center on a letter</td><td>On some letters, types the letter with an accent, for example ę, ń or ü.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="part" id="games">Games</h3>
+  <ul class="points">
+    <li>Hold <strong>Center</strong> for 1.5 s to open Resume and Quit Game.</li>
+    <li>Push <strong>Back</strong> two times quickly to open the menu of the game.</li>
+  </ul>
+  <p class="tip"><strong>Y1:</strong> games do not start on the Y1 (Android 4.2).</p>
+</section>
+
+    <footer>
+      <p><a data-link="repo" href="#"><strong data-name></strong></a> by Jonasz Potoniec and Henrique Ferrolho. Free for personal and educational use; see the licence in the repository.</p>
+      <p>All features and screens: the <a href="index.html">main page</a>. Set-up guides: <a href="docs.html">Docs</a>.</p>
+      <p>Not affiliated with Apple or Innioasis. iPod and Cover Flow are trademarks of Apple Inc.</p>
+    </footer>
+  </main>
+</div>
+
+<script>
+  document.querySelectorAll("[data-name]").forEach(el => { el.textContent = SITE.name; });
+  document.querySelectorAll("[data-link]").forEach(el => { el.href = SITE[el.dataset.link]; });
+
+  // The same theme switch as index.html, with the same stored choice
+  const root = document.documentElement;
+  const sysDark = matchMedia("(prefers-color-scheme: dark)");
+  document.getElementById("theme").addEventListener("click", () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : sysDark.matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
+  });
+
+  // Scroll-spy: mark the part that is in the upper third of the window.
+  const links = [...document.querySelectorAll("#toc a")];
+  const byId = new Map(links.map(a => [a.getAttribute("href").slice(1), a]));
+  const targets = [...byId.keys()].map(id => document.getElementById(id)).filter(Boolean);
+  const strip = document.getElementById("toc");
+  let current = null;
+  function mark(id, force) {
+    if (id === current && !force) return;
+    current = id;
+    links.forEach(a => { const on = a === byId.get(id); a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+    const a = byId.get(id);
+    if (a) reveal(a);
+  }
+  /* Keep the active link in view: the phone strip scrolls sideways, the desktop list scrolls down in a short window */
+  function reveal(a) {
+    const s = strip.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (strip.scrollWidth > strip.clientWidth) strip.scrollLeft += r.left - s.left - 16;
+    if (strip.scrollHeight > strip.clientHeight && (r.top < s.top || r.bottom > s.bottom))
+      strip.scrollTop += r.top - s.top - (strip.clientHeight - r.height) / 2;
+  }
+  function spy(force) {
+    const y = innerHeight * 0.35;
+    let id = targets[0].id;
+    for (const t of targets) { if (t.getBoundingClientRect().top <= y) id = t.id; }
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = targets[targets.length - 1].id;
+    mark(id, force);
+  }
+  let ticking = false;
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; spy(); }); } }, { passive: true });
+  /* After a resize, show the active link again (the strip can change from a list to a row) */
+  addEventListener("resize", () => spy(true));
+  spy();
+</script>
+</body>
+</html>

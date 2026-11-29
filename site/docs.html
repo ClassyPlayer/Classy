@@ -25,7 +25,7 @@
   } catch (e) {}
 </script>
 <style>
-/* The tokens, top bar, sidebar and sections of index.html: change them in both pages. */
+/* The tokens, top bar, sidebar and sections of index.html: change them in all pages. */
 :root {
   --ic-body: #d5d8dd; --ic-line: #55585e; --ic-glass: #1d1d1f; --ic-wheel: #ffffff;
   --bg: #f5f5f7; --bg-alt: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7;
@@ -80,7 +80,10 @@ pre code { background: none; padding: 0; font: inherit; }
 .theme-btn:hover { color: var(--text); }
 .theme-btn svg { width: 16px; height: 16px; }
 @media (max-width: 560px) { .nav-in { padding: 0 16px; gap: 10px; } .nav-r a.plain { display: none; } .nav-pages { gap: 12px; padding-left: 10px; } }
-@media (max-width: 380px) { .brand .wordmark { display: none; } }
+/* Three page links: on a phone the brand shows only the icon */
+@media (max-width: 440px) { .brand .wordmark { display: none; } }
+@media (max-width: 380px) { .nav-in { gap: 8px; } .nav-pages { gap: 10px; } }
+@media (max-width: 340px) { .nav-in { padding: 0 12px; gap: 6px; } .nav-pages { gap: 7px; padding-left: 7px; } .pill { padding: 6px 10px; } .theme-btn { width: 28px; height: 28px; } }
 
 /* Layout: iPod-menu sidebar + content */
 .layout { max-width: 1360px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 48px; padding: 0 24px; }
@@ -137,7 +140,7 @@ section { padding: 72px 0; border-top: 1px solid var(--line); }
 h2 { font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 16px; }
 h3 { font-size: 20px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -.01em; }
 .sub { color: var(--muted); font-size: clamp(17px, 1.8vw, 20px); max-width: 42em; margin: 0 0 32px; }
-ul.points { list-style: none; padding: 0; margin: 12px 0 18px; display: grid; gap: 10px; max-width: 46em; }
+ul.points { list-style: none; padding: 0; margin: 12px 0 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 46em; }
 ul.points li { padding-left: 26px; position: relative; }
 ul.points li::before { content: ""; position: absolute; left: 4px; top: .55em; width: 9px; height: 9px; border-radius: 50%; background: linear-gradient(var(--accent-hi), var(--accent)); }
 
@@ -190,6 +193,7 @@ footer p { margin: 6px 0; max-width: 62em; }
     <div class="nav-pages">
       <a href="index.html">Features</a>
       <a href="docs.html" aria-current="page">Docs</a>
+      <a href="tips.html">Tips</a>
     </div>
     <div class="nav-r">
       <a class="plain" data-link="repo" href="#">GitHub</a>
@@ -223,7 +227,7 @@ footer p { margin: 6px 0; max-width: 62em; }
         <li><a class="toc-sub" href="#ab-folders">Books and series<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#ab-order">Sort order<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#ab-play">Playback<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
-        <li><a class="toc-sub" href="#ab-menu">Speed and timer<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#ab-menu">Speed and chapters<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#ab-dev">For developers<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
       </ol>
     </div>
@@ -397,7 +401,7 @@ footer p { margin: 6px 0; max-width: 62em; }
 
   <h3 class="part" id="ab-on">Turn it on</h3>
   <ol>
-    <li>Go to <em>Main menu → Settings → Library → Audiobook Series Cover Flow</em> (first row).</li>
+    <li>Go to <em>Main menu → Settings → Menus → Series Cover Flow</em> (last row).</li>
     <li>Push Center to set it to On.</li>
     <li>Go to <em>Main menu → Audiobooks → Series Cover Flow</em> (second row). The status bar shows <em>Audiobook Series</em>.</li>
   </ol>
@@ -450,14 +454,13 @@ footer p { margin: 6px 0; max-width: 62em; }
     <li>Audiobooks never shuffle.</li>
   </ul>
 
-  <h3 class="part" id="ab-menu">Speed, chapters and sleep timer</h3>
-  <p>While an audiobook plays, hold Center on Now Playing. The menu shows these three rows at the top, also with the setting Off.</p>
+  <h3 class="part" id="ab-menu">Speed and chapters</h3>
+  <p>While an audiobook plays, hold Center on Now Playing. The menu shows these two rows at the top, also with Series Cover Flow Off. The sleep timer is on the Power screen (<a href="tips.html#power">Tips</a>).</p>
   <div class="table-wrap"><table class="ref">
     <thead><tr><th>Row</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td>Audiobook Speed</td><td>1.0x (Normal), 1.2x (Fast), 1.5x (Faster) or 2.0x (Very Fast), for all audiobooks. Music and podcasts use <em>Main menu → Settings → Playback → Playback Speed</em>.</td></tr>
       <tr><td>Chapters</td><td>The chapters of the <code>.m4b</code> file: a row goes to that chapter. For a book of many files, a row plays that file from its start.</td></tr>
-      <tr><td>Sleep Timer</td><td>5, 10, 15, 30, 45, 60, 90 or 120 minutes. At the end, the book pauses, Classy saves the place and the player powers off. <em>Stop Sleep Timer</em> cancels it.</td></tr>
     </tbody>
   </table></div>
 
@@ -474,7 +477,7 @@ footer p { margin: 6px 0; max-width: 62em; }
 
     <footer>
       <p><a data-link="repo" href="#"><strong data-name></strong></a> by Jonasz Potoniec and Henrique Ferrolho. Free for personal and educational use; see the licence in the repository.</p>
-      <p>All features and screens: the <a href="index.html">main page</a>.</p>
+      <p>All features and screens: the <a href="index.html">main page</a>. Hidden controls: <a href="tips.html">Tips</a>.</p>
       <p>Not affiliated with Apple or Innioasis. iPod and Cover Flow are trademarks of Apple Inc.</p>
     </footer>
   </main>
@@ -499,23 +502,31 @@ footer p { margin: 6px 0; max-width: 62em; }
   const targets = [...byId.keys()].map(id => document.getElementById(id)).filter(Boolean);
   const strip = document.getElementById("toc");
   let current = null;
-  function mark(id) {
-    if (id === current) return;
+  function mark(id, force) {
+    if (id === current && !force) return;
     current = id;
     links.forEach(a => { const on = a === byId.get(id); a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
     const a = byId.get(id);
-    if (a && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = a.offsetLeft - 16;
+    if (a) reveal(a);
   }
-  function spy() {
+  /* Keep the active link in view: the phone strip scrolls sideways, the desktop list scrolls down in a short window */
+  function reveal(a) {
+    const s = strip.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (strip.scrollWidth > strip.clientWidth) strip.scrollLeft += r.left - s.left - 16;
+    if (strip.scrollHeight > strip.clientHeight && (r.top < s.top || r.bottom > s.bottom))
+      strip.scrollTop += r.top - s.top - (strip.clientHeight - r.height) / 2;
+  }
+  function spy(force) {
     const y = innerHeight * 0.35;
     let id = targets[0].id;
     for (const t of targets) { if (t.getBoundingClientRect().top <= y) id = t.id; }
     if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = targets[targets.length - 1].id;
-    mark(id);
+    mark(id, force);
   }
   let ticking = false;
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; spy(); }); } }, { passive: true });
-  addEventListener("resize", spy);
+  /* After a resize, show the active link again (the strip can change from a list to a row) */
+  addEventListener("resize", () => spy(true));
   spy();
 </script>
 </body>
