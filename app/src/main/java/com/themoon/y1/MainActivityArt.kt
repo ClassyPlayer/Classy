@@ -173,7 +173,7 @@ internal fun MainActivity.queryStatusBarBluetooth() {
     } catch (_: Exception) {}
 }
 
-/** The moon while a sleep timer runs (Power screen → Sleep Timer). */
+/** The moon while a sleep timer runs (Power screen or Settings → Playback → Sleep Timer). */
 internal fun MainActivity.updateStatusBarSleepTimer() {
     val iv = ivStatusSleep ?: return
     if (com.themoon.y1.managers.SleepTimer.isActive()) {
