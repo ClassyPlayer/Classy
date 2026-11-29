@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -18,7 +19,7 @@ import android.util.Log
  * BLUETOOTH permission (ACTION_REQUEST_DISCOVERABLE opens a system dialog that needs a touch screen).
  * The timer is ours: the stack does not always end discoverable mode by itself (Settings uses an alarm too).
  *
- * It also gives the adapter the name [BluetoothDiscoverableLogic.DEVICE_NAME] at app start and when Bluetooth
+ * It also gives the adapter the name [BluetoothDiscoverableLogic.deviceName] at app start and when Bluetooth
  * turns on.
  *
  * The Y2 is discoverable ONLY after a press on the Discoverable row. If it becomes discoverable in another way
@@ -64,14 +65,14 @@ object BluetoothDiscoverableManager {
         setDeviceName()
     }
 
-    /** Gives the adapter the name [BluetoothDiscoverableLogic.DEVICE_NAME] if it has another name and is on. */
+    /** Gives the adapter the name [BluetoothDiscoverableLogic.deviceName] if it has another name and is on. */
     @SuppressLint("MissingPermission")
     private fun setDeviceName() {
         try {
             val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
             if (adapter.state != BluetoothAdapter.STATE_ON) return
             val current = adapter.name
-            val name = BluetoothDiscoverableLogic.nameToSet(current) ?: return
+            val name = BluetoothDiscoverableLogic.nameToSet(current, Build.MODEL) ?: return
             Log.w(TAG, "Bluetooth name \"$current\" -> \"$name\": ${adapter.setName(name)}")
         } catch (e: Exception) {
             Log.e(TAG, "Cannot set the Bluetooth name", e)

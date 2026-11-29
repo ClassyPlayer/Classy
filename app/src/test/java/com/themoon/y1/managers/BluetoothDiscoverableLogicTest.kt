@@ -53,12 +53,21 @@ class BluetoothDiscoverableLogicTest {
     }
 
     @Test
-    fun theNameIsAlwaysInnioasisY2() {
-        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.DEVICE_NAME)
-        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet("MT6582"))
-        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet("Y2"))
-        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet(""))
-        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet(null))
-        assertNull(BluetoothDiscoverableLogic.nameToSet("Innioasis Y2"))
+    fun theNameIsInnioasisY2OnTheY2() {
+        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.deviceName("Y2"))
+        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet("MT6582", "Y2"))
+        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet("Y2", "Y2"))
+        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet("", "Y2"))
+        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet(null, "Y2"))
+        assertEquals("Innioasis Y2", BluetoothDiscoverableLogic.nameToSet("Innioasis Y1", "Y2"))
+        assertNull(BluetoothDiscoverableLogic.nameToSet("Innioasis Y2", "Y2"))
+    }
+
+    @Test
+    fun theNameIsInnioasisY1OnTheY1() {
+        assertEquals("Innioasis Y1", BluetoothDiscoverableLogic.deviceName("Y1"))
+        assertEquals("Innioasis Y1", BluetoothDiscoverableLogic.nameToSet("MT6572", "Y1"))
+        assertEquals("Innioasis Y1", BluetoothDiscoverableLogic.nameToSet("Innioasis Y2", "Y1"))
+        assertNull(BluetoothDiscoverableLogic.nameToSet("Innioasis Y1", "Y1"))
     }
 }

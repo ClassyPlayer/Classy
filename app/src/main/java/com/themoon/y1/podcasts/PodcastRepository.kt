@@ -49,7 +49,7 @@ class PodcastRepository private constructor() {
         if (!subFile.exists()) {
             try {
                 BufferedWriter(OutputStreamWriter(FileOutputStream(subFile), Charsets.UTF_8)).use { bw ->
-                    bw.write("# Y1 Podcast Subscriptions\n")
+                    bw.write("# Classy Podcast Subscriptions\n")
                     bw.write("# Format: Channel Name|RSS_URL\n\n")
                 }
             } catch (ignored: Exception) {}

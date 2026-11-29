@@ -33,6 +33,7 @@ class TextsTest {
             "Season %d" to arrayOf<Any>(1),
             "Do you want to delete '%s'?" to arrayOf<Any>("Show"),
             "%1\$s %2\$d (month and year)" to arrayOf<Any>("May", 2026, 5),
+            "This %s" to arrayOf<Any>("Y1"),
         )
         for ((name, json) in LanguageFiles.all()) {
             for ((key, args) in keys) {

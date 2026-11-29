@@ -210,7 +210,7 @@ class Y1WebServer @JvmOverloads constructor(
 
                 if (method == "GET" && path == "/") {
                     val html = "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>" +
-                            "<title>Y1 File Manager</title><style>" +
+                            "<title>Classy File Manager</title><style>" +
                             "body{font-family:'Roboto', 'Segoe UI', sans-serif; background:#1E1E24; color:#E0E0E0; padding:20px; text-align:center; max-width:800px; margin:0 auto; padding-bottom:120px;} " +
                             "input, select, button{font-size:14px; padding:10px 16px; margin:5px; border-radius:20px; border:none; outline:none; transition:0.2s;} " +
                             "input[type=text]{width:calc(100% - 120px); background:#2A2A35; color:#E0E0E0; border-radius:12px; padding:12px;} " +
@@ -237,7 +237,7 @@ class Y1WebServer @JvmOverloads constructor(
                             "#editorArea{width:100%; height:calc(100% - 120px); background:#1E1E24; color:#E0E0E0; font-family:'Courier New', monospace; font-size:15px; border:1px solid #454555; border-radius:12px; padding:15px; resize:none; box-shadow:inset 0 2px 5px rgba(0,0,0,0.3);} " +
                             "#editorTitle{color:#B39DDB; margin-top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600;}" +
                             "</style></head><body>" +
-                            "<h2 style='color:#E0E0E0; font-weight:600; letter-spacing:0.5px;'>📁 Y1 File Manager " +
+                            "<h2 style='color:#E0E0E0; font-weight:600; letter-spacing:0.5px;'>📁 Classy File Manager " +
                             "<a href='/lastfm' style='font-size:14px; color:#B39DDB; text-decoration:none; vertical-align:middle;'>🎧 Last.fm Settings</a></h2>" +
                             "<div class='box' id='uploadBox'>" +
                             "<div style='font-size:16px; margin-bottom:12px; font-weight:500; color:#B39DDB;'>📍 <span id='currentPathText'>/</span></div>" +
@@ -568,7 +568,7 @@ class Y1WebServer @JvmOverloads constructor(
                     }
                 } else if (method == "GET" && path == "/lastfm") {
                     val html = "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>" +
-                            "<title>Y1 Last.fm Settings</title><style>" +
+                            "<title>Classy Last.fm Settings</title><style>" +
                             "body{font-family:'Roboto','Segoe UI',sans-serif; background:#1E1E24; color:#E0E0E0; padding:20px; max-width:480px; margin:0 auto;} " +
                             "a{color:#B39DDB;} " +
                             "input{width:100%; box-sizing:border-box; font-size:15px; padding:12px; margin:6px 0; border-radius:12px; border:none; background:#2A2A35; color:#E0E0E0; outline:none;} " +

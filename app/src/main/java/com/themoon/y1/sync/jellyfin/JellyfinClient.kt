@@ -1,6 +1,8 @@
 package com.themoon.y1.sync.jellyfin
 
+import android.os.Build
 import android.util.Log
+import com.themoon.y1.DeviceModel
 import com.themoon.y1.sync.MediaSyncProvider
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
@@ -75,7 +77,8 @@ class JellyfinClient(rawUrl: String?, deviceId: String?) {
     }
 
     private fun getAuthHeader(token: String?): String {
-        val sb = StringBuilder("MediaBrowser Client=\"Classy\", Device=\"Innioasis Y2\", DeviceId=\"")
+        val sb = StringBuilder("MediaBrowser Client=\"Classy\", Device=\"")
+            .append(DeviceModel.productName(Build.MODEL)).append("\", DeviceId=\"")
             .append(deviceId).append("\", Version=\"1.0\"")
         if (!token.isNullOrEmpty()) {
             sb.append(", Token=\"").append(token).append("\"")
