@@ -16,6 +16,16 @@ object ClockSettings {
     fun statusBarPattern(is24HourFormat: Boolean): String =
         if (is24HourFormat) "HH:mm" else "h:mm a"
 
+    /**
+     * Settings → Date & Time → Hour: a value of the hour (0..23) in the time format. 24 Hour: "00"..."23";
+     * 12 Hour: "12 AM", "1 AM"..."11 PM", as the status bar clock shows AM and PM.
+     */
+    fun hourLabel(hour: Int, is24HourFormat: Boolean): String {
+        if (is24HourFormat) return String.format(Locale.US, "%02d", hour)
+        val h = hour % 12
+        return "${if (h == 0) 12 else h} ${if (hour < 12) "AM" else "PM"}"
+    }
+
     fun formatStatusBarTime(
         date: Date,
         is24HourFormat: Boolean,

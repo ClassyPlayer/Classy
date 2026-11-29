@@ -24,7 +24,7 @@ Classy has two update channels:
 
 Both channels are built by the same **Build & Release** workflow. Its `channel` input chooses the kind of release. The default is `beta`.
 
-On the player, Settings > General > System Update > Update Channel chooses Stable or Beta. By default the player follows the channel of the build that is installed. A choice made in Settings stays after an in-app update. A build installed by hand (a ROM flash or a sideloaded APK) sets the player back to the channel of that build.
+On the player, Settings > About > Update Channel chooses Stable or Beta. By default the player follows the channel of the build that is installed. A choice made in Settings stays after an in-app update. A build installed by hand (a ROM flash or a sideloaded APK) sets the player back to the channel of that build.
 
 A player on Beta gets the newest release of either kind, so testers move onto a newer stable release when there is one. A player that leaves Beta waits for the next stable release.
 

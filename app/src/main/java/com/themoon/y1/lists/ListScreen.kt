@@ -33,7 +33,7 @@ import com.themoon.y1.views.ListItemViewFactory
  * - Rows: one click feedback, then the row's action; a hold (long press) does the row's hold action.
  * - [ListSpec.title]: the status bar title ([MainActivity.refreshStatusBarTitle]), at each [show] and [update].
  * - [ListSpec.pane]: the split screen shows with the list, and goes when a list without it shows or the screen exits.
- * - [ListSpec.letters]: the iPod letter jump ([LetterJump.Mode], Settings → Controls → Letter Jump) in [wheel], with
+ * - [ListSpec.letters]: the iPod letter jump ([LetterJump.Mode], Settings → Click Wheel → Letter Jump) in [wheel], with
  *   the letter in the letter box of the screen ([MainActivity.showJumpLetter]); the screen gives its keys to [key]
  *   (a centre press ends letter mode).
  * - [ListSpec.reorder]: a hold on a row picks it up, [wheel] moves it, and a push or [drop] (Back) puts it down.

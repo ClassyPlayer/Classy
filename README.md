@@ -46,7 +46,7 @@ To install a downloaded firmware file or only the app (APK): [Install](https://c
 
 ## Updates
 
-**Settings → General → System Update** installs new releases over Wi-Fi. In it, **Update Channel** chooses **Stable** or **Beta** (the releases marked Pre-release). All releases and their notes: [Releases](https://github.com/ClassyPlayer/Classy/releases).
+**Settings → About → Check for Updates** installs new releases over Wi-Fi. **Update Channel**, above it, chooses **Stable** or **Beta** (the releases marked Pre-release). All releases and their notes: [Releases](https://github.com/ClassyPlayer/Classy/releases).
 
 ## Build from source
 

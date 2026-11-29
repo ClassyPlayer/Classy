@@ -22,6 +22,17 @@ class ClockSettingsTest {
     }
 
     @Test
+    fun theHourValuesFollowTheTimeFormat() {
+        assertEquals("00", ClockSettings.hourLabel(0, true))
+        assertEquals("13", ClockSettings.hourLabel(13, true))
+        assertEquals("12 AM", ClockSettings.hourLabel(0, false))
+        assertEquals("1 AM", ClockSettings.hourLabel(1, false))
+        assertEquals("12 PM", ClockSettings.hourLabel(12, false))
+        assertEquals("1 PM", ClockSettings.hourLabel(13, false))
+        assertEquals("11 PM", ClockSettings.hourLabel(23, false))
+    }
+
+    @Test
     fun usesGivenTimeZone() {
         val tokyo = TimeZone.getTimeZone("Asia/Tokyo")
         assertEquals("06:05", ClockSettings.formatStatusBarTime(evening, true, tokyo))

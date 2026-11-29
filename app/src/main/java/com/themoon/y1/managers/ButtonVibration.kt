@@ -1,7 +1,7 @@
 package com.themoon.y1.managers
 
 /**
- * Settings → Controls → Vibration Strength: the length of the one vibration for each push and each wheel step
+ * Settings → Buttons → Vibration Strength: the length of the one vibration for each push and each wheel step
  * (clickFeedback). A longer pulse feels stronger on the Y2's motor, so the lengths go up from Weak to Strong.
  * Android's own key vibration is off (HAPTIC_FEEDBACK_ENABLED = 0), so a push does not vibrate twice.
  */

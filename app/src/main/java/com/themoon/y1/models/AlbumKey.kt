@@ -4,15 +4,15 @@ import java.util.Locale
 
 /**
  * Identifies an album, case-insensitively, as the Settings → Group Albums setting tells ([byArtist]):
- * - By Title (the default): one album per title, so an album stays one album when its tracks have
+ * - Title (the default): one album per title, so an album stays one album when its tracks have
  *   different album artists.
- * - By Title and Artist: one album per title and album artist (the track artist when the album artist is
+ * - Title + Artist: one album per title and album artist (the track artist when the album artist is
  *   empty). Different albums with the same title stay apart, and a compilation stays one album when its
  *   tracks share an album artist (for example "Various Artists").
  */
 object AlbumKey {
 
-    /** AppPrefs key of the Group Albums setting: true = By Title and Artist. */
+    /** AppPrefs key of the Group Albums setting: true = Title + Artist. */
     const val PREF_BY_ARTIST = "group_albums_by_artist"
 
     @Volatile
@@ -26,7 +26,7 @@ object AlbumKey {
 
     fun of(song: SongItem): String = of(song.album, artistOf(song))
 
-    /** True if [song] is on [album] by [albumArtist]. An empty [albumArtist] matches any artist, as does By Title. */
+    /** True if [song] is on [album] by [albumArtist]. An empty [albumArtist] matches any artist, as does Title. */
     fun matches(song: SongItem, album: String, albumArtist: String): Boolean =
         song.album.trim().equals(album.trim(), ignoreCase = true) &&
             (!byArtist || albumArtist.isBlank() || artistOf(song).equals(albumArtist.trim(), ignoreCase = true))

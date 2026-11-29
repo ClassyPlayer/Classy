@@ -16,7 +16,7 @@ Use this skill to write or update GitHub Release descriptions on `ClassyPlayer/C
 Every GitHub release body must follow this exact structure:
 
 1. **Human-readable changelog first**:
-   - For a beta (a GitHub pre-release, tag `YYYYMMDD-beta` or `YYYYMMDD-beta.N`), the first line says it is a beta, for example: `This is a beta release. To get it on the player, choose Settings > General > System Update > Update Channel > Beta.` The bullets follow after a blank line.
+   - For a beta (a GitHub pre-release, tag `YYYYMMDD-beta` or `YYYYMMDD-beta.N`), the first line says it is a beta, for example: `This is a beta release. To get it on the player, choose Settings > About > Update Channel > Beta.` The bullets follow after a blank line.
    - Otherwise, start immediately with the changelog bullets (or a short one-sentence overview for major milestone releases, followed by bullets).
    - Do **not** include a top-level `### Classy Release` heading or "Automated build with full support..." boilerplate.
    - Focus on what changed for the user (features, UI changes, audio/hardware behavior, bug fixes) with light technical context where helpful (for example, `mtkbt` daemon, `libaudiocustparam.so`, `/system/app`, `.y1_thumbs_cache`).

@@ -163,7 +163,7 @@ class LyricsOverlayController(
         context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE).getInt(LyricsScript.PREF, LyricsScript.ORIGINAL)
     )
 
-    /** Plain lyrics in the form of the Lyrics setting; the romanised lines are smaller. */
+    /** Plain lyrics in the form of the Lyrics Script setting; the romanised lines are smaller. */
     private fun applyPlainText() {
         val original = plainLyrics ?: return
         val lines = LyricsScript.plainLines(original, romanisedPlain, scriptMode())
@@ -459,7 +459,7 @@ class LyricsOverlayController(
         for (i in lyricTimestamps.indices) {
             if (i > 0) sb.append("\n\n")
             lineStarts[i] = sb.length
-            // Original + Romanised: the romanised line under the original, smaller; the highlight covers the pair
+            // Original + Romanized: the romanised line under the original, smaller; the highlight covers the pair
             val (text, romanisedStart) = LyricsScript.line(currentLyrics[lyricTimestamps[i]] ?: "", romanisedLyrics[lyricTimestamps[i]], mode)
             sb.append(text)
             lineEnds[i] = sb.length
@@ -575,7 +575,7 @@ class LyricsOverlayController(
         /** Full-width lyrics: about the size of the iPod list text, so a line reads from arm's length. */
         const val TEXT_SIZE_SP = 22f
         const val SIDE_PADDING = 24
-        /** Text size of a romanised line under its original line (setting Original + Romanised). */
+        /** Text size of a romanised line under its original line (setting Original + Romanized). */
         const val ROMANISED_SIZE = 0.8f
     }
 }

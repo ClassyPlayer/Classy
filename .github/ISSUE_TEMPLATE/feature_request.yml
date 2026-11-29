@@ -37,7 +37,7 @@ body:
     id: version
     attributes:
       label: Classy version
-      description: Settings → General → About → Software Version.
+      description: Settings → About → Software Version.
       placeholder: e.g. 20261117 or 20261118-beta
     validations:
       required: false
