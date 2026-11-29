@@ -11,6 +11,25 @@ The app has two flavors with the same `applicationId`: `y2` (Android 4.4, API 19
 - Before a pull request, run `./gradlew testY1ReleaseUnitTest testY2ReleaseUnitTest lintY1Release`. If lint fails on
   errors that were there before your change, check that none of them is `NewApi` and none is in a file you changed.
 
+### Hardware differences
+
+| | Y2 | Y1 |
+| :--- | :--- | :--- |
+| Chip | MT6582 | MT6572 |
+| Side buttons | Power, Volume Up, Volume Down | None |
+| Click wheel | 15 touch pads. The step keys give 9 rows a turn. | 8 touch pads. The step keys give 8 rows a turn. |
+| Wheel pads | The stock kernel gives them (`/proc/tpd_testAdcCh`). | Only with the Classy ROM: its kernel modules (`tools/y1_wheel/`) add the file and put the Classy firmware into the wheel chip. |
+| Bluetooth | A2DP and AVRCP. The ROM turns HFP, PBAP and MAP off. | A2DP. No headset profile (`IBluetoothHeadset` is not found). |
+
+- A feature that needs a side button must also have a path on the Y1: a Settings row or a click wheel action. For
+  example, the Power screen opens only with a hold of Power, so each of its rows needs a place in Settings too. To turn
+  the screen off, the Y1 uses a hold of Center on the main menu (on both players).
+- Get the wheel numbers from `WheelPads.geometry`. Do not write them in the code.
+- In the pad mode, the Y2 wheel sends no step keys, but the Y1 wheel still sends them. `PadWheel.filterKey` drops them while the
+  thumb is on the pads.
+- Both players have the same input device names (`mtk-tpd`, `mtk-kpd`, `mtk-tpd-kpd`) and the same adb serial
+  (`0123456789ABCDEF`). With both on USB, use `adb -t <transport_id>` (from `adb devices -l`).
+
 ## Code
 
 - Keep logic without Android types in its own classes, with JVM tests in `app/src/test/` (see `books/`, `photos/`,
