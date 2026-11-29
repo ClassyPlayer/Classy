@@ -48,7 +48,7 @@ BOOT_POLICY_JAR_SHA256="e4a0adb8281e5940220ad810d48bd797ddaf4e961d4cc7ef1a1f9533
 BOOT_ANIMATION_SHA256="409d4708d60db5b438cc3a042980e901236328cc118f32f08f933855330000a4"
 # Y1 wheel pads: the kernel modules of tools/y1_wheel (build.sh), in tools/rom_assets
 Y1_WHEEL_MODULES="y1_testadc.ko y1_wheelfw.ko"
-Y1_TESTADC_SHA256="bb324e3a50aed6a32d91568b4cc2639c1b8ba3e6a4dd750f14452aa734e8eb97"
+Y1_TESTADC_SHA256="d28b74087240acddfeca38d5a761830ab63fd896a4ec5f226d19b9a4f5f872c3"
 Y1_WHEELFW_SHA256="dd55c46d9534035c780af406492921b5a86be316e6c892779d1729bdcf7bde5d"
 
 usage() {
@@ -700,12 +700,15 @@ fi
 
 # Y1: the wheel pads, for Wheel Mode (Smooth, Quick) and the games. y1_testadc.ko adds /proc/tpd_testAdcCh (the pad
 # mask, as the Y2 kernel has it). It needs the Classy wheel firmware (reg 9 = 0xa5): when the wheel controller answers
-# (reg 0 = 0x55) with another firmware, y1_wheelfw.ko puts it in, one time (tools/y1_wheel/README.md).
+# (reg 0 = 0x55) with another firmware, y1_wheelfw.ko puts it in, one time, and y1_testadc.ko loads again: it makes
+# /proc/tpd_testAdcCh only when the firmware is there (tools/y1_wheel/README.md).
 if [ "$(getprop ro.product.model)" = "Y1" ] && [ -f /system/lib/modules/y1_testadc.ko ]; then
     insmod /system/lib/modules/y1_testadc.ko
     set -- $(cat /proc/tpd_y1_regs 2>/dev/null)
     if [ "$1" = 55 ] && [ "${10}" != a5 ]; then
         insmod /system/lib/modules/y1_wheelfw.ko mode=install
+        rmmod y1_testadc
+        insmod /system/lib/modules/y1_testadc.ko
     fi
 fi
 EOF

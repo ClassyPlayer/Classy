@@ -7,7 +7,7 @@ such file, and the stock Y1 wheel firmware does not give the mask. These two ker
 
 | File | What it does |
 |---|---|
-| `y1_testadc.c` → `y1_testadc.ko` | Adds `/proc/tpd_testAdcCh` (0666, the same text as on the Y2): write `1`/`0` = test mode on/off (controller reg 5 ← 2/0), read = `reg8 << 8 \| reg7` (the pad mask) or `Not in test mode`. Test mode only with the Classy wheel firmware (reg 9 = 0xa5). Also `/proc/tpd_y1_regs` (root): regs 0–15. It uses the stock driver's `tpd_read_byte`/`tpd_write_byte` (I²C 1-0051). |
+| `y1_testadc.c` → `y1_testadc.ko` | Adds `/proc/tpd_testAdcCh` (0666, the same text as on the Y2) only when the controller has the Classy wheel firmware (reg 9 = 0xa5) at load time, so that the app shows Wheel Mode only when the pads work: write `1`/`0` = test mode on/off (controller reg 5 ← 2/0; a failed write gives an error and keeps the mode), read = `reg8 << 8 \| reg7` (the pad mask) or `Not in test mode`. Also `/proc/tpd_y1_regs` (root): regs 0–15. It uses the stock driver's `tpd_read_byte`/`tpd_write_byte` (I²C 1-0051). |
 | `y1_wheelfw.c` → `y1_wheelfw.ko` | One shot (the init always returns -EAGAIN). Puts the Classy wheel firmware into the controller with the stock kernel's own update functions (`spt511x_*`, programming port 1-0060). `mode=probe` writes nothing; `install` (the boot script uses it), `trial` (the next boot puts the stock firmware back) and `stock`. |
 
 ## The Classy wheel firmware

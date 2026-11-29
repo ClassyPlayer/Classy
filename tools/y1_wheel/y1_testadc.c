@@ -1,8 +1,9 @@
 /*
  * y1_testadc: /proc/tpd_testAdcCh for the Innioasis Y1 (stock kernel 3.4.5), same interface as the Y2 kernel.
- * Needs the patched Y1 wheel firmware (y1_wheelfw.ko mode=y1p / y1pkeep): regs 7/8 = pad mask, reg 9 = 0xa5,
- * reg 5 = 2 keeps the chip awake. With the stock firmware (reg 9 != 0xa5) it refuses test mode, because there
- * reg 5 <- 2 puts the chip to sleep after 3 s.
+ * Needs the Classy wheel firmware (y1_wheelfw.ko mode=install): regs 7/8 = pad mask, reg 9 = 0xa5, reg 5 = 2 keeps the
+ * chip awake. /proc/tpd_testAdcCh is made only when the chip has it at load time, so that the app sees the pads only
+ * when they work (the boot script loads the module again after it puts the firmware in). With the stock firmware
+ * (reg 9 != 0xa5) a write of 1 also fails: there reg 5 <- 2 puts the chip to sleep after 3 s.
  *
  * write "1" -> chip reg 5 <- 2 (test mode), "0" -> reg 5 <- 0 (normal).
  * read      -> "Not in test mode\n", or "%d\n" of reg8 << 8 | reg7 (read from the chip on each read at offset 0).
@@ -26,6 +27,8 @@ typedef u8 (*tpd_read_fn)(u8 reg);
 static tpd_write_fn tpd_write;
 static tpd_read_fn tpd_read;
 static int test_mode;
+/* The chip had the Classy wheel firmware at load time: tpd_testAdcCh exists */
+static int has_pads;
 static DEFINE_MUTEX(lock);
 
 static ssize_t testadc_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
@@ -67,11 +70,13 @@ static ssize_t testadc_write(struct file *file, const char __user *buf, size_t c
 		printk(KERN_INFO "y1_testadc: reg 9 = 0x%02x, not the patched firmware: no test mode\n", marker);
 		return -ENODEV;
 	}
-	test_mode = value != 0;
-	ret = tpd_write(5, test_mode ? 2 : 0);
+	/* tpd_write_byte gives the bytes sent (2), or 0 / -1 when the write fails: then the mode stays as it was */
+	ret = tpd_write(5, value ? 2 : 0);
+	if (ret == 2)
+		test_mode = value != 0;
 	mutex_unlock(&lock);
-	printk(KERN_INFO "y1_testadc: reg5 <- %d, ret %d\n", test_mode ? 2 : 0, ret);
-	return count;
+	printk(KERN_INFO "y1_testadc: reg5 <- %d, ret %d\n", value ? 2 : 0, ret);
+	return ret == 2 ? count : -EIO;
 }
 
 static ssize_t regs_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
@@ -109,10 +114,12 @@ static int __init y1_testadc_init(void)
 	printk(KERN_INFO "y1_testadc: tpd_write_byte %p, tpd_read_byte %p\n", tpd_write, tpd_read);
 	if (!tpd_write || !tpd_read)
 		return -ENOENT;
-	if (!proc_create_data("tpd_testAdcCh", 0666, NULL, &testadc_fops, NULL))
+	if (!proc_create_data("tpd_y1_regs", 0400, NULL, &regs_fops, NULL))
 		return -ENOMEM;
-	if (!proc_create_data("tpd_y1_regs", 0400, NULL, &regs_fops, NULL)) {
-		remove_proc_entry("tpd_testAdcCh", NULL);
+	has_pads = tpd_read(9) == PATCH_MARKER;
+	printk(KERN_INFO "y1_testadc: Classy wheel firmware %s\n", has_pads ? "found" : "not found (no tpd_testAdcCh)");
+	if (has_pads && !proc_create_data("tpd_testAdcCh", 0666, NULL, &testadc_fops, NULL)) {
+		remove_proc_entry("tpd_y1_regs", NULL);
 		return -ENOMEM;
 	}
 	return 0;
@@ -121,7 +128,8 @@ static int __init y1_testadc_init(void)
 static void __exit y1_testadc_exit(void)
 {
 	remove_proc_entry("tpd_y1_regs", NULL);
-	remove_proc_entry("tpd_testAdcCh", NULL);
+	if (has_pads)
+		remove_proc_entry("tpd_testAdcCh", NULL);
 	if (test_mode)
 		tpd_write(5, 0);
 	printk(KERN_INFO "y1_testadc: unloaded\n");
