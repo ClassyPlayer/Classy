@@ -93,6 +93,7 @@ object WheelProc {
  * Where the thumb is, for every user of the wheel ([PadWheel] and the games): the controller's own angle when the
  * player has it ([WheelProc.ANGLE], [PadAngle]: Y2 with the Classy wheel firmware), else the pad mask
  * ([WheelProc.TEST_MODE], [PadDecoder]). Both need the test mode on. One for each poll thread; [close] it at the end.
+ * It gives each mask to [TestModeGuard] (with the angle: the mask only while the angle shows a thumb).
  */
 class PadSource private constructor(val useAngle: Boolean) : Closeable {
     /** Positions a turn: [PadAngle.POSITIONS] with the angle, else [PadDecoder.POSITIONS]. */
@@ -102,6 +103,8 @@ class PadSource private constructor(val useAngle: Boolean) : Closeable {
     /** The smallest change of the position (3 with the angle: one angle step). */
     val stepPositions = if (useAngle) PadAngle.POSITIONS / PadAngle.STEPS else 1
     private val file = WheelProc.Reader(if (useAngle) WheelProc.ANGLE else WheelProc.TEST_MODE)
+    /** With the angle: the mask, for [TestModeGuard] (the angle also shows the thumb when the controller is back to steps). */
+    private val maskFile = if (useAngle) WheelProc.Reader(WheelProc.TEST_MODE) else null
     private val decoder = PadDecoder.Reader()
 
     /** A follower for these positions, with their dead band and jump limit. */
@@ -113,10 +116,19 @@ class PadSource private constructor(val useAngle: Boolean) : Closeable {
      */
     fun read(near: Int): Int {
         val value = file.read()
-        return if (useAngle) PadAngle.position(value) else decoder.read(value.coerceAtLeast(0), near)
+        if (!useAngle) {
+            TestModeGuard.onMask(value)
+            return decoder.read(value.coerceAtLeast(0), near)
+        }
+        val position = PadAngle.position(value)
+        if (position != PadDecoder.NONE) maskFile?.let { TestModeGuard.onMask(it.read()) }
+        return position
     }
 
-    override fun close() = file.close()
+    override fun close() {
+        file.close()
+        maskFile?.close()
+    }
 
     companion object {
         /**

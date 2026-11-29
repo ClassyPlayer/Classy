@@ -2,6 +2,7 @@ package com.themoon.y1.games
 
 import android.os.SystemClock
 import com.themoon.y1.navigation.PadSource
+import com.themoon.y1.navigation.TestModeGuard
 import com.themoon.y1.navigation.WheelProc
 
 /**
@@ -13,7 +14,8 @@ import com.themoon.y1.navigation.WheelProc
  * finger covers. While it is on (Y2; the Y1 keeps its step keys, and the game drops them too):
  * - the wheel sends no steps (the app's lists do not scroll): [stop] it before a menu of the app;
  * - every change of the mask repeats the last step key (DPAD_LEFT / DPAD_RIGHT): the game drops those keys;
- * - a screen-on puts the controller back to steps (the kernel's resume): [start] it again after the screen was off.
+ * - a screen-on puts the controller back to steps (the kernel's resume): [start] it again after the screen was off;
+ *   when the controller wakes up later than that, its first step key arms it again ([TestModeGuard]).
  *
  * [start] is false without that file (another device or kernel): the game keeps the scroll steps.
  */
@@ -28,6 +30,7 @@ class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
     fun start(): Boolean {
         if (thread != null) return true
         if (!setTestMode(true)) return false
+        TestModeGuard.hold()
         val s = PadSource.open()
         val t = WheelTracker(s.follower())
         source = s
@@ -45,6 +48,7 @@ class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
         } catch (_: InterruptedException) {}
         source?.close()
         source = null
+        TestModeGuard.unhold()
         setTestMode(false)
         val lift = tracker?.lift().orEmpty()
         tracker = null
@@ -73,7 +77,7 @@ class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
 
         private fun setTestMode(on: Boolean): Boolean {
             if (!WheelProc.TEST_MODE.exists()) return false
-            val ok = WheelProc.setTestMode(on)
+            val ok = if (on) TestModeGuard.arm() else WheelProc.setTestMode(false)
             if (!ok) FliwheelBridge.log("wheel test mode ${if (on) "on" else "off"} failed")
             return ok
         }

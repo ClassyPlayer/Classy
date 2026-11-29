@@ -35,8 +35,8 @@ import kotlin.math.abs
  * [stepMayWrap] stops a turn at the list end. The screen hears each touch and lift ([com.themoon.y1.controllers.ScreenController.onWheelTouch]).
  *
  * - The test mode repeats the last real step key at each mask change: [filterKey] drops the wheel's own step keys. A
- *   step key with no thumb on the pads means that the controller went back to steps (after a screen-on): arm it again
- *   (at most every [REARM_MIN_MS]), and the key acts as a normal step.
+ *   step key with no pad in the mask means that the controller went back to steps (after a screen-on): arm it again
+ *   ([TestModeGuard]), and with no thumb in the positions either the key acts as a normal step.
  * - A ring button touches the pads up to ~100 ms before its key: no move in the first [HOLD_MS] of a touch, nor before
  *   it moved [SLOP_POSITIONS]. A button key drops the moves until [AFTER_BUTTON_MS] after its release; then the thumb
  *   that stays on the wheel starts a new touch.
@@ -72,15 +72,6 @@ object PadWheel {
      */
     private const val SPEED_WINDOW_MS = 160L
     private const val SPEED_MIN_SPAN_MS = 100L
-    /**
-     * A wheel step key is a real step (the controller went back to steps) when no thumb was on the pads in the
-     * [REAL_STEP_MS] before it, checked [CHECK_MS] after it. The test mode also repeats the key when the thumb lifts:
-     * that key comes with no thumb after it, but with a thumb just before it.
-     */
-    private const val REAL_STEP_MS = 150L
-    private const val CHECK_MS = 60L
-    /** At most one re-arm in this time: a re-arm with a thumb on the wheel can make the chip lose the thumb. */
-    private const val REARM_MIN_MS = 500L
     /** The arm at a screen-on can come before the controller is ready: arm again after this time. */
     private const val SCREEN_ON_REARM_MS = 1000L
     /** The moves wait this long; the moves in the last [LIFT_GUARD_MS] before a lift are dropped. */
@@ -113,8 +104,6 @@ object PadWheel {
     @Volatile
     private var cancelUntilMs = 0L
     private var cancelKey = 0
-    @Volatile
-    private var lastArmMs = 0L
     @Volatile
     private var lastThumbMs = 0L
     /** Turns a second of the touch (clockwise positive), for the letter jump; 0 with no thumb. */
@@ -208,9 +197,7 @@ object PadWheel {
     }
 
     private fun arm() {
-        lastArmMs = SystemClock.uptimeMillis()
-        WheelProc.setTestMode(false)
-        WheelProc.setTestMode(true)
+        TestModeGuard.arm()
     }
 
     private val tick = object : Runnable {
@@ -231,8 +218,7 @@ object PadWheel {
         ApiCompat.isInteractive(a) && !a.isFakeScreenOff && !isGame(a)
 
     private fun start() {
-        lastArmMs = SystemClock.uptimeMillis()
-        if (!WheelProc.setTestMode(false) || !WheelProc.setTestMode(true)) return
+        if (!TestModeGuard.arm()) return
         thread = Thread({ poll() }, "PadWheel").also { it.start() }
     }
 
@@ -250,23 +236,31 @@ object PadWheel {
 
     /**
      * A key from MainActivity.dispatchKeyEvent, before all else. True = drop it: a step key of the wheel (the repeat
-     * of the test mode). A step key with no thumb is a real step: arm again, and it acts as a normal step.
+     * of the test mode). A step key with no pad in the mask is a real step: arm again ([TestModeGuard]); with no thumb
+     * in the positions either, it acts as a normal step (on the Y2 the angle still moves the rows). Also while Wheel
+     * Test or a game has the test mode ([TestModeGuard.isHeld]): there the key goes on as it is.
      */
     fun filterKey(event: KeyEvent): Boolean {
-        if (thread == null || event.scanCode == SCAN_CODE) return false
-        if (event.device?.name != "mtk-tpd") return false
+        if (event.scanCode == SCAN_CODE) return false
         val code = event.keyCode
-        if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+        val step = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+        if (thread == null) {
+            if (step && event.action == KeyEvent.ACTION_DOWN && TestModeGuard.isHeld && event.device?.name == "mtk-tpd") {
+                val keyMs = event.eventTime
+                main.postDelayed({ if (TestModeGuard.isHeld) TestModeGuard.checkStep(keyMs) }, TestModeGuard.CHECK_MS)
+            }
+            return false
+        }
+        if (event.device?.name != "mtk-tpd") return false
+        if (step) {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 val delta = if (code == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
                 val keyMs = event.eventTime
                 // The repeat comes up to ~20 ms before the poll reads its mask: decide a little later
                 main.postDelayed({
-                    if (thread != null && lastThumbMs < keyMs - REAL_STEP_MS) {
-                        if (SystemClock.uptimeMillis() - lastArmMs >= REARM_MIN_MS) arm()
-                        sendStep(delta)
-                    }
-                }, CHECK_MS)
+                    if (thread != null && TestModeGuard.checkStep(keyMs) &&
+                        lastThumbMs < keyMs - TestModeGuard.REAL_STEP_MS) sendStep(delta)
+                }, TestModeGuard.CHECK_MS)
             }
             return true
         }
