@@ -4,7 +4,10 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
+import android.os.PowerManager
 import android.view.View
+import com.themoon.y1.MainActivity
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.games.WheelPads
 import com.themoon.y1.games.WheelSensor
@@ -46,40 +49,58 @@ class WheelTestView(context: Context) : View(context) {
 
     private val poll = object : Runnable {
         override fun run() {
-            read()
-            invalidate()
-            postDelayed(this, POLL_MS)
+            if (inView()) {
+                acquire()
+                read()
+                invalidate()
+                postDelayed(this, POLL_MS)
+            } else {
+                release()
+                postDelayed(this, IDLE_MS)
+            }
         }
     }
 
+    /** True after [acquire] and before [release]: the file is open (when it can be) and the test mode is set. */
+    private var acquired = false
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        post(poll)
+    }
+
     override fun onDetachedFromWindow() {
-        stop()
+        removeCallbacks(poll)
+        release()
         super.onDetachedFromWindow()
     }
 
     /**
-     * Also at the attach (View.dispatchAttachedToWindow). The page goes out of view (screen off, another app) and comes
-     * back: no reads and no own test mode meanwhile.
+     * The page shows: on Android 4.2 a screen-off only pauses the activity (the window stays visible), so as
+     * [PadWheel] it also needs the screen on, the window focus and not the app's own screen-off.
      */
-    override fun onWindowVisibilityChanged(visibility: Int) {
-        super.onWindowVisibilityChanged(visibility)
-        if (visibility == VISIBLE) start() else stop()
+    private fun inView(): Boolean {
+        if (windowVisibility != VISIBLE || !hasWindowFocus()) return false
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        @Suppress("DEPRECATION")
+        val screenOn = pm == null || (if (Build.VERSION.SDK_INT >= 20) pm.isInteractive else pm.isScreenOn)
+        return screenOn && (context as? MainActivity)?.isFakeScreenOff != true
     }
 
-    private fun start() {
-        if (input != null) return
+    private fun acquire() {
+        if (acquired) return
+        acquired = true
         if (file.exists() && !PadWheel.isActive) ownTestMode = write(true)
         input = try {
             RandomAccessFile(file, "r")
         } catch (_: Exception) {
             null
         }
-        removeCallbacks(poll)
-        post(poll)
     }
 
-    private fun stop() {
-        removeCallbacks(poll)
+    private fun release() {
+        if (!acquired) return
+        acquired = false
         try {
             input?.close()
         } catch (_: Exception) {}
@@ -172,5 +193,7 @@ class WheelTestView(context: Context) : View(context) {
 
     private companion object {
         const val POLL_MS = 20L
+        /** Out of view: a check for the return only. */
+        const val IDLE_MS = 250L
     }
 }
