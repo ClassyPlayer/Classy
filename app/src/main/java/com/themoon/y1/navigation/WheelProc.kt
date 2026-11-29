@@ -4,6 +4,8 @@ import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import com.themoon.y1.games.WheelGeometry
+import com.themoon.y1.games.WheelPads
 
 /**
  * The wheel controller's files in /proc, for the pad wheel ([PadWheel]), the games
@@ -83,6 +85,55 @@ object WheelProc {
             try {
                 input?.close()
             } catch (_: Exception) {}
+        }
+    }
+}
+
+/**
+ * Where the thumb is, for every user of the wheel ([PadWheel] and the games): the controller's own angle when the
+ * player has it ([WheelProc.ANGLE], [PadAngle]: Y2 with the Classy wheel firmware), else the pad mask
+ * ([WheelProc.TEST_MODE], [PadDecoder]). Both need the test mode on. One for each poll thread; [close] it at the end.
+ */
+class PadSource private constructor(val useAngle: Boolean) : Closeable {
+    /** Positions a turn: [PadAngle.POSITIONS] with the angle, else [PadDecoder.POSITIONS]. */
+    val positionsPerTurn = if (useAngle) PadAngle.POSITIONS else PadDecoder.POSITIONS
+    /** Positions for each mask position: the geometry's values ([WheelGeometry]) are in mask positions. */
+    val scale = positionsPerTurn / PadDecoder.POSITIONS
+    /** The smallest change of the position (3 with the angle: one angle step). */
+    val stepPositions = if (useAngle) PadAngle.POSITIONS / PadAngle.STEPS else 1
+    private val file = WheelProc.Reader(if (useAngle) WheelProc.ANGLE else WheelProc.TEST_MODE)
+    private val decoder = PadDecoder.Reader()
+
+    /** A follower for these positions, with their dead band and jump limit. */
+    fun follower(): PadFollower = follower(useAngle)
+
+    /**
+     * The position now, or [PadDecoder.NONE] with no thumb. [near]: the followed position (with the mask, two fingers
+     * make two groups of pads: the one near it), or [PadDecoder.NONE].
+     */
+    fun read(near: Int): Int {
+        val value = file.read()
+        return if (useAngle) PadAngle.position(value) else decoder.read(value.coerceAtLeast(0), near)
+    }
+
+    override fun close() = file.close()
+
+    companion object {
+        /**
+         * With the angle: the followed position stays this many positions behind the thumb (5.4°). A still thumb
+         * changes the angle by 1 step (3); at the edge between two pads the angle can jump 6–8 steps, but a jump back and
+         * forth moves no row (each reversal counts the row again).
+         */
+        const val ANGLE_DEAD_POSITIONS = 9
+
+        /** The angle when this player has it, else the pad mask. */
+        fun open(): PadSource = PadSource(WheelProc.ANGLE.exists())
+
+        /** A follower for the positions of the angle ([useAngle]) or of the mask. */
+        fun follower(useAngle: Boolean): PadFollower {
+            val perTurn = if (useAngle) PadAngle.POSITIONS else PadDecoder.POSITIONS
+            val jump = WheelPads.geometry.jumpPositions * (perTurn / PadDecoder.POSITIONS)
+            return PadFollower(perTurn, if (useAngle) ANGLE_DEAD_POSITIONS else 1, jump)
         }
     }
 }

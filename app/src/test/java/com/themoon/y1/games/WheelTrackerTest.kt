@@ -2,13 +2,18 @@ package com.themoon.y1.games
 
 import com.themoon.y1.navigation.PadDecoder
 import com.themoon.y1.navigation.PadFollower
+import com.themoon.y1.navigation.PadSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WheelTrackerTest {
-    private val tracker = WheelTracker()
+    private val tracker = WheelTracker(PadSource.follower(useAngle = false))
+    private val reader = PadDecoder.Reader()
+
+    /** A mask as the mask source reads it ([PadSource] without the angle). */
+    private fun WheelTracker.onMask(mask: Int, timeMs: Long) = onPosition(reader.read(mask, near), timeMs)
 
     /** The pads [from] to [to] (clockwise, inclusive) as a mask. */
     private fun pads(from: Int, to: Int = from): Int {

@@ -217,4 +217,17 @@ class PadTrackTest {
         assertEquals(9, f.step)
         assertEquals(PadFollower.RESTART, f.read(10, 112))
     }
+
+    @Test
+    fun theAngleFollowerHasItsOwnDeadBand() {
+        // The games and the menus get the same follower from PadSource: with the angle, 600 a turn and 9 behind
+        val f = PadSource.follower(useAngle = true)
+        assertEquals(PadAngle.POSITIONS, f.positionsPerTurn)
+        assertEquals(PadFollower.TOUCH, f.read(PadAngle.position(60), 0))
+        // A rock of 3 angle steps (9 positions) moves nothing; one step more moves 3
+        assertEquals(PadFollower.IDLE, f.read(PadAngle.position(63), 4))
+        assertEquals(PadFollower.MOVE, f.read(PadAngle.position(64), 8))
+        assertEquals(3, f.step)
+        assertEquals(PadDecoder.POSITIONS, PadSource.follower(useAngle = false).positionsPerTurn)
+    }
 }

@@ -102,21 +102,22 @@ object WheelPads {
 }
 
 /**
- * One finger on the wheel, from the pad masks of [WheelSensor] (one per poll), as game input:
+ * One finger on the wheel, from the positions of [WheelSensor] (one per poll, from a
+ * [com.themoon.y1.navigation.PadSource]: the controller's angle or the pad mask, as in the menus), as game input:
  * - the turn as [GameInput.Wheel] at [DETENTS_PER_TURN] detents a turn, like the iPod wheel;
  * - where the finger rests as [GameInput.WheelTouch] (null when it lifts).
  *
- * The mask is read as in the menus ([PadDecoder]: the group of pads near the finger) and followed as there
- * ([PadFollower]: the dead band, the lift time, a jump is another finger).
+ * The positions are followed as in the menus ([PadFollower]: the dead band, the lift time, a jump is another finger).
  */
-class WheelTracker {
-    private val reader = PadDecoder.Reader()
-    private val follower = PadFollower(PadDecoder.POSITIONS, dead = 1, jump = WheelPads.geometry.jumpPositions)
+class WheelTracker(private val follower: PadFollower) {
     private var detents = 0.0
     private var sentAngle: Int? = null
 
-    fun onMask(mask: Int, timeMs: Long): List<GameInput> {
-        val pos = reader.read(mask, if (follower.touching) follower.raw else PadDecoder.NONE)
+    /** The followed position, for [com.themoon.y1.navigation.PadSource.read] (two fingers: the one near it). */
+    val near: Int get() = if (follower.touching) follower.raw else PadDecoder.NONE
+
+    /** One read: [pos] (or [PadDecoder.NONE]) at [timeMs]. */
+    fun onPosition(pos: Int, timeMs: Long): List<GameInput> {
         val event = follower.read(pos, timeMs)
         if (event == PadFollower.LIFT) return lift()
         if (!follower.touching) return emptyList()

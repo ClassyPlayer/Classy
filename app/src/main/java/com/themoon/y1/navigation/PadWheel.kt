@@ -95,12 +95,6 @@ object PadWheel {
     private const val MAX_BATCH_ROWS = 30
     /** Time limit of the screen lock of [keepScreenOn]: longer than its renewal (1 s). */
     private const val SCREEN_LOCK_MS = 2000L
-    /**
-     * With the angle: the followed position stays this many fine positions behind the thumb (5.4°). A still thumb
-     * changes the angle by 1 step (3); at the edge between two pads the angle can jump 6–8 steps, but a jump back and
-     * forth moves no row (each reversal counts the row again).
-     */
-    private const val ANGLE_DEAD_POSITIONS = 9
     const val SCAN_CODE = 0x7f01
 
     /** True while the pad wheel reads the pads (the test mode is on). */
@@ -288,14 +282,10 @@ object PadWheel {
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         PadDecoder.prepare()
         val geometry = WheelPads.geometry
-        val useAngle = WheelProc.ANGLE.exists()
-        val perTurn = if (useAngle) PadAngle.POSITIONS else PadDecoder.POSITIONS
-        // Fine positions for each mask position (the geometry's values are in mask positions)
-        val scale = perTurn / PadDecoder.POSITIONS
-        positionsPerTurn = perTurn
-        val follower = PadFollower(perTurn, if (useAngle) ANGLE_DEAD_POSITIONS else 1, geometry.jumpPositions * scale)
-        val reader = PadDecoder.Reader()
-        val padSpeed = PadSpeed(perTurn, if (useAngle) PadAngle.POSITIONS / PadAngle.STEPS else 1)
+        val source = PadSource.open()
+        positionsPerTurn = source.positionsPerTurn
+        val follower = source.follower()
+        val padSpeed = PadSpeed(source.positionsPerTurn, source.stepPositions)
         var touch = 0 // touch id: the main thread counts rows again for each touch
         var touchMs = 0L
         var travel = 0 // since the touch (or the button restart)
@@ -304,13 +294,9 @@ object PadWheel {
         val pendingMs = LongArray(64)
         val pendingMove = IntArray(64)
         var pending = 0
-        WheelProc.Reader(if (useAngle) WheelProc.ANGLE else WheelProc.TEST_MODE).use { file ->
+        source.use {
             while (thread === Thread.currentThread()) {
-                val value = file.read()
-                val pos = when {
-                    useAngle -> PadAngle.position(value)
-                    else -> reader.read(value.coerceAtLeast(0), if (follower.touching) follower.raw else PadDecoder.NONE)
-                }
+                val pos = source.read(if (follower.touching) follower.raw else PadDecoder.NONE)
                 val now = SystemClock.uptimeMillis()
                 when (follower.read(pos, now)) {
                     PadFollower.LIFT -> {
@@ -357,7 +343,7 @@ object PadWheel {
                         pending = 0
                         touch++
                     } else {
-                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions * scale) released = true
+                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions * source.scale) released = true
                         if (released && held != 0) {
                             if (pending == pendingMs.size) pending-- // cannot happen at 4 ms polls; keep the newest
                             pendingMs[pending] = now

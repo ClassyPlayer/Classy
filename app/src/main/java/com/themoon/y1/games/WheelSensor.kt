@@ -1,10 +1,12 @@
 package com.themoon.y1.games
 
 import android.os.SystemClock
+import com.themoon.y1.navigation.PadSource
 import com.themoon.y1.navigation.WheelProc
 
 /**
- * The wheel as a position sensor, for the games ([WheelTracker] turns its pad masks into [GameInput]).
+ * The wheel as a position sensor, for the games ([WheelTracker] turns its positions into [GameInput]). The positions
+ * come from a [PadSource], as in the menus: the controller's angle when the player has it, else the pad mask.
  *
  * The wheel controller has a test mode, switched by the kernel's /proc/tpd_testAdcCh ([WheelProc.TEST_MODE]; on the Y1
  * from the Classy ROM's kernel module): it then reports which of its touch pads ([WheelPads.geometry]: Y2 15, Y1 8) a
@@ -18,14 +20,19 @@ import com.themoon.y1.navigation.WheelProc
 class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
     @Volatile
     private var thread: Thread? = null
-    private val tracker = WheelTracker()
+    private var source: PadSource? = null
+    private var tracker: WheelTracker? = null
 
     val isActive: Boolean get() = thread != null
 
     fun start(): Boolean {
         if (thread != null) return true
         if (!setTestMode(true)) return false
-        thread = Thread({ poll() }, "WheelSensor").also { it.start() }
+        val s = PadSource.open()
+        val t = WheelTracker(s.follower())
+        source = s
+        tracker = t
+        thread = Thread({ poll(s, t) }, "WheelSensor").also { it.start() }
         return true
     }
 
@@ -36,22 +43,22 @@ class WheelSensor(private val onInputs: (List<GameInput>) -> Unit) {
         try {
             t.join(200)
         } catch (_: InterruptedException) {}
+        source?.close()
+        source = null
         setTestMode(false)
-        val lift = tracker.lift()
+        val lift = tracker?.lift().orEmpty()
+        tracker = null
         if (lift.isNotEmpty()) onInputs(lift)
     }
 
-    private fun poll() {
-        WheelProc.Reader(WheelProc.TEST_MODE).use { file ->
-            while (thread === Thread.currentThread()) {
-                // The pads a finger covers; 0 with no finger, or when the file says "Not in test mode" (-1)
-                val inputs = tracker.onMask(file.read().coerceAtLeast(0), SystemClock.uptimeMillis())
-                if (inputs.isNotEmpty()) onInputs(inputs)
-                try {
-                    Thread.sleep(POLL_MS)
-                } catch (_: InterruptedException) {
-                    return
-                }
+    private fun poll(source: PadSource, tracker: WheelTracker) {
+        while (thread === Thread.currentThread()) {
+            val inputs = tracker.onPosition(source.read(tracker.near), SystemClock.uptimeMillis())
+            if (inputs.isNotEmpty()) onInputs(inputs)
+            try {
+                Thread.sleep(POLL_MS)
+            } catch (_: InterruptedException) {
+                return
             }
         }
     }
