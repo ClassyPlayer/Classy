@@ -85,7 +85,7 @@ token.
 ```bash
 curl -s -X POST "https://uploads.github.com/user-attachments/assets?name=promo-<TAG>.png&content_type=image/png&repository_id=$(gh api repos/ClassyPlayer/Classy --jq .id)" \
   -H "Authorization: Bearer $(gh auth token)" -H "Content-Type: image/png" \
-  --data-binary @<work>/promo.png | grep -o 'https://github.com/user-attachments/assets/[0-9a-f-]*' | head -1
+  --data-binary @<work>/promo.png | python3 -c 'import json,sys; print(json.load(sys.stdin)["url"])'
 ```
 
 The result is `https://github.com/user-attachments/assets/<uuid>`. An anonymous fetch of it gives 404; the release
