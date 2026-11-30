@@ -177,14 +177,20 @@ object PadWheel {
         this.activity = null
     }
 
-    /** Screen on: the controller is back to steps; arm it again now and a little later (the tick also starts the poll). */
+    /**
+     * Screen on: the controller is back to steps. No arm and no poll for [TestModeGuard.SCREEN_ON_WAIT_MS] (the tick stops
+     * a poll that still runs, and starts it with an arm after the wait); arm again a little later.
+     */
     fun onScreenOn() {
-        if (thread != null) arm()
+        screenOnMs = SystemClock.uptimeMillis()
         main.removeCallbacks(rearmLater)
-        main.postDelayed(rearmLater, SCREEN_ON_REARM_MS)
+        main.postDelayed(rearmLater, TestModeGuard.SCREEN_ON_WAIT_MS + SCREEN_ON_REARM_MS)
         main.removeCallbacks(tick)
         main.post(tick)
     }
+
+    /** Uptime of the last screen-on ([onScreenOn]); 0 before the first. */
+    private var screenOnMs = 0L
 
     private val rearmLater = Runnable { if (thread != null) arm() }
 
@@ -215,7 +221,8 @@ object PadWheel {
         a.getActiveScreenController() is com.themoon.y1.controllers.games.GamePlayerController
 
     private fun shouldRun(a: MainActivity): Boolean = mode(a) != 0 && isSupported() && a.hasWindowFocus() &&
-        ApiCompat.isInteractive(a) && !a.isFakeScreenOff && !isGame(a)
+        ApiCompat.isInteractive(a) && !a.isFakeScreenOff && !isGame(a) &&
+        TestModeGuard.screenOnWaitDone(SystemClock.uptimeMillis(), screenOnMs)
 
     private fun start() {
         if (!TestModeGuard.arm()) return

@@ -20,6 +20,12 @@ object TestModeGuard {
     const val CHECK_MS = 60L
     /** At most one arm in this time: an arm with a thumb on the wheel can make the controller lose the thumb. */
     const val REARM_MIN_MS = 500L
+    /**
+     * No arm and no pad poll in this time after a screen-on: the wheel sends its step keys. An arm and the poll while
+     * the controller and the display wake up made the Y2's GPU stop for 3–14 s (Mali "GP Job / Frame didn't finished
+     * in 1000000 us"): the screen froze and the keys (also POWER) came late.
+     */
+    const val SCREEN_ON_WAIT_MS = 3000L
 
     /** Uptime of the last read with a pad in the mask (any poll thread). */
     @Volatile
@@ -62,6 +68,9 @@ object TestModeGuard {
 
     /** True when a step key at [keyMs] is a real step: no pad in the mask since [REAL_STEP_MS] before it. */
     fun isRealStep(keyMs: Long, lastPadMs: Long): Boolean = lastPadMs < keyMs - REAL_STEP_MS
+
+    /** True when the pads may be used again: [SCREEN_ON_WAIT_MS] after the last screen-on. */
+    fun screenOnWaitDone(nowMs: Long, screenOnMs: Long): Boolean = nowMs - screenOnMs >= SCREEN_ON_WAIT_MS
 
     /** True when an arm may come now ([REARM_MIN_MS] after the last one). */
     fun mayArm(nowMs: Long, lastArmMs: Long): Boolean = nowMs - lastArmMs >= REARM_MIN_MS
