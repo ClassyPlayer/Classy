@@ -15,6 +15,7 @@ import com.themoon.y1.games.WheelPads
 import com.themoon.y1.navigation.PadAngle
 import com.themoon.y1.navigation.PadDecoder
 import com.themoon.y1.navigation.PadWheel
+import com.themoon.y1.navigation.TestModeGuard
 import com.themoon.y1.navigation.WheelProc
 import java.util.Locale
 import kotlin.math.abs
@@ -32,7 +33,7 @@ import kotlin.math.sin
  * of the touch; the centre gives the position in degrees.
  *
  * It reads [WheelProc.TEST_MODE] (and [WheelProc.ANGLE]) about 50 times a second while it shows. When the pad wheel does not run (Wheel Mode
- * Classic), it turns the test mode on itself, and off when it goes.
+ * Classic), it turns the test mode on itself, and off when it goes; [TestModeGuard] arms it again after a late screen-on.
  */
 class WheelTestView(context: Context) : View(context) {
     private var input: WheelProc.Reader? = null
@@ -171,17 +172,21 @@ class WheelTestView(context: Context) : View(context) {
 
     /**
      * The page shows: on Android 4.2 a screen-off only pauses the activity (the window stays visible), so as
-     * [PadWheel] it also needs the screen on, the window focus and not the app's own screen-off.
+     * [PadWheel] it also needs the screen on, the window focus and not the app's own screen-off. [isShown]: a hidden
+     * Settings screen (Hold Back to Now Playing) keeps the row attached, but the page is gone.
      */
     private fun inView(): Boolean {
-        if (windowVisibility != VISIBLE || !hasWindowFocus()) return false
+        if (windowVisibility != VISIBLE || !isShown || !hasWindowFocus()) return false
         return ApiCompat.isInteractive(context) && (context as? MainActivity)?.isFakeScreenOff != true
     }
 
     private fun acquire() {
         if (acquired) return
         acquired = true
-        if (!PadWheel.isActive) ownTestMode = WheelProc.setTestMode(true)
+        if (!PadWheel.isActive) {
+            ownTestMode = TestModeGuard.arm()
+            if (ownTestMode) TestModeGuard.hold()
+        }
         input = WheelProc.Reader(WheelProc.TEST_MODE).takeIf { it.isOpen }
         angleInput = WheelProc.Reader(WheelProc.ANGLE).takeIf { it.isOpen }
     }
@@ -195,7 +200,10 @@ class WheelTestView(context: Context) : View(context) {
         angleInput = null
         fineTurn = null
         // When the pad wheel started meanwhile, the test mode is its own now
-        if (ownTestMode && !PadWheel.isActive) WheelProc.setTestMode(false)
+        if (ownTestMode) {
+            TestModeGuard.unhold()
+            if (!PadWheel.isActive) WheelProc.setTestMode(false)
+        }
         ownTestMode = false
         // A touch after the return is a new touch
         mask = 0
@@ -206,6 +214,7 @@ class WheelTestView(context: Context) : View(context) {
 
     private fun read() {
         val m = (input ?: return).read().coerceAtLeast(0)
+        TestModeGuard.onMask(m)
         reads++
         val p = reader.read(m, position)
         if (p == PadDecoder.NONE) travel = 0
