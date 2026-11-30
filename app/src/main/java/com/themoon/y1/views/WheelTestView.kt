@@ -172,10 +172,11 @@ class WheelTestView(context: Context) : View(context) {
 
     /**
      * The page shows: on Android 4.2 a screen-off only pauses the activity (the window stays visible), so as
-     * [PadWheel] it also needs the screen on, the window focus and not the app's own screen-off.
+     * [PadWheel] it also needs the screen on, the window focus and not the app's own screen-off. [isShown]: a hidden
+     * Settings screen (Hold Back to Now Playing) keeps the row attached, but the page is gone.
      */
     private fun inView(): Boolean {
-        if (windowVisibility != VISIBLE || !hasWindowFocus()) return false
+        if (windowVisibility != VISIBLE || !isShown || !hasWindowFocus()) return false
         return ApiCompat.isInteractive(context) && (context as? MainActivity)?.isFakeScreenOff != true
     }
 
