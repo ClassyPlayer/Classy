@@ -138,8 +138,7 @@ class PhotoPreviewView(context: Context) : FrameLayout(context) {
             token++
             lastPath = null
             lastBitmap = null
-            image.setImageBitmap(TablerIcons.renderTile(TablerIcons.PHOTO, PANE_W, PANE_W / 3,
-                ThemeManager.getTextColorSecondary(), 0x22888888, 0f))
+            image.setImageBitmap(placeholder(ThemeManager.getTextColorSecondary()))
             return
         }
         // Screen off or blanked: wait, no decode
@@ -184,6 +183,15 @@ class PhotoPreviewView(context: Context) : FrameLayout(context) {
 
         /** The last photo shown, for the next time the row is selected (the view stays, but the decode takes time). */
         private var lastBitmap: Bitmap? = null
+
+        /** The tile for no photos, and its icon colour: made once (each new tile stopped the wheel steps at the Photos row). */
+        private var placeholderTile: Bitmap? = null
+        private var placeholderColor = 0
+
+        private fun placeholder(color: Int): Bitmap =
+            placeholderTile?.takeIf { placeholderColor == color }
+                ?: TablerIcons.renderTile(TablerIcons.PHOTO, PANE_W, PANE_W / 3, color, 0x22888888, 0f)
+                    .also { placeholderTile = it; placeholderColor = color }
 
         /** The card changed: the next preview picks from the new photos. */
         fun forget() {
