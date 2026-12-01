@@ -25,7 +25,7 @@ object TestModeGuard {
      * the controller and the display wake up made the Y2's GPU stop for 3–14 s (Mali "GP Job / Frame didn't finished
      * in 1000000 us"): the screen froze and the keys (also POWER) came late.
      */
-    const val SCREEN_ON_WAIT_MS = 3000L
+    const val SCREEN_ON_WAIT_MS = 1000L
 
     /** Uptime of the last read with a pad in the mask (any poll thread). */
     @Volatile

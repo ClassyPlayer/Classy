@@ -178,11 +178,13 @@ object PadWheel {
     }
 
     /**
-     * Screen on: the controller is back to steps. No arm and no poll for [TestModeGuard.SCREEN_ON_WAIT_MS] (the tick stops
-     * a poll that still runs, and starts it with an arm after the wait); arm again a little later.
+     * Screen on: the controller is back to steps. No arm and no poll for [TestModeGuard.SCREEN_ON_WAIT_MS] (a poll that
+     * still runs stops now; the tick starts it with an arm after the wait); arm again a little later.
      */
     fun onScreenOn() {
         screenOnMs = SystemClock.uptimeMillis()
+        // A poll that still runs (a short screen-off) reads no more in the wait; no write: the kernel's resume reset it
+        stop(write = false)
         main.removeCallbacks(rearmLater)
         main.postDelayed(rearmLater, TestModeGuard.SCREEN_ON_WAIT_MS + SCREEN_ON_REARM_MS)
         main.removeCallbacks(tick)
