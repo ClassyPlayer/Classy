@@ -375,6 +375,8 @@ class BrowserController(
         // Compilations lists only compilation albums. Artists (and the albums of an artist in it) then
         // leaves out their tracks. SongItem.isCompilation is set when the library loads.
         val compilationsOnly = type == "ALBUM" && currentBrowserMode is BrowserMode.Compilations
+        // All albums of the music library: the kept album index (AlbumIndexCache), not a pass over all songs
+        val allAlbums = type == "ALBUM" && !compilationsOnly && categoryArtistFilter.isEmpty() && !isAudiobookLibraryMode
         val hideCompilationTracks = (type == "TRACK_ARTIST" ||
             (type == "ALBUM" && categoryArtistFilterIsTrackArtist && categoryArtistFilter.isNotEmpty())) &&
             artistsHideCompilations()
@@ -384,7 +386,7 @@ class BrowserController(
         val artistNames = ArrayList<String>()
         val albumSongs = ArrayList<SongItem>()
 
-        for (song in activeLibrary) {
+        if (!allAlbums) for (song in activeLibrary) {
             if (compilationsOnly && !song.isCompilation) continue
             if (com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)) continue
             if (type == "ALBUM" && categoryArtistFilter.isNotEmpty()) {
@@ -442,7 +444,8 @@ class BrowserController(
             val names = SortName.order()
             val order = compareBy<SongItem, String>(names) { it.album }.thenBy(names) { AlbumKey.artistOf(it) }
                 .thenBy(java.lang.String.CASE_INSENSITIVE_ORDER) { it.album }
-            val albums = AlbumKey.firstSongPerAlbum(albumSongs).sortedWith(
+            val firsts = if (allAlbums) albumIndex().firstSongs else AlbumKey.firstSongPerAlbum(albumSongs)
+            val albums = firsts.sortedWith(
                 if (byYear) compareBy<SongItem, String>(naturalOrder()) { AlbumYear.of(it.year) ?: "9999" }.then(order) else order
             )
             albums.mapTo(categories) { it.album }
@@ -460,6 +463,12 @@ class BrowserController(
         screen.show(ListSpec(catTitle, adapter = CategoryListAdapter(categories, type, isAudiobookLibraryMode, albumArtists = albumArtists, albumYears = albumYears),
             empty = localize(if (albumList) "No albums found." else "No results found."), letters = true))
     }
+
+    /** The album index of the music library (AlbumIndexCache): made here only when the background one is not ready. */
+    fun albumIndex(): com.themoon.y1.models.AlbumIndex =
+        com.themoon.y1.models.AlbumIndexCache.get(MainActivity.musicLibraryVersion) {
+            synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
+        }
 
     fun buildVirtualSongs() {
         if (waitForScan()) return

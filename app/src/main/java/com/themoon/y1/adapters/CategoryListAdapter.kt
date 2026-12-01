@@ -49,9 +49,9 @@ class CategoryListAdapter(
     private val albumYears: List<String>? = null
 ) : BaseAdapter(), RowTexts {
 
-    private var albumSongCounts: MutableMap<String, Int>? = null
-    private var albumFilesMap: MutableMap<String, MutableList<File>>? = null
-    private var albumArtistsMap: MutableMap<String, String>? = null
+    private var albumSongCounts: Map<String, Int>? = null
+    private var albumFilesMap: Map<String, List<File>>? = null
+    private var albumArtistsMap: Map<String, String>? = null
     private var cachedAllSongsCount = -1
     private val showAlbumArtist = AlbumKey.byArtist && type == "ALBUM" && MainActivity.instance?.browserController?.categoryArtistFilter.isNullOrEmpty()
 
@@ -73,8 +73,10 @@ class CategoryListAdapter(
             val compilationsOnly = type == "ALBUM" && bc?.currentBrowserMode is BrowserMode.Compilations
             val hideCompilationTracks = type == "ALBUM" && artistFilter.isNotEmpty() && isTrackArtist &&
                 bc?.artistsHideCompilations() == true
+            // All albums of the music library: the maps of the kept album index, not a pass over all songs
+            val index = if (type == "ALBUM" && !compilationsOnly && artistFilter.isEmpty() && !isAudiobook) bc?.albumIndex() else null
 
-            for (song in activeLibrary) {
+            if (index == null) for (song in activeLibrary) {
                 if (compilationsOnly && !song.isCompilation) continue
                 if (com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)) continue
                 if (type == "GENRE_ALBUM") {
@@ -113,9 +115,9 @@ class CategoryListAdapter(
                     artists[song.album] = primaryArtist
                 }
             }
-            albumSongCounts = counts
-            albumFilesMap = filesMap
-            albumArtistsMap = artists
+            albumSongCounts = index?.counts ?: counts
+            albumFilesMap = index?.files ?: filesMap
+            albumArtistsMap = index?.artists ?: artists
         }
     }
 

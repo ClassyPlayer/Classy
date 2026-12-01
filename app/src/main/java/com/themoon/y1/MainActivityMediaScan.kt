@@ -105,6 +105,9 @@ internal fun MainActivity.startMediaLibraryScanInternal() {
 internal fun MainActivity.rebuildUniqueAlbumListInternal() {
     // Runs after each library load, scan and sync: find the compilation albums once, not at each browse.
     com.themoon.y1.models.Compilations.mark(MainActivity.customLibrary)
+    // Music → Albums: the album index of this library, made now on a background thread from a copy of the songs
+    val version = ++MainActivity.musicLibraryVersion
+    com.themoon.y1.models.AlbumIndexCache.prepare(version, synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) })
     uniqueAlbumList.clear()
     // One song per album, without the singles and EPs that Settings → Cover Flow hides
     val filter = com.themoon.y1.controllers.coverflow.CoverFlowAlbums.Filter.of(AppPrefs.get(this))
