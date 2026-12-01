@@ -1,13 +1,11 @@
 package com.themoon.y1
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import com.themoon.y1.managers.ArtDecode
 import com.themoon.y1.managers.MediaLibraryManager
-import java.io.BufferedInputStream
 import java.io.File
-import java.io.FileInputStream
 
 internal fun MainActivity.createStatusBarBackground(): GradientDrawable {
     return ThemeManager.createStatusBarBackground()
@@ -15,15 +13,9 @@ internal fun MainActivity.createStatusBarBackground(): GradientDrawable {
 
 internal fun MainActivity.applyCachedCoverArtInternal(imagePath: String) {
     try {
-        val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-        val bmp = BitmapFactory.decodeFile(imagePath, opts) ?: return
+        val bytes = File(imagePath).readBytes()
+        val bmp = ArtDecode.decode(bytes, 2) ?: return
         ivAlbumArt.setImageBitmap(bmp)
-
-        val file = File(imagePath)
-        val bytes = ByteArray(file.length().toInt())
-        val buf = BufferedInputStream(FileInputStream(file))
-        buf.read(bytes, 0, bytes.size)
-        buf.close()
 
         lastAlbumArtBytes = bytes
         refreshNowPlayingPreview()
@@ -38,7 +30,8 @@ internal fun MainActivity.fetchRandomIdleCoverAsyncInternal() {
             if (randomSong != null) {
                 val cover = MediaLibraryManager.getInstance().findFolderCover(randomSong.file.parentFile)
                 if (cover != null && cover.exists()) {
-                    val bmp = BitmapFactory.decodeFile(cover.absolutePath)
+                    // The cover pane shows it: at most 512 px, as decodeAlbumArtSmart (a folder cover can be much larger)
+                    val bmp = try { ArtDecode.decodeFileToFit(cover, 512) } catch (_: Exception) { null }
                     if (bmp != null) {
                         runOnUiThread {
                             homeWidgetsController?.idleRandomCoverBitmap = bmp

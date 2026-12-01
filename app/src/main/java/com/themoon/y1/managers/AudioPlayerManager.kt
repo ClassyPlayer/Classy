@@ -1206,8 +1206,7 @@ class AudioPlayerManager private constructor() {
         val bytes = art.bytes
         if (bytes != null && bytes.isNotEmpty()) {
             try {
-                val optsCenter = BitmapFactory.Options().apply { inSampleSize = 2 }
-                art.embedded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, optsCenter)
+                art.embedded = ArtDecode.decode(bytes, 2)
             } catch (ignored: Throwable) {}
             if (art.embedded != null) return
         }
@@ -1286,8 +1285,9 @@ class AudioPlayerManager private constructor() {
 
     /** Art thread: a cover image file, as MainActivity.applyCachedCoverArt reads it. */
     private fun readCoverFile(art: TrackArt, file: File) {
-        art.fileCover = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = 2 }) ?: return
-        art.fileBytes = try { file.readBytes() } catch (ignored: Exception) { null }
+        val bytes = try { file.readBytes() } catch (ignored: Exception) { return }
+        art.fileCover = ArtDecode.decode(bytes, 2) ?: return
+        art.fileBytes = bytes
     }
 
     /** Main thread: a cover file that the art thread read, as MainActivity.applyCachedCoverArt shows it. */
