@@ -30,6 +30,15 @@ class TestModeGuardTest {
     }
 
     @Test
+    fun noPadUseInTheWaitAfterAScreenOn() {
+        assertFalse(TestModeGuard.screenOnWaitDone(nowMs = 10_000, screenOnMs = 10_000))
+        assertFalse(TestModeGuard.screenOnWaitDone(nowMs = 10_000 + TestModeGuard.SCREEN_ON_WAIT_MS - 1, screenOnMs = 10_000))
+        assertTrue(TestModeGuard.screenOnWaitDone(nowMs = 10_000 + TestModeGuard.SCREEN_ON_WAIT_MS, screenOnMs = 10_000))
+        // Before the first screen-on (app start with the screen on): no wait
+        assertTrue(TestModeGuard.screenOnWaitDone(nowMs = 10_000, screenOnMs = 0))
+    }
+
+    @Test
     fun onlyAMaskWithAPadCountsAsTheThumb() {
         TestModeGuard.onMask(0x0180, nowMs = 50_000)
         assertEquals(50_000L, TestModeGuard.lastPadMs)

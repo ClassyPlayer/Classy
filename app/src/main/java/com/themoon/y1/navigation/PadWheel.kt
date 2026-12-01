@@ -177,16 +177,35 @@ object PadWheel {
         this.activity = null
     }
 
-    /** Screen on: the controller is back to steps; arm it again now and a little later (the tick also starts the poll). */
+    /**
+     * Screen on: the controller is back to steps. No arm and no poll for [TestModeGuard.SCREEN_ON_WAIT_MS] (a poll that
+     * still runs stops now; the tick starts it with an arm after the wait); [start] arms again a little after its arm.
+     */
     fun onScreenOn() {
-        if (thread != null) arm()
+        screenOnMs = SystemClock.uptimeMillis()
+        // A poll that still runs (a short screen-off) reads no more in the wait; no write: the kernel's resume reset it
+        stop(write = false)
         main.removeCallbacks(rearmLater)
-        main.postDelayed(rearmLater, SCREEN_ON_REARM_MS)
+        rearmAfterStart = true
         main.removeCallbacks(tick)
         main.post(tick)
     }
 
-    private val rearmLater = Runnable { if (thread != null) arm() }
+    /** Uptime of the last screen-on ([onScreenOn]); 0 before the first. */
+    private var screenOnMs = 0L
+
+    /** After a screen-on, [start] arms again [SCREEN_ON_REARM_MS] after its own arm. */
+    private var rearmAfterStart = false
+
+    /** Arms only [TestModeGuard.REARM_MIN_MS] after the last arm (a poll that started again in the delay armed too). */
+    private val rearmLater = object : Runnable {
+        override fun run() {
+            if (thread == null) return
+            val now = SystemClock.uptimeMillis()
+            if (TestModeGuard.mayArm(now, TestModeGuard.lastArmMs)) arm()
+            else main.postDelayed(this, TestModeGuard.REARM_MIN_MS - (now - TestModeGuard.lastArmMs))
+        }
+    }
 
     /** The wheel's files in /proc changed (new modules): read them again now, not only after the next screen-on. */
     fun reopen() {
@@ -215,11 +234,17 @@ object PadWheel {
         a.getActiveScreenController() is com.themoon.y1.controllers.games.GamePlayerController
 
     private fun shouldRun(a: MainActivity): Boolean = mode(a) != 0 && isSupported() && a.hasWindowFocus() &&
-        ApiCompat.isInteractive(a) && !a.isFakeScreenOff && !isGame(a)
+        ApiCompat.isInteractive(a) && !a.isFakeScreenOff && !isGame(a) &&
+        TestModeGuard.screenOnWaitDone(SystemClock.uptimeMillis(), screenOnMs)
 
     private fun start() {
         if (!TestModeGuard.arm()) return
         thread = Thread({ poll() }, "PadWheel").also { it.start() }
+        if (rearmAfterStart) {
+            rearmAfterStart = false
+            main.removeCallbacks(rearmLater)
+            main.postDelayed(rearmLater, SCREEN_ON_REARM_MS)
+        }
     }
 
     private fun stop(write: Boolean) {
