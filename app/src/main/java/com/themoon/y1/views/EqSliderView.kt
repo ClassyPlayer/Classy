@@ -109,7 +109,8 @@ class EqSliderView @JvmOverloads constructor(
         }
         canvas.drawCircle(trackX, thumbY, 10f, thumbPaint)
 
-        textPaint.color = 0xFFFFFFFF.toInt()
+        // The theme's text colour: white was not visible on the light themes
+        textPaint.color = ThemeManager.getTextColorPrimary()
         textPaint.textSize = 22f
         val dbStr = (if (level > 0) "+" else "") + (level / 100)
         canvas.drawText(dbStr, trackX, thumbY - 25f, textPaint)

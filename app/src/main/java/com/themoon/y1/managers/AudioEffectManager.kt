@@ -67,14 +67,11 @@ class AudioEffectManager private constructor() {
         }
 
         main.equalizer = keepEffect(main.equalizer, plan.hardwareEq, { Equalizer(0, sessionId) }) { eq ->
-            val preset = AudioEffectPlan.presetIndex(settings.eqProfile)
-            if (preset != null) {
-                if (preset >= eq.numberOfPresets) return@keepEffect false
-                eq.usePreset(preset.toShort())
-            } else {
-                val bands = minOf(eq.numberOfBands.toInt(), settings.eqBandLevels.size)
-                for (i in 0 until bands) eq.setBandLevel(i.toShort(), settings.eqBandLevels[i].toShort())
-            }
+            // The app's preset curves, not the bundle's own presets (other names, and only 10 of them)
+            val centerHz = IntArray(eq.numberOfBands.toInt()) { eq.getCenterFreq(it.toShort()) / 1000 }
+            val range = eq.bandLevelRange
+            val levels = AudioEffectPlan.hardwareLevels(settings, centerHz, range[0].toInt(), range[1].toInt())
+            for (i in levels.indices) eq.setBandLevel(i.toShort(), levels[i].toShort())
             true
         }
         main.bassBoost = keepEffect(main.bassBoost, plan.bassBoost, { BassBoost(0, sessionId) }) { bb ->
@@ -96,10 +93,9 @@ class AudioEffectManager private constructor() {
     private fun readSettings(prefs: SharedPreferences): AudioEffectSettings {
         val softwareEq = Prefs.SOFTWARE_EQ.get(prefs)
         val profile = Prefs.EQ_PROFILE.get(prefs)
-        val name = AudioEffectPlan.levelsName(profile, softwareEq)
-        val levels = if (name == null) IntArray(0) else IntArray(AudioEffectPlan.bandCount(softwareEq)) {
-            prefs.getInt(AudioEffectPlan.bandLevelKey(name, it), 0)
-        }
+        val name = AudioEffectPlan.levelsName(profile)
+        val levels = if (name == null) EqPresets.levels(AudioEffectPlan.presetIndex(profile) ?: 0)
+        else IntArray(AudioEffectPlan.bandCount(softwareEq)) { prefs.getInt(AudioEffectPlan.bandLevelKey(name, it), 0) }
         return AudioEffectSettings(
             softwareEq = softwareEq,
             eqProfile = profile,
@@ -224,7 +220,9 @@ class AudioEffectManager private constructor() {
             json.put("profile_name", name)
 
             val bandsArray = JSONArray()
-            val bands = AudioEffectPlan.bandCount(Prefs.SOFTWARE_EQ.get(main.prefs))
+            val bands = AudioEffectPlan.savedBandCount(Prefs.SOFTWARE_EQ.get(main.prefs)) {
+                main.prefs.contains(AudioEffectPlan.bandLevelKey(name, it))
+            }
             for (i in 0 until bands) {
                 bandsArray.put(main.prefs.getInt(AudioEffectPlan.bandLevelKey(name, i), 0))
             }

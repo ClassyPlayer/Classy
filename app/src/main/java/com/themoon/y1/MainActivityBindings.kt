@@ -112,7 +112,7 @@ internal fun MainActivity.loadPreferences() {
     com.themoon.y1.models.AlbumKey.byArtist = Prefs.GROUP_ALBUMS_BY_ARTIST.get(prefs)
 
     eqPresetNames.clear()
-    eqPresetNames.addAll(listOf("Off", "Acoustic", "Bass Booster", "Bass Reducer", "Classical", "Electronic", "Hip Hop", "Jazz", "Latin", "Loudness", "Pop", "R&B", "Rock", "Vocal Booster"))
+    eqPresetNames.addAll(com.themoon.y1.managers.EqPresets.NAMES)
 
     favoritePaths.clear()
     favoritePaths.addAll(prefs.getStringSet("favorite_songs_set", emptySet()) ?: emptySet())
