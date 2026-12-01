@@ -536,7 +536,7 @@ class AudioPlayerManager private constructor() {
             val httpFactory = OkHttpDataSource.Factory(PodcastHttp.client)
                 .setUserAgent(Util.getUserAgent(main, "Y1_Launcher"))
             val dataSourceFactory = DefaultDataSourceFactory(main, httpFactory)
-            val extractorsFactory = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+            val extractorsFactory = baseExtractorsFactory()
             val mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory).createMediaSource(mediaItem)
 
             exoPlayer?.setMediaSource(mediaSource)
@@ -2275,7 +2275,15 @@ class AudioPlayerManager private constructor() {
          * ([withAiffExtractor]).
          */
         private fun audioExtractorsFactory(): ExtractorsFactory =
-            withAiffExtractor(withCoreFlacExtractor(DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
+            withAiffExtractor(withCoreFlacExtractor(baseExtractorsFactory()))
+
+        /**
+         * ExoPlayer's extractors. MP3: only the ID3 frames for gapless playback and seeks. The app reads the tags and
+         * the cover itself; ExoPlayer decoded the cover of each MP3 again (2 copies of the picture at each track).
+         */
+        internal fun baseExtractorsFactory(): DefaultExtractorsFactory = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setMp3ExtractorFlags(com.google.android.exoplayer2.extractor.mp3.Mp3Extractor.FLAG_DISABLE_ID3_METADATA)
 
         /**
          * The audio renderers of the app's ExoPlayer: 16-bit PCM, the [effects] processors, then a resample to
