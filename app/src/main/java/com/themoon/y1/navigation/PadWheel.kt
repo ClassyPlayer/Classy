@@ -197,7 +197,15 @@ object PadWheel {
     /** After a screen-on, [start] arms again [SCREEN_ON_REARM_MS] after its own arm. */
     private var rearmAfterStart = false
 
-    private val rearmLater = Runnable { if (thread != null) arm() }
+    /** Arms only [TestModeGuard.REARM_MIN_MS] after the last arm (a poll that started again in the delay armed too). */
+    private val rearmLater = object : Runnable {
+        override fun run() {
+            if (thread == null) return
+            val now = SystemClock.uptimeMillis()
+            if (TestModeGuard.mayArm(now, TestModeGuard.lastArmMs)) arm()
+            else main.postDelayed(this, TestModeGuard.REARM_MIN_MS - (now - TestModeGuard.lastArmMs))
+        }
+    }
 
     /** The wheel's files in /proc changed (new modules): read them again now, not only after the next screen-on. */
     fun reopen() {
