@@ -182,8 +182,11 @@ class BluetoothAvrcpManager private constructor(private val context: Context) {
         if (source == null) return null
         val size = AvrcpMetadataLogic.artSize(source.width, source.height) ?: return null
         return try {
-            // RGB_565 (a cover has no alpha): half the bytes of a new block in the Java heap at each track change
-            val copy = android.graphics.Bitmap.createBitmap(size.first, size.second, android.graphics.Bitmap.Config.RGB_565)
+            // RGB_565 for an opaque cover: half the bytes of a new block in the Java heap at each track change.
+            // ARGB_8888 keeps the alpha of a cover that has it (a folder cover.png can).
+            val config =
+                if (source.hasAlpha()) android.graphics.Bitmap.Config.ARGB_8888 else android.graphics.Bitmap.Config.RGB_565
+            val copy = android.graphics.Bitmap.createBitmap(size.first, size.second, config)
             android.graphics.Canvas(copy).drawBitmap(
                 source, null, android.graphics.Rect(0, 0, size.first, size.second),
                 android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.DITHER_FLAG)
