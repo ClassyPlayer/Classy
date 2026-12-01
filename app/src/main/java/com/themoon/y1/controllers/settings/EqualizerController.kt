@@ -212,7 +212,7 @@ class EqualizerController(
 
             val tvFreq = ClassyTextView(activity).apply {
                 text = if (freq >= 1000) "${freq / 1000}k" else "$freq"
-                setTextColor(0xFFFFFFFF.toInt())
+                setTextColor(ThemeManager.getTextColorPrimary())
                 textSize = 14.5f
                 typeface = ThemeManager.getCustomFontBold()
                 gravity = Gravity.CENTER
