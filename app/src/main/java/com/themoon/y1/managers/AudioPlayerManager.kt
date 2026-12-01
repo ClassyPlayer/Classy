@@ -536,7 +536,7 @@ class AudioPlayerManager private constructor() {
             val httpFactory = OkHttpDataSource.Factory(PodcastHttp.client)
                 .setUserAgent(Util.getUserAgent(main, "Y1_Launcher"))
             val dataSourceFactory = DefaultDataSourceFactory(main, httpFactory)
-            val extractorsFactory = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+            val extractorsFactory = baseExtractorsFactory()
             val mediaSource = ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory).createMediaSource(mediaItem)
 
             exoPlayer?.setMediaSource(mediaSource)
@@ -1206,8 +1206,7 @@ class AudioPlayerManager private constructor() {
         val bytes = art.bytes
         if (bytes != null && bytes.isNotEmpty()) {
             try {
-                val optsCenter = BitmapFactory.Options().apply { inSampleSize = 2 }
-                art.embedded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, optsCenter)
+                art.embedded = ArtDecode.decode(bytes, 2)
             } catch (ignored: Throwable) {}
             if (art.embedded != null) return
         }
@@ -1286,8 +1285,9 @@ class AudioPlayerManager private constructor() {
 
     /** Art thread: a cover image file, as MainActivity.applyCachedCoverArt reads it. */
     private fun readCoverFile(art: TrackArt, file: File) {
-        art.fileCover = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = 2 }) ?: return
-        art.fileBytes = try { file.readBytes() } catch (ignored: Exception) { null }
+        val bytes = try { file.readBytes() } catch (ignored: Exception) { return }
+        art.fileCover = ArtDecode.decode(bytes, 2) ?: return
+        art.fileBytes = bytes
     }
 
     /** Main thread: a cover file that the art thread read, as MainActivity.applyCachedCoverArt shows it. */
@@ -2021,6 +2021,21 @@ class AudioPlayerManager private constructor() {
     // A queue that the restore loaded without some of its files (queueStamp), or null: see shouldWriteQueue
     private var incompleteQueueStamp: List<Int>? = null
 
+    /**
+     * One path a line into <name>.txt, through <name>.tmp. Line by line, not as one string: for 5,000 tracks one string
+     * grew in steps to 1.2 MB, and each step was a new array in the Java heap (a blocking GC when no free block fits).
+     */
+    private fun writeQueueFile(dir: File, name: String, queue: List<File>) {
+        val temp = File(dir, "$name.tmp")
+        temp.bufferedWriter().use { w ->
+            for (f in queue) {
+                w.write(f.absolutePath)
+                w.write('\n'.code)
+            }
+        }
+        temp.renameTo(File(dir, "$name.txt"))
+    }
+
     fun savePlaybackState(sync: Boolean = false) {
         val main = MainActivity.instance ?: return
         if (isRestoringPlaybackState) return
@@ -2033,24 +2048,8 @@ class AudioPlayerManager private constructor() {
             // The play queue files change only with the queue: a track change does not write them again
             val queueStamp = queueStamp(main.currentPlaylist, main.originalPlaylist)
             if (shouldWriteQueue(queueStamp, savedQueueStamp, incompleteQueueStamp)) {
-                val playlistFile = File(main.filesDir, "last_playback_playlist.txt")
-                val origPlaylistFile = File(main.filesDir, "last_playback_original.txt")
-
-                val sb = java.lang.StringBuilder()
-                for (f in main.currentPlaylist) {
-                    sb.append(f.absolutePath).append('\n')
-                }
-                val temp = File(main.filesDir, "last_playback_playlist.tmp")
-                temp.writeText(sb.toString())
-                temp.renameTo(playlistFile)
-
-                val sbOrig = java.lang.StringBuilder()
-                for (f in main.originalPlaylist) {
-                    sbOrig.append(f.absolutePath).append('\n')
-                }
-                val tempOrig = File(main.filesDir, "last_playback_original.tmp")
-                tempOrig.writeText(sbOrig.toString())
-                tempOrig.renameTo(origPlaylistFile)
+                writeQueueFile(main.filesDir, "last_playback_playlist", main.currentPlaylist)
+                writeQueueFile(main.filesDir, "last_playback_original", main.originalPlaylist)
                 savedQueueStamp = queueStamp
             }
 
@@ -2135,6 +2134,8 @@ class AudioPlayerManager private constructor() {
             val restoredOriginal = ArrayList<File>()
             // Lines of the play queue files whose file is not there now (for example the card is not mounted yet)
             var missing = 0
+            // The queue below is the one in the two files: the first save need not write them again (see savedQueueStamp)
+            var asInFiles = playlistFile.exists() && origPlaylistFile.exists()
 
             if (playlistFile.exists()) {
                 try {
@@ -2150,11 +2151,13 @@ class AudioPlayerManager private constructor() {
                         }
                     }
                 } catch (e: Exception) {
+                    asInFiles = false
                     android.util.Log.e("AudioPlayerManager", "Failed to read saved playlist: ${e.message}")
                 }
             }
 
             if (restoredPlaylist.isEmpty() || !restoredPlaylist.any { it.absolutePath == targetFile.absolutePath }) {
+                asInFiles = false
                 restoredPlaylist.clear()
                 restoredPlaylist.add(targetFile)
             }
@@ -2172,9 +2175,12 @@ class AudioPlayerManager private constructor() {
                             }
                         }
                     }
-                } catch (ignored: Exception) {}
+                } catch (ignored: Exception) {
+                    asInFiles = false
+                }
             }
             if (restoredOriginal.isEmpty()) {
+                asInFiles = false
                 restoredOriginal.addAll(restoredPlaylist)
             }
 
@@ -2191,6 +2197,7 @@ class AudioPlayerManager private constructor() {
                         if (t1 != t2 && t1 > 0 && t2 > 0) t1.compareTo(t2) else f1.name.compareTo(f2.name, ignoreCase = true)
                     }
                     if (!chaps.isNullOrEmpty() && chaps.size > 1) {
+                        asInFiles = false
                         restoredPlaylist.clear()
                         restoredPlaylist.addAll(chaps)
                         restoredOriginal.clear()
@@ -2214,6 +2221,8 @@ class AudioPlayerManager private constructor() {
             main.isPausedByHand = true
             main.isAudiobookLibraryMode = isAudiobook
             incompleteQueueStamp = if (missing > 0) queueStamp(main.currentPlaylist, main.originalPlaylist) else null
+            // An unchanged queue is not written again at the first track change (2 × ~600k characters for 5,000 tracks)
+            if (missing == 0 && asInFiles) savedQueueStamp = queueStamp(main.currentPlaylist, main.originalPlaylist)
 
             val isShuffle = Prefs.SHUFFLE.get(main.prefs) && !isAudiobook
             val repeatPref = Prefs.REPEAT_MODE.get(main.prefs)
@@ -2266,7 +2275,15 @@ class AudioPlayerManager private constructor() {
          * ([withAiffExtractor]).
          */
         private fun audioExtractorsFactory(): ExtractorsFactory =
-            withAiffExtractor(withCoreFlacExtractor(DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
+            withAiffExtractor(withCoreFlacExtractor(baseExtractorsFactory()))
+
+        /**
+         * ExoPlayer's extractors. MP3: only the ID3 frames for gapless playback and seeks. The app reads the tags and
+         * the cover itself; ExoPlayer decoded the cover of each MP3 again (2 copies of the picture at each track).
+         */
+        internal fun baseExtractorsFactory(): DefaultExtractorsFactory = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setMp3ExtractorFlags(com.google.android.exoplayer2.extractor.mp3.Mp3Extractor.FLAG_DISABLE_ID3_METADATA)
 
         /**
          * The audio renderers of the app's ExoPlayer: 16-bit PCM, the [effects] processors, then a resample to

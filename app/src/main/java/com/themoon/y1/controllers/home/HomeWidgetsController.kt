@@ -3,13 +3,13 @@ package com.themoon.y1.controllers.home
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.view.View
 import android.widget.ImageView
 import com.themoon.y1.MainActivity
 import com.themoon.y1.R
 import com.themoon.y1.StoragePaths
+import com.themoon.y1.managers.ArtDecode
 import com.themoon.y1.managers.MediaLibraryManager
 import java.io.File
 import java.io.FileInputStream
@@ -173,26 +173,10 @@ class HomeWidgetsController(
         return null
     }
 
-    private fun decodeFileSmart(file: File): Bitmap? {
-        return try {
-            val opts = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-            }
-            BitmapFactory.decodeFile(file.absolutePath, opts)
-            var sample = 1
-            var w = opts.outWidth
-            var h = opts.outHeight
-            while (w > 512 || h > 512) {
-                sample *= 2
-                w /= 2
-                h /= 2
-            }
-            opts.inJustDecodeBounds = false
-            opts.inSampleSize = sample
-            BitmapFactory.decodeFile(file.absolutePath, opts)
-        } catch (_: Exception) {
-            null
-        }
+    private fun decodeFileSmart(file: File): Bitmap? = try {
+        ArtDecode.decodeFileToFit(file, 512)
+    } catch (_: Exception) {
+        null
     }
 
     private fun extractCoverFromFileOrFolder(file: File): Bitmap? {
@@ -228,23 +212,7 @@ class HomeWidgetsController(
     companion object {
         /** The widget bitmap of a cover (at most 512 px), or null. Any thread. */
         fun decodeAlbumArtSmart(data: ByteArray): Bitmap? = try {
-            val opts = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-            }
-            BitmapFactory.decodeByteArray(data, 0, data.size, opts)
-
-            var sample = 1
-            var w = opts.outWidth
-            var h = opts.outHeight
-            while (w > 512 || h > 512) {
-                sample *= 2
-                w /= 2
-                h /= 2
-            }
-
-            opts.inJustDecodeBounds = false
-            opts.inSampleSize = sample
-            BitmapFactory.decodeByteArray(data, 0, data.size, opts)
+            ArtDecode.decodeToFit(data, 512)
         } catch (_: Exception) {
             null
         }

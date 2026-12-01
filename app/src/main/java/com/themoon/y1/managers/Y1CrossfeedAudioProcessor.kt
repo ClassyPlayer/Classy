@@ -139,7 +139,8 @@ class Y1CrossfeedAudioProcessor : AudioProcessor {
 
     override fun reset() {
         flush()
-        buffer = EMPTY_BUFFER
+        // The buffer stays: a reset comes at each track change, and a new direct buffer (36–46 KB) each time was a
+        // new block in the Java heap (Dalvik), often with a blocking GC
         pendingAudioFormat = AudioFormat.NOT_SET
         outputAudioFormat = AudioFormat.NOT_SET
         isFormatSupported = false
