@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.themoon.y1.views.ClassyTextView
 
 internal fun MainActivity.initViewBindings() {
     layoutMainMenu = findViewById(R.id.layout_main_menu)
@@ -31,7 +32,7 @@ internal fun MainActivity.initViewBindings() {
 
     val rootContent = findViewById<ViewGroup>(android.R.id.content)
     val d = resources.displayMetrics.density
-    tvFastScrollLetter = TextView(this).apply {
+    tvFastScrollLetter = ClassyTextView(this).apply {
         textSize = 50f
         gravity = Gravity.CENTER
         visibility = View.GONE

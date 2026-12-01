@@ -51,7 +51,7 @@ object ListItemViewFactory {
 
         val normalColor = if (customColor != 0) customColor else ThemeManager.getTextColorPrimary()
 
-        val tvIcon = TextView(context).apply {
+        val tvIcon = ClassyTextView(context).apply {
             text = iconUnicode
             textSize = 21f
             val iconLp = LinearLayout.LayoutParams(
@@ -63,7 +63,7 @@ object ListItemViewFactory {
             visibility = View.GONE
         }
 
-        val tvText = TextView(context).apply {
+        val tvText = ClassyTextView(context).apply {
             text = textLabel
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.MARQUEE
@@ -173,7 +173,7 @@ object ListItemViewFactory {
             isClickable = true
         }
 
-        val tvTitle = TextView(context).apply {
+        val tvTitle = ClassyTextView(context).apply {
             text = title
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
@@ -203,7 +203,7 @@ object ListItemViewFactory {
      */
     fun addValueNote(row: LinearLayout): TextView {
         val value = row.getChildAt(1) as TextView
-        val note = TextView(row.context).apply {
+        val note = ClassyTextView(row.context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, value.textSize)
             typeface = value.typeface
             setTextColor(value.currentTextColor)
@@ -221,7 +221,7 @@ object ListItemViewFactory {
     }
 
     fun createCategoryHeader(context: Context, container: LinearLayout, title: String) {
-        val tv = TextView(context).apply {
+        val tv = ClassyTextView(context).apply {
             text = title
             setTextColor(ThemeManager.getTextColorSecondary())
             textSize = 12f
@@ -294,7 +294,7 @@ object ListItemViewFactory {
         }
 
         // A long name ends with "…" (it does not scroll on the selected row)
-        val tv = TextView(context).apply {
+        val tv = ClassyTextView(context).apply {
             this.text = text
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END

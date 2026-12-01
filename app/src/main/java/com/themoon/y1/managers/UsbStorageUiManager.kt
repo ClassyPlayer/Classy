@@ -25,6 +25,7 @@ import com.themoon.y1.navigation.NavigationManager
 import com.themoon.y1.photos.PhotoDecoder
 import com.themoon.y1.views.Notice
 import com.themoon.y1.views.TablerIcons
+import com.themoon.y1.views.ClassyTextView
 
 /** Longest wait for the card on the Y2 after the share (MountService mounts it again after the card check). */
 private const val CARD_BACK_MS = 20_000L
@@ -313,7 +314,7 @@ class UsbStorageUiManager(
         }
         content.addView(iv)
 
-        val tvTitle = TextView(activity).apply {
+        val tvTitle = ClassyTextView(activity).apply {
             text = localize("USB Drive")
             setTextColor(ThemeManager.getTextColorPrimary())
             textSize = 22f
@@ -323,7 +324,7 @@ class UsbStorageUiManager(
         }
         content.addView(tvTitle)
 
-        val tvSubtitle = TextView(activity).apply {
+        val tvSubtitle = ClassyTextView(activity).apply {
             text = localize(if (usbStorageBusy) "Ejecting…" else "Eject on the computer first.")
             setTextColor(ThemeManager.getTextColorSecondary())
             textSize = 14f

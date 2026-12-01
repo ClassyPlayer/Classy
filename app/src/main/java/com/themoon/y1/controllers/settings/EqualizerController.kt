@@ -30,6 +30,7 @@ import com.themoon.y1.navigation.WheelKind
 import com.themoon.y1.views.EqSliderView
 import com.themoon.y1.views.Notice
 import com.themoon.y1.views.TablerIcons
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * Controller for Equalizer settings:
@@ -208,7 +209,7 @@ class EqualizerController(
 
         createCategoryHeader("━ " + localize("GRAPHIC EQUALIZER") + " ━")
 
-        val tvTitle = TextView(activity).apply {
+        val tvTitle = ClassyTextView(activity).apply {
             text = "${localize("Editing: ")}${currentEqProfile.removePrefix("custom_")}"
             setTextColor(0xFFFF8800.toInt())
             gravity = Gravity.CENTER
@@ -264,7 +265,7 @@ class EqualizerController(
             }
             bandSliders.add(slider)
 
-            val tvFreq = TextView(activity).apply {
+            val tvFreq = ClassyTextView(activity).apply {
                 text = if (freq >= 1000) "${freq / 1000}k" else "$freq"
                 setTextColor(0xFFFFFFFF.toInt())
                 textSize = 14.5f

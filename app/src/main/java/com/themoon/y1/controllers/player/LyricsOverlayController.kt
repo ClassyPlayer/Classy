@@ -31,6 +31,7 @@ import java.util.Collections
 import java.util.TreeMap
 import java.util.concurrent.Executors
 import java.util.regex.Pattern
+import com.themoon.y1.views.ClassyTextView
 
 /** Line ends of a lyrics file: CRLF, LF and CR only (as readLine). */
 private val LINE_END = Regex("\r\n|\r|\n")
@@ -59,7 +60,7 @@ class LyricsOverlayController(
         isScrollbarFadingEnabled = true
     }
 
-    val tvLyrics: TextView = TextView(context).apply {
+    val tvLyrics: TextView = ClassyTextView(context).apply {
         setTextColor(0xFFFFFFFF.toInt())
         textSize = TEXT_SIZE_SP
         gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
