@@ -102,7 +102,7 @@ object ProgressLayer {
         column.addView(s, LinearLayout.LayoutParams((SPINNER_SIZE * d).toInt(), (SPINNER_SIZE * d).toInt()).apply {
             bottomMargin = (14 * d).toInt()
         })
-        val t = TextView(main).apply {
+        val t = ClassyTextView(main).apply {
             gravity = Gravity.CENTER
             maxWidth = (440 * d).toInt()
             setTextSize(TypedValue.COMPLEX_UNIT_PX, 19 * d)

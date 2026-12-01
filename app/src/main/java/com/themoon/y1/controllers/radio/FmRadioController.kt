@@ -33,6 +33,7 @@ import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.navigation.WheelKind
 import com.themoon.y1.views.Notice
 import java.util.Locale
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * The FM radio, as on the iPod nano (5th generation): three screens, each a back-stack entry, so they slide as
@@ -389,7 +390,7 @@ class FmRadioController(
             setPadding(0, (25 * density).toInt(), 0, (20 * density).toInt())
         }
 
-        val tvFreq = TextView(activity).apply {
+        val tvFreq = ClassyTextView(activity).apply {
             tag = "radio_main_freq_text"
             textSize = 50f
             gravity = Gravity.CENTER
@@ -397,7 +398,7 @@ class FmRadioController(
         }
         freqInnerLayout.addView(tvFreq)
 
-        val tvStatus = TextView(activity).apply {
+        val tvStatus = ClassyTextView(activity).apply {
             tag = "radio_main_status_text"
             textSize = 14f
             gravity = Gravity.CENTER
@@ -422,7 +423,7 @@ class FmRadioController(
             }
 
             for (stationFreq in savedRadioStations) {
-                val tvCandy = TextView(activity).apply {
+                val tvCandy = ClassyTextView(activity).apply {
                     text = String.format(Locale.US, "%.1f", stationFreq)
                     textSize = 18f
                     gravity = Gravity.CENTER

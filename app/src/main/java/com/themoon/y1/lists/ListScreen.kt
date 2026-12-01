@@ -20,6 +20,7 @@ import com.themoon.y1.navigation.RowFocus
 import com.themoon.y1.views.FocusLook
 import com.themoon.y1.views.ListGlide
 import com.themoon.y1.views.ListItemViewFactory
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * The one renderer of the list screens ([ListSpec]). Short lists are views in [rows] (a LinearLayout in a
@@ -400,7 +401,7 @@ class ListScreen(
     /** A row that the wheel can select: it shows and can take the focus (not a header, an info row or a hidden row). */
     private fun selectable(i: Int): Boolean = RowFocus.isSelectable(rows.getChildAt(i))
 
-    private fun headerRow(text: String): TextView = TextView(context).apply {
+    private fun headerRow(text: String): TextView = ClassyTextView(context).apply {
         val d = resources.displayMetrics.density
         this.text = if (text.isEmpty()) "━━━━━━━━━━━━━━" else "━ $text ━"
         setTextColor(ThemeManager.getTextColorSecondary())
@@ -415,7 +416,7 @@ class ListScreen(
         val d = context.resources.displayMetrics.density
         val padX = (8 * d).toInt()
         val pct = progress?.coerceIn(0, 100)
-        val label = TextView(context).apply {
+        val label = ClassyTextView(context).apply {
             text = line
             setTextColor(ThemeManager.getTextColorSecondary())
             setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f * d)

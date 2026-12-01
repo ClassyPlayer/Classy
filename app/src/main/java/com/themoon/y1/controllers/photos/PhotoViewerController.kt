@@ -34,6 +34,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Random
 import java.util.concurrent.Executors
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * A photo full screen, over the status bar: the whole photo with black bars
@@ -62,7 +63,7 @@ class PhotoViewerController(
 
     private var front = newImage()
     private var back = newImage()
-    private val info = TextView(activity).apply {
+    private val info = ClassyTextView(activity).apply {
         setTextColor(0xFFFFFFFF.toInt())
         setBackgroundColor(0xB0000000.toInt())
         setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f * activity.resources.displayMetrics.density)

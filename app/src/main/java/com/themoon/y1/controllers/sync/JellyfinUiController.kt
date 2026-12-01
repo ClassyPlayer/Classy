@@ -36,6 +36,7 @@ import com.themoon.y1.views.Notice
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * Jellyfin sync: the settings (server, login, libraries, sync options) and the lists to select the items of a
@@ -452,7 +453,7 @@ class JellyfinUiController(
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding((20 * d).toInt(), (24 * d).toInt(), (20 * d).toInt(), (20 * d).toInt())
         }
-        private val label = TextView(activity).apply {
+        private val label = ClassyTextView(activity).apply {
             this.text = text
             setTextColor(ThemeManager.getTextColorSecondary())
             setTextSize(TypedValue.COMPLEX_UNIT_PX, (ListItemViewFactory.LIST_TEXT_SIZE - 1f) * d)

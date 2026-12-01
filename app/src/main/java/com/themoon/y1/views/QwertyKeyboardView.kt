@@ -422,7 +422,7 @@ class QwertyKeyboardView @JvmOverloads constructor(
         }
     }
 
-    class KeyView(context: Context) : TextView(context) {
+    class KeyView(context: Context) : ClassyTextView(context) {
         private var iconType = ICON_NONE
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 

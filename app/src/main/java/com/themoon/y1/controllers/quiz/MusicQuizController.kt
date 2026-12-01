@@ -38,6 +38,7 @@ import com.themoon.y1.views.Notice
 import com.themoon.y1.views.SquareImageView
 import java.io.File
 import java.util.Locale
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * Controller for the iPod Music Quiz game.
@@ -570,7 +571,7 @@ class MusicQuizController(
             visibility = View.INVISIBLE
         }
 
-        val tvText = TextView(activity).apply {
+        val tvText = ClassyTextView(activity).apply {
             setText(text)
             textSize = 17f
             setTextColor(0xFF173350.toInt())

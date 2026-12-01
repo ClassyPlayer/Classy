@@ -23,7 +23,7 @@ import com.themoon.y1.core.extensions.withoutOnOffMark
  * If the controller makes the list again after the click, the new row with the same [stateKey] continues the
  * animation from the knob position of the removed row ([ToggleStyle.takeRemoved]).
  */
-class SettingValueView(context: Context) : TextView(context) {
+class SettingValueView(context: Context) : ClassyTextView(context) {
     // setText() is also called from the TextView constructor, before these initialisers: they then set the defaults.
     private var ready = false
     private var state: Boolean? = null

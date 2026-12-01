@@ -33,6 +33,7 @@ import com.themoon.y1.navigation.WheelKind
 import com.themoon.y1.views.CoverFlowLayout
 import com.themoon.y1.views.SmoothEdgeImageView
 import com.themoon.y1.views.TextMetrics
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * Controller for the 3D CoverFlow carousel view.
@@ -190,7 +191,7 @@ class CoverFlowController(
         checkThumbnails()
 
         if (uniqueAlbumList.isEmpty()) {
-            val tvEmpty = TextView(activity).apply {
+            val tvEmpty = ClassyTextView(activity).apply {
                 text = emptyText ?: localize("No Albums Found")
                 textSize = 18f
                 setTextColor(ThemeManager.getTextColorSecondary())
@@ -881,7 +882,7 @@ class CoverFlowController(
      * A card text. Its alpha is a display-list property, as for other views: a TextView with no background otherwise
      * draws the alpha itself, so each alpha change (each frame while it fades) records its text again.
      */
-    private inner class CardText : TextView(activity) {
+    private inner class CardText : ClassyTextView(activity) {
         override fun onSetAlpha(alpha: Int): Boolean = false
     }
 

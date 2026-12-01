@@ -117,7 +117,7 @@ object Notice {
         box?.let { if (boxOwner === main && it.parent != null) return it }
         val root = main.findViewById<ViewGroup>(android.R.id.content) ?: return null
         val d = main.resources.displayMetrics.density
-        val v = TextView(main).apply {
+        val v = ClassyTextView(main).apply {
             gravity = Gravity.CENTER
             maxWidth = (400 * d).toInt()
             maxLines = 4

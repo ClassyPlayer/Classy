@@ -195,7 +195,7 @@
         android:paddingRight="0dp"
         android:background="#66000000"
         android:visibility="gone">
-        <TextView android:id="@+id/tv_storage_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ABOUT" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:singleLine="true" android:visibility="gone"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_storage_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ABOUT" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:singleLine="true" android:visibility="gone"/>
         <com.themoon.y1.views.EdgeFadeScrollView android:id="@+id/scroll_storage" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
             <LinearLayout android:id="@+id/container_storage_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
         </com.themoon.y1.views.EdgeFadeScrollView>
@@ -333,7 +333,7 @@
         android:paddingRight="0dp"
         android:background="#66000000"
         android:visibility="gone">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BLUETOOTH SCAN" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:visibility="gone"/>
+        <com.themoon.y1.views.ClassyTextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BLUETOOTH SCAN" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:visibility="gone"/>
         <Button android:id="@+id/btn_scan_bt" android:layout_width="match_parent" android:layout_height="33dp" android:text="🔍 Scan Devices" android:textColor="#FFFFFF" android:textSize="16sp" android:background="#15FFFFFF" android:focusable="true"/>
         <com.themoon.y1.views.EdgeFadeScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:layout_marginTop="5dp">
             <LinearLayout android:id="@+id/container_bt_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
@@ -351,7 +351,7 @@
         android:paddingRight="0dp"
         android:background="#66000000"
         android:visibility="gone">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="WI-FI NETWORKS" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:visibility="gone"/>
+        <com.themoon.y1.views.ClassyTextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="WI-FI NETWORKS" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:visibility="gone"/>
         <Button android:id="@+id/btn_scan_wifi" android:layout_width="match_parent" android:layout_height="33dp" android:text="🔍 Scan Networks" android:textColor="#FFFFFF" android:textSize="16sp" android:background="#15FFFFFF" android:focusable="true"/>
         <com.themoon.y1.views.EdgeFadeScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:layout_marginTop="5dp">
             <LinearLayout android:id="@+id/container_wifi_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
@@ -370,8 +370,8 @@
         android:paddingBottom="6dp"
         android:background="#F4111215"
         android:visibility="gone">
-        <TextView android:id="@+id/tv_keyboard_ssid" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Target: My_Home_Wifi" android:textColor="#BBFFFFFF" android:textSize="15sp" android:textStyle="bold"/>
-        <TextView android:id="@+id/tv_keyboard_input" android:layout_width="match_parent" android:layout_height="34dp" android:text="" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:gravity="center" android:background="#222222" android:layout_marginTop="4dp" android:layout_marginBottom="6dp"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_keyboard_ssid" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Target: My_Home_Wifi" android:textColor="#BBFFFFFF" android:textSize="15sp" android:textStyle="bold"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_keyboard_input" android:layout_width="match_parent" android:layout_height="34dp" android:text="" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:gravity="center" android:background="#222222" android:layout_marginTop="4dp" android:layout_marginBottom="6dp"/>
 
         <!-- Standard QWERTY Grid Keyboard -->
         <com.themoon.y1.views.QwertyKeyboardView
@@ -394,19 +394,19 @@
         android:visibility="gone">
 
         <RelativeLayout android:layout_width="match_parent" android:layout_height="26dp" android:layout_marginBottom="4dp">
-            <TextView android:id="@+id/tv_quiz_round" android:layout_width="wrap_content" android:minWidth="26dp" android:layout_height="26dp" android:paddingLeft="5dp" android:paddingRight="5dp" android:layout_alignParentLeft="true" android:background="@drawable/quiz_round_badge" android:gravity="center" android:text="1" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold"/>
-            <TextView android:id="@+id/tv_quiz_lives" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignParentRight="true" android:layout_centerVertical="true" android:text="♥ ♥ ♥" android:textColor="#FF6B6B" android:textSize="15sp" android:textStyle="bold"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_quiz_round" android:layout_width="wrap_content" android:minWidth="26dp" android:layout_height="26dp" android:paddingLeft="5dp" android:paddingRight="5dp" android:layout_alignParentLeft="true" android:background="@drawable/quiz_round_badge" android:gravity="center" android:text="1" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_quiz_lives" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignParentRight="true" android:layout_centerVertical="true" android:text="♥ ♥ ♥" android:textColor="#FF6B6B" android:textSize="15sp" android:textStyle="bold"/>
         </RelativeLayout>
 
         <LinearLayout android:id="@+id/layout_quiz_question_card" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/quiz_question_card" android:padding="8dp" android:layout_marginBottom="6dp">
-            <TextView android:id="@+id/tv_quiz_prompt" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="What song is playing?" android:textColor="#173350" android:textSize="16sp" android:textStyle="bold" android:gravity="center"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_quiz_prompt" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="What song is playing?" android:textColor="#173350" android:textSize="16sp" android:textStyle="bold" android:gravity="center"/>
         </LinearLayout>
 
         <ProgressBar android:id="@+id/pb_quiz_timer" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/progress_bar_classy" android:layout_width="match_parent" android:layout_height="6dp" android:max="1000" android:progress="1000" android:layout_marginBottom="6dp"/>
 
         <LinearLayout android:id="@+id/container_quiz_items" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"/>
 
-        <TextView android:id="@+id/tv_quiz_score" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="$0" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:gravity="center" android:layout_marginTop="4dp"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_quiz_score" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="$0" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:gravity="center" android:layout_marginTop="4dp"/>
     </LinearLayout>
 
     <FrameLayout
@@ -417,7 +417,7 @@
         android:visibility="gone">
 
         <RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="top" android:paddingTop="6dp" android:paddingLeft="15dp" android:paddingRight="15dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerHorizontal="true" android:text="Now Playing" android:textColor="#3C3C43" android:textSize="14sp" android:textStyle="bold" android:visibility="gone" />
+            <com.themoon.y1.views.ClassyTextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerHorizontal="true" android:text="Now Playing" android:textColor="#3C3C43" android:textSize="14sp" android:textStyle="bold" android:visibility="gone" />
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -456,21 +456,21 @@
                 </LinearLayout>
 
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginTop="28dp">
-                    <TextView android:id="@+id/tv_player_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Title" android:textColor="#000000" android:textSize="19sp" android:textStyle="bold" android:gravity="left" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true" />
-                    <TextView android:id="@+id/tv_player_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Artist" android:textColor="#3C3C43" android:textSize="15sp" android:gravity="left" android:layout_marginTop="4dp" android:singleLine="true" android:ellipsize="end" />
-                    <TextView android:id="@+id/tv_player_album" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Album" android:textColor="#3C3C43" android:textSize="15sp" android:gravity="left" android:layout_marginTop="4dp" android:singleLine="true" android:ellipsize="end" />
-                    <TextView android:id="@+id/tv_player_rating" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="#6194D1" android:textSize="15sp" android:gravity="left" android:layout_marginTop="4dp" android:visibility="gone"/>
-                    <TextView android:id="@+id/tv_player_track_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="1 of 1" android:textColor="#8E8E93" android:textSize="15sp" android:textStyle="bold" android:gravity="left" android:layout_marginTop="4dp"/>
-                    <TextView android:id="@+id/tv_player_play_on" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="#8E8E93" android:textSize="15sp" android:textStyle="bold" android:gravity="left" android:layout_marginTop="4dp" android:singleLine="true" android:ellipsize="end" android:drawablePadding="5dp" android:visibility="gone"/>
+                    <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Title" android:textColor="#000000" android:textSize="19sp" android:textStyle="bold" android:gravity="left" android:singleLine="true" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:scrollHorizontally="true" android:focusable="true" android:focusableInTouchMode="true" />
+                    <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Artist" android:textColor="#3C3C43" android:textSize="15sp" android:gravity="left" android:layout_marginTop="4dp" android:singleLine="true" android:ellipsize="end" />
+                    <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_album" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Album" android:textColor="#3C3C43" android:textSize="15sp" android:gravity="left" android:layout_marginTop="4dp" android:singleLine="true" android:ellipsize="end" />
+                    <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_rating" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="#6194D1" android:textSize="15sp" android:gravity="left" android:layout_marginTop="4dp" android:visibility="gone"/>
+                    <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_track_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="1 of 1" android:textColor="#8E8E93" android:textSize="15sp" android:textStyle="bold" android:gravity="left" android:layout_marginTop="4dp"/>
+                    <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_play_on" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="#8E8E93" android:textSize="15sp" android:textStyle="bold" android:gravity="left" android:layout_marginTop="4dp" android:singleLine="true" android:ellipsize="end" android:drawablePadding="5dp" android:visibility="gone"/>
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
         <!-- Bottom progress bar and track elapsed/remaining time -->
         <LinearLayout android:id="@+id/row_player_progress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="horizontal" android:gravity="center_vertical" android:paddingLeft="26dp" android:paddingRight="26dp" android:paddingBottom="14dp">
-            <TextView android:id="@+id/tv_player_time_current" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginRight="10dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_time_current" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginRight="10dp"/>
             <ProgressBar android:id="@+id/player_progress" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/progress_bar_now_playing" android:layout_width="0dp" android:layout_height="16dp" android:layout_weight="1" android:max="1000" android:progress="0"/>
-            <TextView android:id="@+id/tv_player_time_total" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="-0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginLeft="10dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_time_total" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="-0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginLeft="10dp"/>
         </LinearLayout>
 
         <!-- Temporary inline volume gauge replacing progress bar -->
@@ -482,30 +482,30 @@
 
         <!-- Scrub seek bar with diamond thumb -->
         <LinearLayout android:id="@+id/row_player_seek" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="horizontal" android:gravity="center_vertical" android:paddingLeft="26dp" android:paddingRight="26dp" android:paddingBottom="14dp" android:visibility="gone">
-            <TextView android:id="@+id/tv_player_seek_current" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginRight="10dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_seek_current" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginRight="10dp"/>
             <SeekBar android:id="@+id/seek_player_scrub" android:layout_width="0dp" android:layout_height="16dp" android:layout_weight="1" android:max="1000" android:progress="0" android:progressDrawable="@drawable/progress_bar_now_playing" android:thumb="@drawable/seek_diamond_thumb" android:splitTrack="false" android:focusable="false" android:clickable="false"/>
-            <TextView android:id="@+id/tv_player_seek_total" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="-0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginLeft="10dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_seek_total" android:layout_width="wrap_content" android:minWidth="54dp" android:maxLines="1" android:layout_height="wrap_content" android:text="-0:00" android:textColor="#000000" android:textStyle="bold" android:textSize="16sp" android:layout_marginLeft="10dp"/>
         </LinearLayout>
 
         <!-- Quick shuffle and repeat mode toggles -->
         <LinearLayout android:id="@+id/row_player_shuffle_repeat" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="horizontal" android:gravity="center" android:paddingBottom="18dp" android:visibility="gone">
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginRight="30dp">
                 <ImageView android:id="@+id/iv_scrub_shuffle_icon" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginRight="8dp"/>
-                <TextView android:id="@+id/tv_scrub_shuffle_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Off" android:textColor="#6194D1" android:textStyle="bold" android:textSize="16sp"/>
+                <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_shuffle_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Off" android:textColor="#6194D1" android:textStyle="bold" android:textSize="16sp"/>
             </LinearLayout>
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                 <ImageView android:id="@+id/iv_scrub_repeat_icon" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginRight="8dp"/>
-                <TextView android:id="@+id/tv_scrub_repeat_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Off" android:textColor="#6194D1" android:textStyle="bold" android:textSize="16sp"/>
+                <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_repeat_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Off" android:textColor="#6194D1" android:textStyle="bold" android:textSize="16sp"/>
             </LinearLayout>
         </LinearLayout>
 
         <!-- Star rating widget -->
         <LinearLayout android:id="@+id/row_player_rating_scrub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="horizontal" android:gravity="center" android:paddingBottom="18dp" android:visibility="gone">
-            <TextView android:id="@+id/tv_scrub_star_1" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
-            <TextView android:id="@+id/tv_scrub_star_2" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
-            <TextView android:id="@+id/tv_scrub_star_3" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
-            <TextView android:id="@+id/tv_scrub_star_4" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
-            <TextView android:id="@+id/tv_scrub_star_5" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_star_1" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_star_2" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_star_3" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_star_4" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_star_5" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
         </LinearLayout>
     </FrameLayout>
 
@@ -517,8 +517,8 @@
         android:orientation="vertical"
         android:visibility="gone"
         android:gravity="center">
-        <TextView android:id="@+id/tv_sleep_timer_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="40sp" android:textStyle="bold"/>
-        <TextView android:id="@+id/tv_sleep_timer_ends" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="16sp" android:layout_marginTop="8dp"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_sleep_timer_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="40sp" android:textStyle="bold"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_sleep_timer_ends" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="16sp" android:layout_marginTop="8dp"/>
     </LinearLayout>
 
     <RelativeLayout
@@ -529,7 +529,7 @@
         android:paddingRight="8dp"
         android:background="#00000000">
 
-        <TextView
+        <com.themoon.y1.views.ClassyTextView
             android:id="@+id/tv_status_clock"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -551,13 +551,13 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView android:id="@+id/tv_status_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="8dp" android:singleLine="true" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:visibility="gone" />
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_status_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="8dp" android:singleLine="true" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:visibility="gone" />
             <ImageView android:id="@+id/iv_status_sleep" android:layout_width="wrap_content" android:layout_height="16dp" android:visibility="gone" android:layout_marginRight="6dp" android:contentDescription="@null" tools:ignore="RtlHardcoded"/>
             <ImageView android:id="@+id/iv_status_headphone" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_headphone" android:visibility="gone" android:layout_marginRight="6dp"/>
             <ImageView android:id="@+id/iv_status_play_on" android:layout_width="wrap_content" android:layout_height="16dp" android:visibility="gone" android:layout_marginRight="6dp"/>
             <ImageView android:id="@+id/iv_status_wifi" android:layout_width="16dp" android:layout_height="16dp" android:visibility="gone" android:layout_marginRight="6dp"/>
             <ImageView android:id="@+id/iv_status_bluetooth" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_bluetooth" android:visibility="gone" android:layout_marginRight="8dp"/>
-            <TextView android:id="@+id/tv_status_battery" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_status_battery" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
     </RelativeLayout>
 
@@ -571,9 +571,9 @@
         android:background="#66000000"
         android:visibility="gone"
         android:gravity="center">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DISPLAY BRIGHTNESS" android:textColor="#BBFFFFFF" android:textSize="20sp" android:textStyle="bold" android:layout_marginBottom="30dp"/>
+        <com.themoon.y1.views.ClassyTextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DISPLAY BRIGHTNESS" android:textColor="#BBFFFFFF" android:textSize="20sp" android:textStyle="bold" android:layout_marginBottom="30dp"/>
         <ProgressBar android:id="@+id/pb_brightness" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="20dp" android:max="100" android:layout_marginBottom="15dp"/>
-        <TextView android:id="@+id/tv_brightness_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_brightness_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>
     </LinearLayout>
 
     <LinearLayout
@@ -588,17 +588,17 @@
         android:background="#66000000"
         android:visibility="gone"
         android:gravity="center">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WIRELESS PC UPLOAD" android:textColor="#BBFFFFFF" android:textSize="22sp" android:textStyle="bold" android:layout_marginBottom="24dp"/>
+        <com.themoon.y1.views.ClassyTextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WIRELESS PC UPLOAD" android:textColor="#BBFFFFFF" android:textSize="22sp" android:textStyle="bold" android:layout_marginBottom="24dp"/>
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
             <!-- QR code of the address while the server runs (WebServerController) -->
             <ImageView android:id="@+id/iv_server_qr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="20dp" android:visibility="gone" android:importantForAccessibility="no"/>
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
-                <TextView android:id="@+id/tv_server_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔴 SERVER STOPPED" android:textColor="#FF5555" android:textSize="24sp" android:textStyle="bold" android:layout_marginBottom="10dp"/>
-                <TextView android:id="@+id/tv_server_ip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="http://---.---.---.---:8080" android:textColor="#888888" android:textSize="18sp" android:textStyle="bold" android:layout_marginBottom="24dp"/>
+                <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_server_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔴 SERVER STOPPED" android:textColor="#FF5555" android:textSize="24sp" android:textStyle="bold" android:layout_marginBottom="10dp"/>
+                <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_server_ip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="http://---.---.---.---:8080" android:textColor="#888888" android:textSize="18sp" android:textStyle="bold" android:layout_marginBottom="24dp"/>
                 <Button android:id="@+id/btn_server_toggle" android:layout_width="350dp" android:layout_height="wrap_content" android:text="START SERVER" android:textSize="22sp" android:textColor="#FFFFFF" android:background="#00000000" android:padding="15dp" android:focusable="true"/>
             </LinearLayout>
         </LinearLayout>
-        <TextView android:id="@+id/tv_server_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="Open this address in a browser on your computer or phone." android:textColor="#888888" android:textSize="16sp" android:gravity="center"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_server_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="Open this address in a browser on your computer or phone." android:textColor="#888888" android:textSize="16sp" android:gravity="center"/>
     </LinearLayout>
 
     <!-- Video playback overlay with title and progress -->
@@ -611,14 +611,14 @@
 
         <SurfaceView android:id="@+id/surface_video" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="center" android:visibility="gone" />
 
-        <TextView android:id="@+id/tv_video_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="top" android:padding="14dp" android:text="Video" android:textColor="#FFFFFFFF" android:textSize="16sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:shadowColor="#FF000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"/>
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_video_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="top" android:padding="14dp" android:text="Video" android:textColor="#FFFFFFFF" android:textSize="16sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:shadowColor="#FF000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"/>
 
         <LinearLayout android:id="@+id/layout_video_controls" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="horizontal" android:gravity="center_vertical" android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingBottom="14dp">
-            <TextView android:id="@+id/tv_video_time_current" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0:00" android:textColor="#FFFFFFFF" android:textStyle="bold" android:textSize="14sp" android:layout_marginRight="10dp" android:shadowColor="#FF000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_video_time_current" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0:00" android:textColor="#FFFFFFFF" android:textStyle="bold" android:textSize="14sp" android:layout_marginRight="10dp" android:shadowColor="#FF000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"/>
             <ProgressBar android:id="@+id/video_progress" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/progress_bar_now_playing" android:layout_width="0dp" android:layout_height="20dp" android:minHeight="20dp" android:maxHeight="20dp" android:layout_weight="1" android:max="100" android:progress="0"/>
             <!-- Scrub mode (centre button): the same bar with the diamond of the Now Playing scrub row (VideoPlayerController sets its size) -->
             <SeekBar android:id="@+id/seek_video_scrub" android:layout_width="0dp" android:layout_height="20dp" android:minHeight="20dp" android:maxHeight="20dp" android:layout_weight="1" android:max="1000" android:progress="0" android:progressDrawable="@drawable/progress_bar_now_playing" android:thumb="@drawable/seek_diamond_thumb" android:splitTrack="false" android:focusable="false" android:clickable="false" android:visibility="gone"/>
-            <TextView android:id="@+id/tv_video_time_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-0:00" android:textColor="#FFFFFFFF" android:textStyle="bold" android:textSize="14sp" android:layout_marginLeft="10dp" android:shadowColor="#FF000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"/>
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_video_time_total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-0:00" android:textColor="#FFFFFFFF" android:textStyle="bold" android:textSize="14sp" android:layout_marginLeft="10dp" android:shadowColor="#FF000000" android:shadowDx="1" android:shadowDy="1" android:shadowRadius="3"/>
         </LinearLayout>
 
     </FrameLayout>
@@ -636,8 +636,8 @@
         <!-- The pause screen (as the USB Drive screen): the game art, its title, "Paused" and the rows -->
         <LinearLayout android:id="@+id/layout_game_menu" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:clickable="true" android:visibility="gone">
             <ImageView android:id="@+id/iv_game_menu_art" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="12dp" />
-            <TextView android:id="@+id/tv_game_menu_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="24dp" android:layout_marginRight="24dp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textSize="22sp" />
-            <TextView android:id="@+id/tv_game_menu_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="2dp" android:paddingBottom="16dp" android:gravity="center" android:textSize="14sp" />
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_game_menu_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="24dp" android:layout_marginRight="24dp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textSize="22sp" />
+            <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_game_menu_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="2dp" android:paddingBottom="16dp" android:gravity="center" android:textSize="14sp" />
             <LinearLayout android:id="@+id/container_game_menu" android:layout_width="200dp" android:layout_height="wrap_content" android:orientation="vertical" />
         </LinearLayout>
     </FrameLayout>

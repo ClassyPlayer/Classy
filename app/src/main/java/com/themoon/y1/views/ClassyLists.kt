@@ -63,7 +63,7 @@ object ClassyLists {
      * row, [leftMarginDp] after the text. All lists use it; it shows only on the selected row ([FocusLook.arrow]).
      * [R.id.list_arrow] marks it for List Glide ([ListGlide.arrowOf]). GONE until the row has its look.
      */
-    fun arrow(context: Context, leftMarginDp: Int): TextView = TextView(context).apply {
+    fun arrow(context: Context, leftMarginDp: Int): TextView = ClassyTextView(context).apply {
         val d = context.resources.displayMetrics.density
         id = R.id.list_arrow
         includeFontPadding = false

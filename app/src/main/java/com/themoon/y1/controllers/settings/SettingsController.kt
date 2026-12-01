@@ -61,6 +61,7 @@ import com.themoon.y1.views.ToggleStyle
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * The Settings screens: the top level (one row for each group), the group pages, and the screens that the rows open
@@ -846,7 +847,7 @@ class SettingsController(
     }
 
     private fun legalSpec(): ListSpec {
-        val tvLegal = TextView(activity).apply {
+        val tvLegal = ClassyTextView(activity).apply {
             text = "Classy\n\n" +
                 "A classic click wheel launcher and media player for Innioasis Y1 and Y2 devices, " +
                 "originally based on JJ Launcher (github.com/ismileblue/y1_launcher) and InniClassic (github.com/FabianZettl/inniclassic).\n\n" +

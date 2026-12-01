@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
  */
 class LowBatteryWarningView private constructor(private val main: MainActivity) : FrameLayout(main) {
 
-    private val banner = TextView(main)
+    private val banner = ClassyTextView(main)
     private val screen = LowBatteryScreenView(main)
     private var shown = Warning.NONE
     private var shownLevel = -1

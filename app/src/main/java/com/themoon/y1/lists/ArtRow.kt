@@ -13,6 +13,7 @@ import android.widget.TextView
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.views.ClassyLists
 import com.themoon.y1.views.FocusLook
+import com.themoon.y1.views.ClassyTextView
 
 /**
  * The [RowLook.ART] row: a 52 dp cover at the left, the title and a second line, and the chevron on the focused row.
@@ -41,14 +42,14 @@ class ArtRow private constructor(context: Context, inListView: Boolean) {
         layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
     }
 
-    val title = TextView(context).apply {
+    val title = ClassyTextView(context).apply {
         isSingleLine = true
         ellipsize = TextUtils.TruncateAt.MARQUEE
         marqueeRepeatLimit = -1
         isHorizontalFadingEdgeEnabled = true
     }
 
-    private val subtitle = TextView(context).apply {
+    private val subtitle = ClassyTextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * density)
         setTypeface(ThemeManager.getCustomFont(), Typeface.NORMAL)
         isSingleLine = true
@@ -62,7 +63,7 @@ class ArtRow private constructor(context: Context, inListView: Boolean) {
     }
 
     /** Text at the right edge (a track length). With it the row shows no chevron: the row does not open a list. */
-    private val trailing = TextView(context).apply {
+    private val trailing = ClassyTextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * density)
         setTypeface(ThemeManager.getCustomFont(), Typeface.NORMAL)
         isSingleLine = true
