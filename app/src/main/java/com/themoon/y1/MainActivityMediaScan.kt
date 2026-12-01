@@ -58,7 +58,7 @@ private fun MainActivity.applyLibraryCache(mlm: MediaLibraryManager, cache: Medi
         MainActivity.trackNumberMap.clear()
         MainActivity.trackNumberMap.putAll(mlm.trackNumberMap)
     }
-    rebuildUniqueAlbumListInternal()
+    rebuildUniqueAlbumListInternal(libraryChanged = true)
     scanVideosInternal()
     refreshNowPlayingPreview()
 }
@@ -89,7 +89,7 @@ internal fun MainActivity.startMediaLibraryScanInternal() {
                 MainActivity.audiobookLibraryVersion++
                 MainActivity.trackNumberMap.clear()
                 MainActivity.trackNumberMap.putAll(mlm.trackNumberMap)
-                rebuildUniqueAlbumListInternal()
+                rebuildUniqueAlbumListInternal(libraryChanged = true)
                 scanVideosInternal()
                 isCustomScanning = false
                 dismissLoadingOverlay()
@@ -102,9 +102,16 @@ internal fun MainActivity.startMediaLibraryScanInternal() {
     })
 }
 
-internal fun MainActivity.rebuildUniqueAlbumListInternal() {
-    // Runs after each library load, scan and sync: find the compilation albums once, not at each browse.
-    com.themoon.y1.models.Compilations.mark(MainActivity.customLibrary)
+internal fun MainActivity.rebuildUniqueAlbumListInternal(libraryChanged: Boolean = false) {
+    if (libraryChanged) {
+        // After each library load, scan and sync: find the compilation albums once, not at each browse.
+        com.themoon.y1.models.Compilations.mark(MainActivity.customLibrary)
+        // Music → Albums: the album index of this library, made now on a background thread from a copy of the songs
+        val version = ++MainActivity.musicLibraryVersion
+        com.themoon.y1.models.AlbumIndexCache.prepare(
+            version, synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }, com.themoon.y1.models.AlbumKey.byArtist
+        )
+    }
     uniqueAlbumList.clear()
     // One song per album, without the singles and EPs that Settings → Cover Flow hides
     val filter = com.themoon.y1.controllers.coverflow.CoverFlowAlbums.Filter.of(AppPrefs.get(this))

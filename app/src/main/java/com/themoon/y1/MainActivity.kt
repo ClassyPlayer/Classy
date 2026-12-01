@@ -149,6 +149,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
         val audiobookLibrary: ArrayList<SongItem> = ArrayList()
         /** Changes each time a scan publishes the audiobook library: the audiobook Cover Flow index is built again. */
         @Volatile var audiobookLibraryVersion: Int = 0
+        /** Changes after each music library load, scan and sync (rebuildUniqueAlbumList): AlbumIndexCache. */
+        @Volatile var musicLibraryVersion: Int = 0
         val trackNumberMap: HashMap<String, Int> = HashMap()
     }
 
@@ -1093,7 +1095,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     }
     fun loadLibraryCache(onLoaded: ((Boolean) -> Unit)? = null) = loadLibraryCacheInternal(onLoaded)
     fun startMediaLibraryScan() = startMediaLibraryScanInternal()
-    fun rebuildUniqueAlbumList() = rebuildUniqueAlbumListInternal()
+    /** [libraryChanged]: the songs or Group Albums changed (not only a Cover Flow filter): Music → Albums makes its index again. */
+    fun rebuildUniqueAlbumList(libraryChanged: Boolean = false) = rebuildUniqueAlbumListInternal(libraryChanged)
     fun scanVideos() = scanVideosInternal()
 
     fun runMigrationsAsync(onComplete: (() -> Unit)? = null) {

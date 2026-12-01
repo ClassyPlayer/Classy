@@ -21,10 +21,11 @@ object AlbumKey {
     fun artistOf(song: SongItem): String =
         (if (song.albumArtist.isNotBlank()) song.albumArtist else song.artist).trim()
 
-    fun of(album: String, albumArtist: String): String =
+    /** The key of [album] by [albumArtist], with Group Albums [byArtist] (default: the setting now). */
+    fun of(album: String, albumArtist: String, byArtist: Boolean = this.byArtist): String =
         "${album.trim().lowercase(Locale.US)}||${if (byArtist) albumArtist.trim().lowercase(Locale.US) else ""}"
 
-    fun of(song: SongItem): String = of(song.album, artistOf(song))
+    fun of(song: SongItem, byArtist: Boolean = this.byArtist): String = of(song.album, artistOf(song), byArtist)
 
     /** True if [song] is on [album] by [albumArtist]. An empty [albumArtist] matches any artist, as does Title. */
     fun matches(song: SongItem, album: String, albumArtist: String): Boolean =

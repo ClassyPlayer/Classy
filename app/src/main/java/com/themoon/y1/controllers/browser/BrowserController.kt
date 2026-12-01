@@ -375,6 +375,8 @@ class BrowserController(
         // Compilations lists only compilation albums. Artists (and the albums of an artist in it) then
         // leaves out their tracks. SongItem.isCompilation is set when the library loads.
         val compilationsOnly = type == "ALBUM" && currentBrowserMode is BrowserMode.Compilations
+        // All albums of the music library: the kept album index (AlbumIndexCache), not a pass over all songs
+        val allAlbums = type == "ALBUM" && !compilationsOnly && categoryArtistFilter.isEmpty() && !isAudiobookLibraryMode
         val hideCompilationTracks = (type == "TRACK_ARTIST" ||
             (type == "ALBUM" && categoryArtistFilterIsTrackArtist && categoryArtistFilter.isNotEmpty())) &&
             artistsHideCompilations()
@@ -384,7 +386,7 @@ class BrowserController(
         val artistNames = ArrayList<String>()
         val albumSongs = ArrayList<SongItem>()
 
-        for (song in activeLibrary) {
+        if (!allAlbums) for (song in activeLibrary) {
             if (compilationsOnly && !song.isCompilation) continue
             if (com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)) continue
             if (type == "ALBUM" && categoryArtistFilter.isNotEmpty()) {
@@ -442,7 +444,8 @@ class BrowserController(
             val names = SortName.order()
             val order = compareBy<SongItem, String>(names) { it.album }.thenBy(names) { AlbumKey.artistOf(it) }
                 .thenBy(java.lang.String.CASE_INSENSITIVE_ORDER) { it.album }
-            val albums = AlbumKey.firstSongPerAlbum(albumSongs).sortedWith(
+            val firsts = if (allAlbums) albumIndex().firstSongs else AlbumKey.firstSongPerAlbum(albumSongs)
+            val albums = firsts.sortedWith(
                 if (byYear) compareBy<SongItem, String>(naturalOrder()) { AlbumYear.of(it.year) ?: "9999" }.then(order) else order
             )
             albums.mapTo(categories) { it.album }
@@ -461,6 +464,12 @@ class BrowserController(
             empty = localize(if (albumList) "No albums found." else "No results found."), letters = true))
     }
 
+    /** The album index of the music library (AlbumIndexCache): made here only when the background one is not ready. */
+    fun albumIndex(): com.themoon.y1.models.AlbumIndex =
+        com.themoon.y1.models.AlbumIndexCache.get(MainActivity.musicLibraryVersion, AlbumKey.byArtist) {
+            synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
+        }
+
     fun buildVirtualSongs() {
         if (waitForScan()) return
 
@@ -477,6 +486,7 @@ class BrowserController(
         val targetSongs = ArrayList<SongItem>()
         val activeLibrary = if (isAudiobookLibraryMode) MainActivity.audiobookLibrary else MainActivity.customLibrary
         val hideCompilationTracks = categoryArtistFilterIsTrackArtist && artistsHideCompilations()
+        val recentSince = System.currentTimeMillis() - 5L * 24 * 60 * 60 * 1000
 
         for (song in activeLibrary) {
             var isPathMatched = false
@@ -489,9 +499,9 @@ class BrowserController(
             if (isPathMatched) {
                 var isRecentPassed = true
                 if (virtualQueryType == "RECENT") {
-                    val now = System.currentTimeMillis()
-                    val fiveDaysMs = 5L * 24 * 60 * 60 * 1000
-                    if (now - song.file.lastModified() > fiveDaysMs) {
+                    // The date that the scan stored: a file date from the card for each song took 2 s on a Y2
+                    val modified = if (song.dateModified > 0L) song.dateModified else song.file.lastModified()
+                    if (modified < recentSince) {
                         isRecentPassed = false
                     }
                 }
@@ -552,14 +562,10 @@ class BrowserController(
             else Comparator { s1, s2 -> s1.title.compareTo(s2.title, ignoreCase = true) })
 
         main?.virtualSongList?.clear()
-        val displaySongs = ArrayList<SongItem>()
+        // The list shows the songs of the library (SongListAdapter does not change them): no copy of each song
+        for (song in targetSongs) main?.virtualSongList?.add(song.file)
 
-        for (song in targetSongs) {
-            displaySongs.add(SongItem(song.file, song.title, song.artist, song.album, song.year, song.genre, song.albumArtist, song.composer))
-            main?.virtualSongList?.add(song.file)
-        }
-
-        screen.show(ListSpec(songsTitle, adapter = SongListAdapter(displaySongs),
+        screen.show(ListSpec(songsTitle, adapter = SongListAdapter(targetSongs),
             empty = localize(if (virtualQueryType == "SEARCH") "No results found." else "No Songs"), letters = true))
     }
 
