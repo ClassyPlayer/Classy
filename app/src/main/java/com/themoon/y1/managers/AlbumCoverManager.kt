@@ -229,7 +229,23 @@ class AlbumCoverManager private constructor() {
      */
     @Suppress("DEPRECATION")
     private fun decodeDiskThumb(file: File): Bitmap? {
-        val data = file.readBytes()
+        val size = file.length().toInt()
+        if (size <= 0) return null
+        // The file in the buffer of this thread, used again: a new array for each cover (10–30 KB) was the largest
+        // garbage of a first pass through Cover Flow (38 arrays in 20 albums on a Y2), and the heap needed GCs for it
+        var data = readBuffer.get()!!
+        if (data.size < size) {
+            data = ByteArray(size)
+            readBuffer.set(data)
+        }
+        java.io.FileInputStream(file).use { input ->
+            var read = 0
+            while (read < size) {
+                val n = input.read(data, read, size - read)
+                if (n < 0) return null
+                read += n
+            }
+        }
         val opts = BitmapFactory.Options().apply {
             inPreferredConfig = Bitmap.Config.RGB_565
             if (android.os.Build.VERSION.SDK_INT < 21) {
@@ -237,9 +253,17 @@ class AlbumCoverManager private constructor() {
                 inInputShareable = false // a copy of the JPEG in native memory: the Java array can go
             }
         }
-        val bmp = BitmapFactory.decodeByteArray(data, 0, data.size, opts) ?: return null
+        val bmp = BitmapFactory.decodeByteArray(data, 0, size, opts) ?: return null
         bmp.getPixel(0, 0)
         return bmp
+    }
+
+    /**
+     * The buffer of each cover thread for [decodeDiskThumb]. The purgeable decode copies the bytes it keeps
+     * (inInputShareable = false), and a later decode reads them from native memory, so the buffer can be used again.
+     */
+    private val readBuffer = object : ThreadLocal<ByteArray>() {
+        override fun initialValue() = ByteArray(64 * 1024)
     }
 
     fun loadCoverAsync(song: SongItem?, callback: CoverCallback?) {
