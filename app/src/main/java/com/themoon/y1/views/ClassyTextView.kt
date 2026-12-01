@@ -33,7 +33,8 @@ import java.util.concurrent.Executors
  *   ALPHA_8 bitmap, made one time.
  * - A marquee that moves: its line is drawn one time; each frame only moves it.
  * - Text with spans, a shadow or a compound drawable (which has its own colour): one full-colour bitmap for each view.
- * - No text (for example the focused-row arrow, a drawable on an empty view): drawn as usual.
+ * - No text (for example the focused-row arrow, a drawable on an empty view), or a view larger than one screen: drawn
+ *   as usual.
  */
 open class ClassyTextView @JvmOverloads constructor(
     context: Context,
@@ -57,7 +58,11 @@ open class ClassyTextView @JvmOverloads constructor(
         val w = width
         val h = height
         val t = text
-        if (!canvas.isHardwareAccelerated || w <= 0 || h <= 0 || (t.isEmpty() && hint.isNullOrEmpty())) {
+        // A view larger than one screen (for example the synced lyrics in their ScrollView) draws as usual: its bitmap
+        // would be large for the Dalvik heap and can pass the GPU's texture limit
+        if (!canvas.isHardwareAccelerated || w <= 0 || h <= 0 || (t.isEmpty() && hint.isNullOrEmpty()) ||
+            w.toLong() * h > MAX_PIXELS || w > canvas.maximumBitmapWidth || h > canvas.maximumBitmapHeight
+        ) {
             super.onDraw(canvas)
             return
         }
@@ -148,7 +153,7 @@ open class ClassyTextView @JvmOverloads constructor(
         val voff = Marquee.verticalOffset(this) ?: return false
         val lw = Math.ceil(l.getLineWidth(0).toDouble()).toInt()
         val lh = l.height
-        if (lw <= 0 || lh <= 0) return false
+        if (lw <= 0 || lh <= 0 || lw + 2 * PAD > canvas.maximumBitmapWidth || lh > canvas.maximumBitmapHeight) return false
         val key = keyFor(t.toString(), -lw, lh)
         val line = cache.get(key) ?: run {
             val b = Bitmap.createBitmap(lw + 2 * PAD, lh, Bitmap.Config.ALPHA_8)
@@ -219,6 +224,8 @@ open class ClassyTextView @JvmOverloads constructor(
     companion object {
         private const val OPAQUE = 0xFF000000.toInt()
         private const val PAD = 4
+        /** The largest view that draws in software: one screen of the Y2 (480 × 360). */
+        private const val MAX_PIXELS = 480L * 360
         /** The menus need ~200 KB. */
         private const val CACHE_BYTES = 2 * 1024 * 1024
 
