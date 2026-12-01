@@ -1095,7 +1095,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     }
     fun loadLibraryCache(onLoaded: ((Boolean) -> Unit)? = null) = loadLibraryCacheInternal(onLoaded)
     fun startMediaLibraryScan() = startMediaLibraryScanInternal()
-    fun rebuildUniqueAlbumList() = rebuildUniqueAlbumListInternal()
+    /** [libraryChanged]: the songs or Group Albums changed (not only a Cover Flow filter): Music → Albums makes its index again. */
+    fun rebuildUniqueAlbumList(libraryChanged: Boolean = false) = rebuildUniqueAlbumListInternal(libraryChanged)
     fun scanVideos() = scanVideosInternal()
 
     fun runMigrationsAsync(onComplete: (() -> Unit)? = null) {

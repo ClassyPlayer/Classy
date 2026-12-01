@@ -3,6 +3,7 @@ package com.themoon.y1.models
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -26,31 +27,35 @@ class AlbumIndexTest {
 
     @Test
     fun firstSongsAreTheFirstSongOfEachAlbum_asAlbumKeySays() {
-        assertEquals(AlbumKey.firstSongPerAlbum(songs), AlbumIndex.of(songs).firstSongs)
+        assertEquals(AlbumKey.firstSongPerAlbum(songs), AlbumIndex.of(songs, byArtist = false).firstSongs)
         AlbumKey.byArtist = true
-        val byArtist = AlbumIndex.of(songs)
+        val byArtist = AlbumIndex.of(songs, byArtist = true)
         assertEquals(AlbumKey.firstSongPerAlbum(songs), byArtist.firstSongs)
         assertEquals(3, byArtist.firstSongs.size)
         assertTrue(byArtist.byArtist)
+    }
+
+    @Test
+    fun groupAlbumsIsAParameter_notTheSettingNow() {
         AlbumKey.byArtist = false
-        assertFalse(AlbumIndex.of(emptyList()).byArtist)
+        val index = AlbumIndex.of(songs, byArtist = true)
+        assertEquals(3, index.firstSongs.size)
+        assertEquals(3, index.counts[AlbumKey.of("21", "Adele", byArtist = true)])
+        assertFalse(AlbumIndex.of(songs, byArtist = false).byArtist)
     }
 
     @Test
-    fun countsAndFilesByTitleAndByKey() {
-        AlbumKey.byArtist = true
-        val index = AlbumIndex.of(songs)
-        assertEquals(4, index.counts["21"])
-        assertEquals(3, index.counts[AlbumKey.of("21", "Adele")])
-        assertEquals(1, index.counts[AlbumKey.of("21", "Other")])
-        assertEquals(listOf(File("/Music/21/1.mp3"), File("/Music/21/2.mp3"), File("/Music/21/3.mp3")), index.files[AlbumKey.of("21", "Adele")])
-        assertEquals(4, index.files["21"]!!.size)
-    }
-
-    @Test
-    fun artistOfATitleIsTheAlbumArtistOfItsFirstSong() {
-        val index = AlbumIndex.of(songs)
-        assertEquals("Adele", index.artists["21"])
-        assertEquals("Various Artists", index.artists["Hits"])
+    fun countsAndFilesByAlbumKey() {
+        val index = AlbumIndex.of(songs, byArtist = true)
+        assertEquals(3, index.counts[AlbumKey.of("21", "Adele", byArtist = true)])
+        assertEquals(1, index.counts[AlbumKey.of("21", "Other", byArtist = true)])
+        assertEquals(
+            listOf(File("/Music/21/1.mp3"), File("/Music/21/2.mp3"), File("/Music/21/3.mp3")),
+            index.files[AlbumKey.of("21", "Adele", byArtist = true)]
+        )
+        // By title: all 4 songs of "21" are one album
+        val byTitle = AlbumIndex.of(songs, byArtist = false)
+        assertEquals(4, byTitle.counts[AlbumKey.of("21", "", byArtist = false)])
+        assertNull(byTitle.counts["21"])
     }
 }

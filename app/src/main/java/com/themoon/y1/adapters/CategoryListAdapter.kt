@@ -115,9 +115,11 @@ class CategoryListAdapter(
                     artists[song.album] = primaryArtist
                 }
             }
+            // The index has the maps by album key only: each Albums row has its artist (BrowserController), so the
+            // rows look up by key, not by title
             albumSongCounts = index?.counts ?: counts
             albumFilesMap = index?.files ?: filesMap
-            albumArtistsMap = index?.artists ?: artists
+            albumArtistsMap = if (index != null) null else artists
         }
     }
 

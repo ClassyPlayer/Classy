@@ -1005,7 +1005,7 @@ class SettingsController(
     /** Reads Group Albums and rebuilds the album lists, so the next Albums or Cover Flow screen uses it. */
     private fun applyAlbumGrouping() {
         AlbumKey.byArtist = Prefs.GROUP_ALBUMS_BY_ARTIST.get(prefs)
-        mainActivity?.rebuildUniqueAlbumList()
+        mainActivity?.rebuildUniqueAlbumList(libraryChanged = true)
     }
 
     private fun resetAllAppSettings() {

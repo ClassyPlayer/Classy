@@ -678,8 +678,6 @@ class JellyfinUiController(
                             trackNumberMap[key] = value
                         }
                     }
-                    // The sync changed tags in place: Music → Albums makes its album index again (AlbumIndexCache)
-                    if (newSongs.isNotEmpty() || updatedSongs.isNotEmpty()) com.themoon.y1.MainActivity.musicLibraryVersion++
                 }
             }
 
