@@ -238,14 +238,20 @@ open class ClassyTextView @JvmOverloads constructor(
         private val src = Rect()
         private val dst = Rect()
 
-        /** One ALPHA_8 bitmap for the first draw of new text, as large as the largest view so far. */
+        /**
+         * One ALPHA_8 bitmap for the first draw of new text: the largest width and height so far, but not more than
+         * [MAX_PIXELS] (then only the size of this view).
+         */
         private var scratchBmp: Bitmap? = null
         private var scratchBuf: ByteBuffer = ByteBuffer.allocate(0)
 
         private fun scratch(w: Int, h: Int): Bitmap {
             val c = scratchBmp
             if (c != null && c.width >= w && c.height >= h) return c
-            val b = Bitmap.createBitmap(maxOf(w, c?.width ?: 0), maxOf(h, c?.height ?: 0), Bitmap.Config.ALPHA_8)
+            var bw = maxOf(w, c?.width ?: 0)
+            var bh = maxOf(h, c?.height ?: 0)
+            if (bw.toLong() * bh > MAX_PIXELS) { bw = w; bh = h }
+            val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
             scratchBmp = b
             scratchBuf = ByteBuffer.allocate(b.rowBytes * b.height)
             return b
