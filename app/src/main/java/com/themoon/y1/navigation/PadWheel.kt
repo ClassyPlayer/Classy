@@ -179,20 +179,23 @@ object PadWheel {
 
     /**
      * Screen on: the controller is back to steps. No arm and no poll for [TestModeGuard.SCREEN_ON_WAIT_MS] (a poll that
-     * still runs stops now; the tick starts it with an arm after the wait); arm again a little later.
+     * still runs stops now; the tick starts it with an arm after the wait); [start] arms again a little after its arm.
      */
     fun onScreenOn() {
         screenOnMs = SystemClock.uptimeMillis()
         // A poll that still runs (a short screen-off) reads no more in the wait; no write: the kernel's resume reset it
         stop(write = false)
         main.removeCallbacks(rearmLater)
-        main.postDelayed(rearmLater, TestModeGuard.SCREEN_ON_WAIT_MS + SCREEN_ON_REARM_MS)
+        rearmAfterStart = true
         main.removeCallbacks(tick)
         main.post(tick)
     }
 
     /** Uptime of the last screen-on ([onScreenOn]); 0 before the first. */
     private var screenOnMs = 0L
+
+    /** After a screen-on, [start] arms again [SCREEN_ON_REARM_MS] after its own arm. */
+    private var rearmAfterStart = false
 
     private val rearmLater = Runnable { if (thread != null) arm() }
 
@@ -229,6 +232,11 @@ object PadWheel {
     private fun start() {
         if (!TestModeGuard.arm()) return
         thread = Thread({ poll() }, "PadWheel").also { it.start() }
+        if (rearmAfterStart) {
+            rearmAfterStart = false
+            main.removeCallbacks(rearmLater)
+            main.postDelayed(rearmLater, SCREEN_ON_REARM_MS)
+        }
     }
 
     private fun stop(write: Boolean) {
