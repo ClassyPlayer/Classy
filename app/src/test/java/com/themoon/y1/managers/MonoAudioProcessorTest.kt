@@ -1,6 +1,7 @@
 package com.themoon.y1.managers
 
 import com.google.android.exoplayer2.C
+import com.google.android.exoplayer2.audio.AudioProcessor
 import com.google.android.exoplayer2.audio.AudioProcessor.AudioFormat
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -142,5 +143,21 @@ class MonoAudioProcessorTest {
         assertFalse(processor.isEnded)
         assertArrayEquals(intArrayOf(150, 150), samples(processor.output))
         assertTrue(processor.isEnded)
+    }
+
+    @Test
+    fun reset_keepsTheBufferForTheNextTrack() {
+        val processor = MonoAudioProcessor()
+        processor.configure(stereo16)
+        processor.flush()
+        processor.queueInput(pcm16(100, 300))
+        val first = processor.output
+        processor.reset()
+        assertFalse(processor.isActive)
+        assertTrue(processor.output === AudioProcessor.EMPTY_BUFFER)
+        processor.configure(stereo16)
+        processor.flush()
+        processor.queueInput(pcm16(1, 3))
+        assertTrue("same buffer, not a new one", processor.output === first)
     }
 }

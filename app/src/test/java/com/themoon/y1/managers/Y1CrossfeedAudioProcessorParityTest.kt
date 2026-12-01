@@ -390,6 +390,7 @@ class Y1CrossfeedAudioProcessorParityTest {
         input.putShort(0)
         input.flip()
         processor.queueInput(input)
+        val bufferBefore = getInternalField("buffer") as ByteBuffer
 
         processor.reset()
 
@@ -400,8 +401,9 @@ class Y1CrossfeedAudioProcessorParityTest {
         assertFalse(processor.isActive)
         assertFalse(processor.isEnded)
 
+        // The internal buffer stays for the next track: a reset comes at each track change (no new direct buffer)
         val internalBuffer = getInternalField("buffer") as ByteBuffer
-        assertSame("internal buffer should be reset to EMPTY_BUFFER", EMPTY_BUFFER, internalBuffer)
+        assertSame("internal buffer should stay after a reset", bufferBefore, internalBuffer)
     }
 
     @Test

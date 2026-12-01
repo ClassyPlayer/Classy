@@ -1,8 +1,9 @@
 package com.themoon.y1.managers
 
 import com.google.android.exoplayer2.C
+import com.google.android.exoplayer2.audio.AudioProcessor
 import com.google.android.exoplayer2.audio.AudioProcessor.AudioFormat
-import com.google.android.exoplayer2.audio.BaseAudioProcessor
+import com.google.android.exoplayer2.audio.AudioProcessor.EMPTY_BUFFER
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -18,21 +19,56 @@ import java.nio.ByteOrder
  * DefaultAudioSink reads [isActive] only when it configures or flushes, so [isEnabled] takes effect on the
  * next buffer, without a restart of the track.
  */
-class MonoAudioProcessor : BaseAudioProcessor() {
+class MonoAudioProcessor : AudioProcessor {
 
     /** Mono Audio On: mix. Set on the main thread, read on the playback thread. */
     @Volatile
     var isEnabled: Boolean = false
 
-    override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat =
-        if (isSupported(inputAudioFormat)) inputAudioFormat else AudioFormat.NOT_SET
+    private var pendingFormat = AudioFormat.NOT_SET
+    // Not BaseAudioProcessor: its reset() drops the output buffer, and a reset comes at each track change. A new direct
+    // buffer (36–46 KB) each time was a new block in the Java heap (Dalvik), often with a blocking GC.
+    private var buffer: ByteBuffer = EMPTY_BUFFER
+    private var outputBuffer: ByteBuffer = EMPTY_BUFFER
+    private var inputEnded = false
+
+    override fun configure(inputAudioFormat: AudioFormat): AudioFormat {
+        pendingFormat = if (isSupported(inputAudioFormat)) inputAudioFormat else AudioFormat.NOT_SET
+        return pendingFormat
+    }
+
+    override fun isActive(): Boolean = pendingFormat != AudioFormat.NOT_SET
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         if (size == 0) return
-        val output = replaceOutputBuffer(size)
+        if (buffer.capacity() < size) buffer = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder()) else buffer.clear()
+        val output = buffer
         if (isEnabled) mixToMono(inputBuffer, output) else output.put(inputBuffer)
         output.flip()
+        outputBuffer = output
+    }
+
+    override fun queueEndOfStream() {
+        inputEnded = true
+    }
+
+    override fun getOutput(): ByteBuffer {
+        val output = outputBuffer
+        outputBuffer = EMPTY_BUFFER
+        return output
+    }
+
+    override fun isEnded(): Boolean = inputEnded && outputBuffer === EMPTY_BUFFER
+
+    override fun flush() {
+        outputBuffer = EMPTY_BUFFER
+        inputEnded = false
+    }
+
+    override fun reset() {
+        flush()
+        pendingFormat = AudioFormat.NOT_SET
     }
 
     companion object {
