@@ -177,6 +177,8 @@ class SettingsController(
             // Previous after a few seconds of a song goes back to its start (PreviousButton)
             toggle("Previous Restarts Song", Prefs.PREVIOUS_RESTARTS),
             action("EQ", { eqName() }, opens = true) { onOpenEqualizer() },
+            // Not on the EQ list: Bass Boost there was easy to mix up with the Bass Booster preset
+            action("Sound Effects", { localize(if (soundEffectsOn()) "On" else "Off") }, opens = true) { openPage("SoundEffects") },
             toggle("Sound Check", Prefs.SOUND_CHECK) { AudioEffectManager.getInstance().applySoundCheck() },
             // Left and right mixed on both channels, for one earbud
             toggle("Mono Audio", Prefs.MONO_AUDIO) { AudioEffectManager.getInstance().applyAudioEffects() },
@@ -389,6 +391,7 @@ class SettingsController(
                 "MainMenuItems" -> return mainMenuItemsSpec()
                 "MusicMenuItems" -> return musicMenuItemsSpec()
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
+                "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
             }
         }
@@ -470,7 +473,7 @@ class SettingsController(
         val profile = Prefs.EQ_PROFILE.get(prefs)
         if (!profile.startsWith("preset_")) return profile.replace("custom_", "")
         val index = profile.replace("preset_", "").toIntOrNull() ?: 0
-        return if (index < eqPresetNames.size) localize(eqPresetNames[index]) else localize("Normal")
+        return localize(eqPresetNames.getOrNull(index) ?: eqPresetNames[0])
     }
 
     /** Off, or the limit step and the highest step, for example "24 / 30". */
@@ -983,6 +986,21 @@ class SettingsController(
             enabled = { !Prefs.COVER_FLOW_SINGLES.get(prefs) }) { mainActivity?.rebuildUniqueAlbumList() },
         toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
     ) } }
+
+    /** Playback → Sound Effects: the effects of the platform bundle and the Crossfeed of the app, each Off to Strong. */
+    private val soundEffectRows: List<SettingRow> by lazy { with(rows) {
+        // Separate keys: in some languages the words agree with the grammatical gender of each effect
+        fun steps(effect: String) = arrayOf("Off", "Weak ($effect)", "Normal ($effect)", "Strong ($effect)")
+        val apply: (Int) -> Unit = { AudioEffectManager.getInstance().applyAudioEffects() }
+        listOf(
+            cycle("Bass Boost", Prefs.BASS_BOOST, steps("Bass Boost"), onChange = apply),
+            cycle("Virtualizer", Prefs.VIRTUALIZER, steps("Virtualizer"), onChange = apply),
+            cycle("Crossfeed", Prefs.CROSSFEED, steps("Crossfeed"), onChange = apply),
+        )
+    } }
+
+    private fun soundEffectsOn(): Boolean =
+        Prefs.BASS_BOOST.get(prefs) > 0 || Prefs.VIRTUALIZER.get(prefs) > 0 || Prefs.CROSSFEED.get(prefs) > 0
 
     /** Reads Group Albums and rebuilds the album lists, so the next Albums or Cover Flow screen uses it. */
     private fun applyAlbumGrouping() {

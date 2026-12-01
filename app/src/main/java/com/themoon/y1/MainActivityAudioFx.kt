@@ -39,15 +39,3 @@ internal fun MainActivity.toggleVisualizerInternal() {
     isVisualizerShowing = !isVisualizerShowing
     playerController.refreshVisualizerState()
 }
-
-internal fun MainActivity.rebootAudioEngineInternal() {
-    val am = AudioPlayerManager.getInstance()
-    if (currentPlaylist.isNotEmpty() && currentIndex in currentPlaylist.indices) {
-        val wasPlaying = am.isPlaying()
-        val currentPos = am.getCurrentPosition()
-        am.releasePlayer()
-        am.prepareMusicTrack(currentIndex)
-        if (currentPos > 0) am.seekRelative(currentPos)
-        if (wasPlaying) am.playOrPauseMusic()
-    }
-}

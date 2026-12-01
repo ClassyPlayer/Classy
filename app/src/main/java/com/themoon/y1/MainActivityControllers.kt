@@ -301,14 +301,12 @@ internal fun MainActivity.initControllers() {
     equalizerController = EqualizerController(
         activity = this,
         rootView = layoutSettingsMode as ViewGroup,
-        eqPresetNames = eqPresetNames,
         createCategoryHeader = { title ->
             val container = findViewById<LinearLayout>(R.id.container_settings_items)
             if (container != null) ListItemViewFactory.createCategoryHeader(this, container, title)
         },
         createListButton = { text -> createListButton(text) },
         clickFeedback = { clickFeedback() },
-        rebootAudioEngine = { rebootAudioEngine() },
         onNavigateBack = { NavigationManager.getInstance().popBackStack() },
         localize = { t(it) }
     )

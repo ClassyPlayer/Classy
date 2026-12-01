@@ -15,7 +15,6 @@ import android.widget.TextView
 import com.themoon.y1.R
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.controllers.ScreenController
-import com.themoon.y1.core.extensions.onOff
 import com.themoon.y1.lists.Focus
 import com.themoon.y1.lists.ListScreen
 import com.themoon.y1.lists.ListSpec
@@ -23,28 +22,26 @@ import com.themoon.y1.lists.RowLook
 import com.themoon.y1.lists.RowSpec
 import com.themoon.y1.managers.AudioEffectManager
 import com.themoon.y1.managers.AudioEffectPlan
-import com.themoon.y1.managers.AudioPlayerManager
+import com.themoon.y1.managers.EqPresets
 import com.themoon.y1.navigation.RowFocus
 import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.navigation.WheelKind
 import com.themoon.y1.views.EqSliderView
-import com.themoon.y1.views.Notice
 import com.themoon.y1.views.TablerIcons
 import com.themoon.y1.views.ClassyTextView
 
 /**
- * Controller for Equalizer settings:
- * Hardware 5-band vs Software 10-band toggle, presets, bass boost, virtualizer, crossfeed,
- * custom EQ profile management, and Graphic Equalizer editor.
+ * Settings → Playback → EQ, as the iPod: one list of the presets and the custom EQs, with a tick on the one that plays;
+ * the custom EQ rows (new, edit, delete); and EQ Bands (the 5-band EQ of the effect bundle, or the 10-band EQ of the
+ * app, which uses about 3 times the CPU). A change takes effect at once ([AudioEffectManager]), with no player restart.
+ * Bass Boost, Virtualizer and Crossfeed are on Playback → Sound Effects.
  */
 class EqualizerController(
     private val activity: Activity,
     override val rootView: ViewGroup,
-    private val eqPresetNames: List<String>,
     private val createCategoryHeader: (title: String) -> Unit,
     private val createListButton: (text: String) -> View,
     private val clickFeedback: () -> Unit,
-    private val rebootAudioEngine: () -> Unit,
     private val onNavigateBack: () -> Unit,
     private val localize: (String) -> String
 ) : ScreenController {
@@ -61,145 +58,93 @@ class EqualizerController(
         get() = Prefs.EQ_PROFILE.get(prefs)
         set(value) = Prefs.EQ_PROFILE.setAsync(prefs, value)
 
-    var currentBassBoostStep: Int
-        get() = Prefs.BASS_BOOST.get(prefs)
-        set(value) = Prefs.BASS_BOOST.setAsync(prefs, value)
-
-    var currentVirtualizerStep: Int
-        get() = Prefs.VIRTUALIZER.get(prefs)
-        set(value) = Prefs.VIRTUALIZER.setAsync(prefs, value)
-
-    var currentCrossfeedStep: Int
-        get() = Prefs.CROSSFEED.get(prefs)
-        set(value) = Prefs.CROSSFEED.setAsync(prefs, value)
-
     private var currentAdjustingBand: Short = -1
     /** The sliders of the open Graphic Equalizer, one for each band. */
     private val bandSliders = ArrayList<EqSliderView>()
     /** The rows of the open Graphic Equalizer for the wheel: the bands, then the Back row. */
     private val graphicEqRows = ArrayList<View>()
     private var isGraphicEqOpen = false
-    private var isProfileSelectorOpen = false
 
     override fun onEnter(state: ScreenState) {
         buildEqualizerSettingsUI()
     }
 
     override fun onExit() {
+        if (isGraphicEqOpen) saveEditedProfile()
         isGraphicEqOpen = false
-        isProfileSelectorOpen = false
         currentAdjustingBand = -1
         screen.clear()
     }
 
     override fun onThemeChanged() {
         // The graphic EQ keeps its colours until it closes (no lost band state)
-        when {
-            isProfileSelectorOpen -> screen.update(profilesSpec())
-            !isGraphicEqOpen -> screen.update(settingsSpec())
-        }
+        if (!isGraphicEqOpen) screen.update(settingsSpec())
     }
 
     override fun title(): String? = if (isGraphicEqOpen) null else screen.title
 
-    /**
-     * The EQ settings. [back]: from the profile list or the Graphic Equalizer, so the row that opened it is
-     * selected again; else the first row.
-     */
+    /** The EQ list, at the EQ that plays (back from the editor: at the row that opened it). */
     fun buildEqualizerSettingsUI(back: Boolean = false) {
+        if (isGraphicEqOpen) saveEditedProfile()
         isGraphicEqOpen = false
-        isProfileSelectorOpen = false
         currentAdjustingBand = -1
         AudioEffectManager.getInstance().loadAndSyncExternalEqProfiles()
         AudioEffectManager.getInstance().ensureAudioEffectsReady()
-        screen.show(settingsSpec(if (back) Focus.LAST else Focus.FIRST))
+        screen.show(settingsSpec(if (back) Focus.LAST else Focus.CHECKED))
     }
 
-    private fun settingsSpec(focus: Focus = Focus.FIRST): ListSpec {
-        val rows = ArrayList<RowSpec>()
-        rows += RowSpec(localize("10-Band Software EQ"), RowLook.VALUE, value = onOff(isSoftwareEqEnabled, localize), onClick = {
-            if (isSoftwareEqEnabled) {
-                isSoftwareEqEnabled = false
-                currentEqProfile = "preset_0"
-                rebootAudioEngine()
-                Notice.show(activity, localize("Switched to Hardware 5-Band EQ"))
-                screen.update(settingsSpec())
-            } else {
-                showSoftwareEqDialog()
-            }
-        })
-
-        var activeName = localize("Normal")
-        if (currentEqProfile.startsWith("preset_")) {
-            val pIdx = currentEqProfile.removePrefix("preset_").toIntOrNull() ?: 0
-            if (pIdx < eqPresetNames.size) {
-                activeName = localize(eqPresetNames[pIdx])
-            }
-        } else {
-            activeName = currentEqProfile.removePrefix("custom_")
-        }
-        rows += RowSpec(localize("EQ Profile / Preset"), RowLook.VALUE, value = activeName, opens = true, onClick = { buildProfileSelectorUI() })
-
-        // Separate keys: in some languages the words agree with the grammatical gender of each effect
-        val bassSteps = arrayOf("Off", "Weak (Bass Boost)", "Normal (Bass Boost)", "Strong (Bass Boost)")
-        val virtualizerSteps = arrayOf("Off", "Weak (Virtualizer)", "Normal (Virtualizer)", "Strong (Virtualizer)")
-        val crossfeedSteps = arrayOf("Off", "Weak (Crossfeed)", "Normal (Crossfeed)", "Strong (Crossfeed)")
-        rows += RowSpec(localize("Bass Boost"), RowLook.VALUE, value = localize(bassSteps[currentBassBoostStep % 4]), onClick = {
-            currentBassBoostStep = (currentBassBoostStep + 1) % 4
-            AudioEffectManager.getInstance().applyAudioEffects()
-            screen.update(settingsSpec())
-        })
-        rows += RowSpec(localize("Virtualizer"), RowLook.VALUE, value = localize(virtualizerSteps[currentVirtualizerStep % 4]), onClick = {
-            currentVirtualizerStep = (currentVirtualizerStep + 1) % 4
-            AudioEffectManager.getInstance().applyAudioEffects()
-            screen.update(settingsSpec())
-        })
-        rows += RowSpec(localize("Crossfeed"), RowLook.VALUE, value = localize(crossfeedSteps[currentCrossfeedStep % 4]), onClick = {
-            currentCrossfeedStep = (currentCrossfeedStep + 1) % 4
-            AudioPlayerManager.getInstance().crossfeedProcessor.setIntensity(currentCrossfeedStep)
-            screen.update(settingsSpec())
-        })
-
-        rows += RowSpec(localize("PROFILE MANAGEMENT"), RowLook.HEADER)
+    /** The edited custom EQ also goes to its file (the profiles that sync with the card). */
+    private fun saveEditedProfile() {
         if (currentEqProfile.startsWith("custom_")) {
-            val customName = currentEqProfile.removePrefix("custom_")
-            rows += RowSpec(localize("Save Current Configuration"), onClick = {
-                AudioEffectManager.getInstance().saveCustomEqProfile(customName)
-                Notice.show(activity, localize("Configuration Saved!"))
-            })
-            rows += RowSpec(localize("Delete Current Profile"), color = 0xFFFF4444.toInt(), onClick = {
-                AudioEffectManager.getInstance().deleteCustomEqProfile(customName)
-                currentEqProfile = "preset_0"
-                AudioEffectManager.getInstance().applyEqProfile()
-                screen.update(settingsSpec())
+            AudioEffectManager.getInstance().saveCustomEqProfile(currentEqProfile.removePrefix("custom_"))
+        }
+    }
+
+    /** Plays [id] at once and moves the tick to it. */
+    private fun choose(id: String) {
+        currentEqProfile = id
+        AudioEffectManager.getInstance().applyEqProfile()
+        screen.update(settingsSpec())
+    }
+
+    private fun settingsSpec(focus: Focus = Focus.CHECKED): ListSpec {
+        val rows = ArrayList<RowSpec>()
+        fun eq(id: String, name: String) {
+            rows += RowSpec(name, RowLook.CHOICE, checked = currentEqProfile == id, key = id, onClick = { choose(id) })
+        }
+        for (i in EqPresets.NAMES.indices) eq("preset_$i", localize(EqPresets.NAMES[i]))
+
+        val customs = Prefs.CUSTOM_EQ_LIST.get(prefs).split(",").filter { it.isNotBlank() }
+        rows += RowSpec(localize("CUSTOM PROFILES"), RowLook.HEADER)
+        for (name in customs) eq("custom_$name", name)
+        if (currentEqProfile.startsWith("custom_")) {
+            rows += RowSpec(localize("Edit Custom EQ"), opens = true, key = "edit", onClick = { buildGraphicEqualizerUI() })
+            rows += RowSpec(localize("Delete Custom EQ"), color = 0xFFFF4444.toInt(), key = "delete", onClick = {
+                AudioEffectManager.getInstance().deleteCustomEqProfile(currentEqProfile.removePrefix("custom_"))
+                choose("preset_0")
             })
         }
-        rows += RowSpec(localize("Create New Profile"), onClick = {
-            var listStr = Prefs.CUSTOM_EQ_LIST.get(prefs)
+        rows += RowSpec(localize("New Custom EQ"), opens = true, key = "new", onClick = {
             var count = 1
-            while (listStr.contains("User EQ $count")) {
-                count++
-            }
+            while (customs.contains("User EQ $count")) count++
             val newName = "User EQ $count"
-            if (listStr.isNotEmpty()) listStr += ","
-            listStr += newName
-            Prefs.CUSTOM_EQ_LIST.setAsync(prefs, listStr)
+            Prefs.CUSTOM_EQ_LIST.setAsync(prefs, (customs + newName).joinToString(","))
             currentEqProfile = "custom_$newName"
-
             AudioEffectManager.getInstance().resetCustomEqProfile(newName)
             AudioEffectManager.getInstance().applyEqProfile()
             buildGraphicEqualizerUI()
         })
 
-        rows += RowSpec(localize("GRAPHIC EQUALIZER"), RowLook.HEADER)
-        rows += RowSpec(localize("Graphic Equalizer"), RowLook.VALUE, value = localize("Open Editor"), opens = true, onClick = {
-            if (currentEqProfile.startsWith("preset_")) {
-                Notice.show(activity, localize("Please create a Custom Profile to edit!"), long = true)
-            } else {
-                buildGraphicEqualizerUI()
-            }
-        })
-        return ListSpec(localize("Equalizer"), rows, focus = focus, id = "eq")
+        // The 10-band EQ uses about 3 times the CPU of the 5-band EQ (records: +23 % against +7 % of one core on the Y2)
+        rows += RowSpec(localize("EQ Bands"), RowLook.VALUE, value = if (isSoftwareEqEnabled) localize("10 (more battery)") else "5",
+            key = "bands", onClick = {
+                isSoftwareEqEnabled = !isSoftwareEqEnabled
+                // A preset plays its curve in both; the bands of a custom EQ are for the other band count
+                if (currentEqProfile.startsWith("custom_")) currentEqProfile = "preset_0"
+                AudioEffectManager.getInstance().applyAudioEffects()
+                screen.update(settingsSpec())
+            })
+        return ListSpec(localize("EQ"), rows, focus = focus, id = "eq")
     }
 
     fun buildGraphicEqualizerUI() {
@@ -323,47 +268,6 @@ class EqualizerController(
         }
     }
 
-    /** The presets, then the custom profiles; the profile in use has the tick and is selected. */
-    private fun buildProfileSelectorUI() {
-        isProfileSelectorOpen = true
-        screen.show(profilesSpec())
-    }
-
-    private fun profilesSpec(): ListSpec {
-        val rows = ArrayList<RowSpec>()
-        fun profile(id: String, name: String) {
-            rows += RowSpec(name, RowLook.CHOICE, checked = currentEqProfile == id, key = id, onClick = {
-                currentEqProfile = id
-                AudioEffectManager.getInstance().applyEqProfile()
-                buildEqualizerSettingsUI(back = true)
-            })
-        }
-        rows += RowSpec(localize("SELECT PRESET / PROFILE"), RowLook.HEADER)
-        for (i in eqPresetNames.indices) profile("preset_$i", localize(eqPresetNames[i]))
-        val customList = Prefs.CUSTOM_EQ_LIST.get(prefs)
-        if (customList.isNotEmpty()) {
-            rows += RowSpec(localize("CUSTOM PROFILES"), RowLook.HEADER)
-            for (name in customList.split(",")) if (name.isNotBlank()) profile("custom_$name", name)
-        }
-        rows += RowSpec(localize("Back"), onClick = { buildEqualizerSettingsUI(back = true) })
-        return ListSpec(localize("Equalizer"), rows, focus = Focus.CHECKED, id = "eq-profiles")
-    }
-
-    /** Asks before the 10-band EQ (it uses the CPU), on an action screen; Back cancels. */
-    private fun showSoftwareEqDialog() {
-        ActionScreens.open(confirmScreen(
-            localize("Enable 10-Band Software EQ"),
-            localize("Enabling 10-Band EQ processes audio via CPU. Switch to 10-band mode?"),
-            localize("Enable 10-Band EQ")
-        ) {
-            isSoftwareEqEnabled = true
-            currentEqProfile = "preset_0"
-            rebootAudioEngine()
-            Notice.show(activity, localize("Switched to Software 10-Band EQ"))
-            screen.update(settingsSpec())
-        })
-    }
-
     // The band edit is a wheel step (onWheel), so a general wheel step of the router does not take it first
     // The wheel moves the level of the band that is edited
     override fun wheelKind(): WheelKind = if (isGraphicEqOpen && currentAdjustingBand >= 0) WheelKind.VALUE else WheelKind.LIST
@@ -394,7 +298,7 @@ class EqualizerController(
     }
 
     override fun onBackPressed(): Boolean {
-        if (isGraphicEqOpen || isProfileSelectorOpen) {
+        if (isGraphicEqOpen) {
             buildEqualizerSettingsUI(back = true)
             return true
         }

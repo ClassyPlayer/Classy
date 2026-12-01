@@ -4,7 +4,8 @@ package com.themoon.y1.managers
  * The sound settings that decide which audio effects run.
  *
  * @param eqProfile "preset_N" or "custom_<name>" (pref "eq_profile_id").
- * @param eqBandLevels levels of the profile in millibels; empty for a hardware preset.
+ * @param eqBandLevels levels of the profile in millibels: a preset gives its curve at the 10 bands of [EqPresets],
+ *   a custom profile its saved bands (5 or 10).
  */
 data class AudioEffectSettings(
     val softwareEq: Boolean,
@@ -35,7 +36,7 @@ data class AudioEffectPlan(
         const val SOFTWARE_EQ_BANDS = 10
 
         /** Preset 0 is "Off" in the preset list. */
-        private const val PRESET_OFF = 0
+        const val PRESET_OFF = 0
 
         fun from(s: AudioEffectSettings): AudioEffectPlan {
             val eqAudible = isEqAudible(s)
@@ -51,24 +52,27 @@ data class AudioEffectPlan(
             )
         }
 
-        private fun isEqAudible(s: AudioEffectSettings): Boolean {
-            val preset = presetIndex(s.eqProfile)
-            // The software EQ has no presets: it uses the levels of the "Flat" profile for them.
-            if (preset != null && !s.softwareEq) return preset != PRESET_OFF
-            return s.eqBandLevels.any { it != 0 }
-        }
+        /** A curve that is not flat changes the sound (preset Off is flat). The same rule for both engines. */
+        private fun isEqAudible(s: AudioEffectSettings): Boolean = s.eqBandLevels.any { it != 0 }
 
         /** The preset number of a "preset_N" profile, or null for a custom profile. 0 if N is not a number. */
         fun presetIndex(profile: String): Int? =
             if (profile.startsWith("preset_")) profile.removePrefix("preset_").toIntOrNull()?.takeIf { it >= 0 } ?: PRESET_OFF
             else null
 
-        /** The name of the stored band levels for a profile, or null when a hardware preset gives the levels. */
-        fun levelsName(profile: String, softwareEq: Boolean): String? = when {
-            presetIndex(profile) == null -> profile.removePrefix("custom_")
-            softwareEq -> "Flat"
-            else -> null
-        }
+        /** The name of the stored band levels of a custom profile, or null for a preset ([EqPresets] gives its curve). */
+        fun levelsName(profile: String): String? = if (presetIndex(profile) == null) profile.removePrefix("custom_") else null
+
+        /**
+         * The levels for the 5-band EQ of the effect bundle, at its band centres [centerHz], in [minLevel]..[maxLevel].
+         * A preset: its curve ([EqPresets.levelAt]), so it sounds as in the 10-band EQ. A custom profile: its saved bands.
+         */
+        fun hardwareLevels(s: AudioEffectSettings, centerHz: IntArray, minLevel: Int, maxLevel: Int): IntArray =
+            IntArray(centerHz.size) { i ->
+                val level = if (presetIndex(s.eqProfile) != null) EqPresets.levelAt(s.eqBandLevels, centerHz[i])
+                else s.eqBandLevels.getOrElse(i) { 0 }
+                level.coerceIn(minLevel, maxLevel)
+            }
 
         fun bandCount(softwareEq: Boolean): Int = if (softwareEq) SOFTWARE_EQ_BANDS else HARDWARE_EQ_BANDS
 

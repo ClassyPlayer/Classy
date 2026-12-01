@@ -1091,7 +1091,6 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     fun refreshVisualizerCapture() {
         if (::playerController.isInitialized) playerController.refreshVisualizerCapture()
     }
-    fun rebootAudioEngine() = rebootAudioEngineInternal()
     fun loadLibraryCache(onLoaded: ((Boolean) -> Unit)? = null) = loadLibraryCacheInternal(onLoaded)
     fun startMediaLibraryScan() = startMediaLibraryScanInternal()
     fun rebuildUniqueAlbumList() = rebuildUniqueAlbumListInternal()
