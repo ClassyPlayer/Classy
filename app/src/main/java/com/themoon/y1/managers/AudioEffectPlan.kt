@@ -76,6 +76,15 @@ data class AudioEffectPlan(
 
         fun bandCount(softwareEq: Boolean): Int = if (softwareEq) SOFTWARE_EQ_BANDS else HARDWARE_EQ_BANDS
 
+        /**
+         * The bands to write to the file of a custom profile: those of the EQ that plays, and also the saved bands above
+         * them ([hasBand]): a 10-band profile saved while the 5-band EQ plays keeps its upper bands.
+         */
+        fun savedBandCount(softwareEq: Boolean, hasBand: (Int) -> Boolean): Int {
+            val highest = (SOFTWARE_EQ_BANDS - 1 downTo 0).firstOrNull(hasBand) ?: -1
+            return maxOf(bandCount(softwareEq), highest + 1)
+        }
+
         /** Highest band level in millibels (+15 dB). The lowest level is -[MAX_BAND_LEVEL]. */
         const val MAX_BAND_LEVEL = 1500
 

@@ -220,7 +220,9 @@ class AudioEffectManager private constructor() {
             json.put("profile_name", name)
 
             val bandsArray = JSONArray()
-            val bands = AudioEffectPlan.bandCount(Prefs.SOFTWARE_EQ.get(main.prefs))
+            val bands = AudioEffectPlan.savedBandCount(Prefs.SOFTWARE_EQ.get(main.prefs)) {
+                main.prefs.contains(AudioEffectPlan.bandLevelKey(name, it))
+            }
             for (i in 0 until bands) {
                 bandsArray.put(main.prefs.getInt(AudioEffectPlan.bandLevelKey(name, i), 0))
             }

@@ -109,6 +109,18 @@ class AudioEffectPlanTest {
     }
 
     @Test
+    fun savedBandCount_keepsTheUpperBandsOfA10BandProfile() {
+        // A 10-band profile saved while the 5-band EQ plays: all 10 bands
+        assertEquals(10, AudioEffectPlan.savedBandCount(false) { it < 10 })
+        // A 5-band profile: 5 bands, or 10 with the 10-band EQ
+        assertEquals(5, AudioEffectPlan.savedBandCount(false) { it < 5 })
+        assertEquals(10, AudioEffectPlan.savedBandCount(true) { it < 5 })
+        // A new profile with no saved bands
+        assertEquals(5, AudioEffectPlan.savedBandCount(false) { false })
+        assertEquals(7, AudioEffectPlan.savedBandCount(false) { it == 6 })
+    }
+
+    @Test
     fun bandLevelKey_isTheSavedProfileKey() {
         // Saved profiles use this pref key: do not change it
         assertEquals("eq_custom_User EQ 1_band_0", AudioEffectPlan.bandLevelKey("User EQ 1", 0))
