@@ -4,7 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LightingColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.Layout
@@ -12,6 +17,7 @@ import android.text.Spanned
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.LruCache
+import android.view.View
 import android.widget.TextView
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -33,6 +39,9 @@ import java.util.concurrent.Executors
  *   ALPHA_8 bitmap, made one time.
  * - A marquee that moves: its line is drawn one time; each frame only moves it.
  * - Text with spans, a shadow or a compound drawable (which has its own colour): one full-colour bitmap for each view.
+ * - Subpixel text (Settings → Display → Subpixel Text, [SubpixelText]): the same, drawn 3 times as wide and kept as
+ *   two ARGB bitmaps, one value for each colour stripe ([renderSubpixel]). Views that are turned, scaled or
+ *   see-through keep grey text.
  * - No text (for example the focused-row arrow, a drawable on an empty view), or a view larger than one screen: drawn
  *   as usual.
  */
@@ -48,6 +57,13 @@ open class ClassyTextView @JvmOverloads constructor(
     /** ALPHA_8 bitmap of this view for new text after its first draw. */
     private var own: Bitmap? = null
     private var drewBefore = false
+
+    /** False for a view that turns, scales or fades without drawing again (see [subpixelSafe]): grey text only. */
+    protected open val subpixelAllowed: Boolean get() = true
+
+    /** Subpixel text of this view for new text after its first draw, and its key. */
+    private var ownSubpixel: CachedText? = null
+    private var ownKey: Key? = null
 
     init {
         paint.flags = paint.flags or Paint.SUBPIXEL_TEXT_FLAG
@@ -85,11 +101,21 @@ open class ClassyTextView @JvmOverloads constructor(
         }
         argb = null
         tint.color = currentTextColor or OPAQUE
-        val key = keyFor(t.toString(), w, h)
+        val sub = subpixelSafe()
+        val key = keyFor(t.toString(), w, h, sub)
         val hit = cache.get(key)
         if (hit != null) {
             drewBefore = true
-            canvas.drawBitmap(hit.bitmap, sx + hit.x0, sy, tint)
+            drawText(canvas, hit, sx + hit.x0, sy)
+            return
+        }
+        if (sub) {
+            // Subpixel text: the view's own pair of bitmaps for new text after its first draw, made at each text change
+            val o = if (drewBefore && ownKey == key) ownSubpixel else null
+            val ct = o ?: renderSubpixel(w, h) { c -> drawView(c, sx, sy) }
+            if (drewBefore) { ownKey = key; ownSubpixel = ct } else cache.put(key, ct)
+            drewBefore = true
+            drawText(canvas, ct, sx + ct.x0, sy)
             return
         }
         if (drewBefore) {
@@ -105,11 +131,60 @@ open class ClassyTextView @JvmOverloads constructor(
         canvas.drawBitmap(cached.bitmap, sx + cached.x0, sy, tint)
     }
 
-    private fun keyFor(s: String, w: Int, h: Int) = Key(
+    private fun keyFor(s: String, w: Int, h: Int, subpixel: Boolean) = Key(
         s, currentTextColor, textSize, typeface, paint.flags, w, h, gravity,
         paddingLeft, paddingTop, paddingRight, paddingBottom, maxLines, ellipsize, includeFontPadding,
-        lineSpacingExtra, lineSpacingMultiplier, textScaleX,
+        lineSpacingExtra, lineSpacingMultiplier, textScaleX, subpixel,
     )
+
+    /**
+     * Subpixel text needs the pixels under it as they are on the screen: not when this view or a parent is turned, scaled
+     * or see-through (a fade), and not for a see-through text colour. Those views keep grey text.
+     *
+     * The check runs when the text is drawn. A later change of a parent's transform, or of an alpha that the display
+     * list applies ([onSetAlpha] false), replays that drawing without a new check: such a view sets [subpixelAllowed]
+     * false. A plain TextView draws its own alpha (records again), and a fading parent draws into a layer, where the two
+     * subpixel draws give plain text.
+     */
+    private fun subpixelSafe(): Boolean {
+        if (!subpixel || !subpixelAllowed || Color.alpha(currentTextColor) != 0xFF) return false
+        var v: View? = this
+        while (v != null) {
+            if (v.alpha < 1f || !onlyMoves(v)) return false
+            v = v.parent as? View
+        }
+        return true
+    }
+
+    /** True when the view is not turned or scaled: a move (translationX/Y, as the screen slides) keeps the stripes. */
+    private fun onlyMoves(v: View): Boolean {
+        val m = v.matrix
+        if (m.isIdentity) return true
+        val f = matrixValues
+        m.getValues(f)
+        return f[Matrix.MSCALE_X] == 1f && f[Matrix.MSCALE_Y] == 1f && f[Matrix.MSKEW_X] == 0f && f[Matrix.MSKEW_Y] == 0f &&
+            f[Matrix.MPERSP_0] == 0f && f[Matrix.MPERSP_1] == 0f
+    }
+
+    /** Draws a cached text: grey text as one tinted alpha bitmap, subpixel text in two steps (see [renderSubpixel]). */
+    private fun drawText(canvas: Canvas, ct: CachedText, x: Float, y: Float) {
+        val inverse = ct.inverse
+        if (inverse == null) {
+            canvas.drawBitmap(ct.bitmap, x, y, tint)
+            return
+        }
+        canvas.drawBitmap(inverse, x, y, darken)
+        lighten.colorFilter = colorFilterFor(currentTextColor)
+        canvas.drawBitmap(ct.bitmap, x, y, lighten)
+    }
+
+    /** Draws only the view's text (TextView.onDraw) on [c], as the view at its scroll position. */
+    @SuppressLint("WrongCall") // onDraw on purpose: only the text, not the background and the fading edges of draw()
+    private fun drawView(c: Canvas, sx: Float, sy: Float) {
+        c.clipRect(0, 0, width, height)
+        c.translate(-sx, -sy)
+        super.onDraw(c)
+    }
 
     /** Draws the view's text into the shared scratch bitmap and keeps the columns with ink. */
     private fun renderToCache(w: Int, h: Int, sx: Float, sy: Float): CachedText {
@@ -154,8 +229,15 @@ open class ClassyTextView @JvmOverloads constructor(
         val lw = Math.ceil(l.getLineWidth(0).toDouble()).toInt()
         val lh = l.height
         if (lw <= 0 || lh <= 0 || lw + 2 * PAD > canvas.maximumBitmapWidth || lh > canvas.maximumBitmapHeight) return false
-        val key = keyFor(t.toString(), -lw, lh)
-        val line = cache.get(key) ?: run {
+        val sub = subpixelSafe()
+        val key = keyFor(t.toString(), -lw, lh, sub)
+        val line = cache.get(key) ?: if (sub) {
+            paint.color = currentTextColor
+            renderSubpixel(lw + 2 * PAD, lh, crop = false) { c ->
+                c.translate(PAD.toFloat(), 0f)
+                l.draw(c)
+            }.let { CachedText(it.bitmap, -PAD, it.inverse) }.also { cache.put(key, it) }
+        } else run {
             val b = Bitmap.createBitmap(lw + 2 * PAD, lh, Bitmap.Config.ALPHA_8)
             warm(paint, currentTextColor)
             paint.color = currentTextColor
@@ -179,19 +261,60 @@ open class ClassyTextView @JvmOverloads constructor(
         canvas.clipRect(clipLeft, clipTop, clipRight, clipBottom)
         canvas.translate(compoundPaddingLeft.toFloat(), (extendedPaddingTop + voff).toFloat())
         val dx = -Marquee.scroll(m)
-        canvas.drawBitmap(line.bitmap, dx + line.x0, 0f, tint)
-        if (Marquee.ghost(m)) canvas.drawBitmap(line.bitmap, dx + Marquee.ghostOffset(m).toInt() + line.x0, 0f, tint)
+        drawText(canvas, line, dx + line.x0, 0f)
+        if (Marquee.ghost(m)) drawText(canvas, line, dx + Marquee.ghostOffset(m).toInt() + line.x0, 0f)
         canvas.restoreToCount(n)
         return true
     }
 
-    private class CachedText(val bitmap: Bitmap, val x0: Int)
+    /**
+     * Subpixel text: [draw] draws the text at 3 × the width into the shared alpha scratch bitmap, and [LcdFilter] makes
+     * one value for each colour stripe. The result is two ARGB bitmaps, drawn in two steps that blend each colour
+     * channel on its own (the GPU renderer of Android 4.x has no per-channel alpha, but these blend modes):
+     * 1. `inverse` (1 - coverage) with MULTIPLY: the pixels under the text get darker by the coverage of each stripe;
+     * 2. `bitmap` (coverage) times the text colour with ADD: the text colour comes in by the same amounts.
+     * Together: under × (1 - coverage) + colour × coverage, for red, green and blue apart.
+     * With [crop], only the columns with ink are kept (as the grey cache).
+     */
+    private fun renderSubpixel(w: Int, h: Int, crop: Boolean = true, draw: (Canvas) -> Unit): CachedText {
+        warm(paint, currentTextColor)
+        val w3 = 3 * w
+        val sc = scratch(w3, h, 3 * MAX_PIXELS)
+        sc.eraseColor(0)
+        sw.setBitmap(sc)
+        val n = sw.save()
+        sw.clipRect(0, 0, w3, h)
+        sw.scale(3f, 1f)
+        draw(sw)
+        sw.restoreToCount(n)
+        sw.setBitmap(null)
+        val rb = sc.rowBytes
+        scratchBuf.clear()
+        sc.copyPixelsToBuffer(scratchBuf)
+        val a8 = scratchBuf.array()
+        val cols = if (crop) {
+            val ink = TextInk.columns(a8, rb, w3, h) ?: intArrayOf(0, 3)
+            LcdFilter.pixelColumns(ink[0], ink[1], w)
+        } else intArrayOf(0, w)
+        val out = cols[1] - cols[0]
+        val cover = ByteArray(4 * out * h)
+        val inverse = ByteArray(4 * out * h)
+        LcdFilter.pack(a8, rb, w3, h, cols[0], cols[1], cover, inverse)
+        val cb = Bitmap.createBitmap(out, h, Bitmap.Config.ARGB_8888)
+        cb.copyPixelsFromBuffer(ByteBuffer.wrap(cover))
+        val ib = Bitmap.createBitmap(out, h, Bitmap.Config.ARGB_8888)
+        ib.copyPixelsFromBuffer(ByteBuffer.wrap(inverse))
+        return CachedText(cb, cols[0], ib)
+    }
+
+    /** [inverse] is set for subpixel text ([renderSubpixel]); [bitmap] is then its coverage, else an alpha bitmap. */
+    private class CachedText(val bitmap: Bitmap, val x0: Int, val inverse: Bitmap? = null)
 
     private data class Key(
         val text: String, val color: Int, val size: Float, val typeface: Typeface?, val flags: Int,
         val w: Int, val h: Int, val gravity: Int, val pl: Int, val pt: Int, val pr: Int, val pb: Int,
         val maxLines: Int, val ellipsize: TextUtils.TruncateAt?, val fontPadding: Boolean,
-        val spacingExtra: Float, val spacingMult: Float, val scaleX: Float,
+        val spacingExtra: Float, val spacingMult: Float, val scaleX: Float, val subpixel: Boolean,
     )
 
     /** TextView's marquee state (private in Android 4.2 and 4.4; read with reflection, null when not there). */
@@ -226,12 +349,32 @@ open class ClassyTextView @JvmOverloads constructor(
         private const val PAD = 4
         /** The largest view that draws in software: one screen of the Y2 (480 × 360). */
         private const val MAX_PIXELS = 480L * 360
-        /** The menus need ~200 KB. */
-        private const val CACHE_BYTES = 2 * 1024 * 1024
+        /** The menus need ~200 KB of grey text, 8 times as much of subpixel text (two ARGB bitmaps). */
+        private const val CACHE_BYTES = 6 * 1024 * 1024
 
         private val cache = object : LruCache<Key, CachedText>(CACHE_BYTES) {
-            override fun sizeOf(key: Key, value: CachedText) = value.bitmap.rowBytes * value.bitmap.height
+            override fun sizeOf(key: Key, value: CachedText) =
+                value.bitmap.rowBytes * value.bitmap.height * (if (value.inverse != null) 2 else 1)
         }
+
+        /** Subpixel text ([SubpixelText]), for the red-green-blue stripes of the Y2 screen. */
+        private var subpixel = false
+
+        /** Turns subpixel text on or off; the caller draws the views again. */
+        fun setSubpixel(on: Boolean) {
+            if (on == subpixel) return
+            subpixel = on
+            cache.evictAll()
+        }
+
+        private val darken = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) }
+        private val lighten = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+        private val colorFilters = HashMap<Int, LightingColorFilter>()
+        private val matrixValues = FloatArray(9)
+
+        /** The colour filter that multiplies the coverage by [color] (one for each text colour). */
+        private fun colorFilterFor(color: Int): LightingColorFilter =
+            colorFilters.getOrPut(color and 0xFFFFFF) { LightingColorFilter(color and 0xFFFFFF, 0) }
         private val sw = Canvas()
         private val copy = Canvas()
         private val tint = Paint()
@@ -245,12 +388,12 @@ open class ClassyTextView @JvmOverloads constructor(
         private var scratchBmp: Bitmap? = null
         private var scratchBuf: ByteBuffer = ByteBuffer.allocate(0)
 
-        private fun scratch(w: Int, h: Int): Bitmap {
+        private fun scratch(w: Int, h: Int, max: Long = MAX_PIXELS): Bitmap {
             val c = scratchBmp
             if (c != null && c.width >= w && c.height >= h) return c
             var bw = maxOf(w, c?.width ?: 0)
             var bh = maxOf(h, c?.height ?: 0)
-            if (bw.toLong() * bh > MAX_PIXELS) { bw = w; bh = h }
+            if (bw.toLong() * bh > max) { bw = w; bh = h }
             val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
             scratchBmp = b
             scratchBuf = ByteBuffer.allocate(b.rowBytes * b.height)
