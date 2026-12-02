@@ -149,7 +149,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
         val audiobookLibrary: ArrayList<SongItem> = ArrayList()
         /** Changes each time a scan publishes the audiobook library: the audiobook Cover Flow index is built again. */
         @Volatile var audiobookLibraryVersion: Int = 0
-        /** Changes after each music library load, scan and sync (rebuildUniqueAlbumList): AlbumIndexCache. */
+        /** Changes after each music library load, scan and sync (rebuildUniqueAlbumList): LibraryIndexCache. */
         @Volatile var musicLibraryVersion: Int = 0
         val trackNumberMap: HashMap<String, Int> = HashMap()
     }

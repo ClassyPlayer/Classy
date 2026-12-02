@@ -2,6 +2,7 @@ package com.themoon.y1.controllers.coverflow
 
 import android.content.SharedPreferences
 import com.themoon.y1.Prefs
+import com.themoon.y1.models.AlbumIndex
 import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.models.ReleaseTypes
 import com.themoon.y1.models.SongItem
@@ -58,16 +59,16 @@ object CoverFlowAlbums {
      * The first song of each album of [songs] (in their order) that [filter] shows. Songs with no album title are
      * left out, as before. Grouped by [AlbumKey], as the Cover Flow list is.
      */
-    fun select(songs: List<SongItem>, filter: Filter): List<SongItem> {
-        val albums = LinkedHashMap<String, MutableList<SongItem>>()
-        for (song in songs) {
-            if (song.album.isBlank()) continue
-            albums.getOrPut(AlbumKey.of(song)) { ArrayList(1) }.add(song)
-        }
-        val result = ArrayList<SongItem>(albums.size)
-        for (tracks in albums.values) {
+    fun select(songs: List<SongItem>, filter: Filter): List<SongItem> = select(AlbumIndex.of(songs, AlbumKey.byArtist), filter)
+
+    /** [select] from the albums of [albums] (the kept library index, so no pass over all songs). */
+    fun select(albums: AlbumIndex, filter: Filter): List<SongItem> {
+        val result = ArrayList<SongItem>(albums.firstSongs.size)
+        for (first in albums.firstSongs) {
+            if (first.album.isBlank()) continue
+            val tracks = albums.songs[AlbumKey.of(first, albums.byArtist)] ?: continue
             if (filter.showsAll || filter.shows(ReleaseTypes.primaryOfAlbum(tracks, filter.untaggedSingleMaxTracks))) {
-                result.add(tracks[0])
+                result.add(first)
             }
         }
         return result

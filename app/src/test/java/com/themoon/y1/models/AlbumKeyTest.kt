@@ -66,14 +66,14 @@ class AlbumKeyTest {
     }
 
     @Test
-    fun firstSongPerAlbum_keepsOneSongPerTitleAndArtistInOrder() {
+    fun albumIndex_keepsOneSongPerTitleAndArtistInOrder() {
         val gaye1 = song("g1", "Marvin Gaye", "Sexual Healing")
         val kygo = song("k1", "Kygo", "Sexual Healing")
         val gaye2 = song("g2", "Marvin Gaye", "sexual healing")
         val comp1 = song("c1", "Kygo", "Hits 2016", "Various Artists")
         val comp2 = song("c2", "Sia", "Hits 2016", "Various Artists")
 
-        val albums = AlbumKey.firstSongPerAlbum(listOf(gaye1, kygo, gaye2, comp1, comp2))
+        val albums = AlbumIndex.of(listOf(gaye1, kygo, gaye2, comp1, comp2), AlbumKey.byArtist).firstSongs
 
         assertEquals(listOf(gaye1, kygo, comp1), albums)
     }
@@ -84,7 +84,7 @@ class AlbumKeyTest {
         val first = song("a", "Skrillex", "Suicide Squad: The Album", "Skrillex")
         val second = song("b", "Lil Wayne", "suicide squad: the album ", "Lil Wayne")
         assertEquals(AlbumKey.of(first), AlbumKey.of(second))
-        assertEquals(listOf(first), AlbumKey.firstSongPerAlbum(listOf(first, second)))
+        assertEquals(listOf(first), AlbumIndex.of(listOf(first, second), AlbumKey.byArtist).firstSongs)
     }
 
     @Test

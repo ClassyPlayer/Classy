@@ -38,7 +38,6 @@ class MediaLibraryCacheTest {
         mlm.musicLibrary.clear()
         mlm.audiobookLibrary.clear()
         mlm.trackNumberMap.clear()
-        mlm.uniqueAlbumList.clear()
     }
 
     @Test
@@ -56,7 +55,7 @@ class MediaLibraryCacheTest {
     }
 
     @Test
-    fun applyReplacesSharedListsAndRebuildsAlbums() {
+    fun applyReplacesSharedLists_andTheCoverItemsHaveOneSongPerAlbum() {
         mlm.musicLibrary.add(SongItem(File("/music/old.mp3"), "Old", "Z", "Old", "", "", "", ""))
 
         mlm.applyLibraryCache(mlm.parseLibraryCache(cacheJson, usable))
@@ -64,7 +63,7 @@ class MediaLibraryCacheTest {
         assertEquals(listOf("A"), mlm.musicLibrary.map { it.title })
         assertEquals(listOf("B"), mlm.audiobookLibrary.map { it.title })
         assertEquals(2, mlm.trackNumberMap["/music/a.mp3"])
-        assertEquals(setOf("One", "Book"), mlm.uniqueAlbumList.map { it.album }.toSet())
+        assertEquals(setOf("One", "Book"), mlm.albumCoverItems().map { it.album }.toSet())
     }
 
     @Test

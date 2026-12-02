@@ -51,6 +51,11 @@ class CoverFlowAlbumsTest {
         assertEquals(listOf("B"), CoverFlowAlbums.select(songs, Filter(false, true, 0)).map { it.artist })
     }
 
+    @Test fun songsWithNoAlbumTitleAreLeftOut() {
+        val songs = library + track("x", 1).also { it.album = " " } + track("y", 2).also { it.album = "" }
+        assertEquals(shown(Filter.ALL), CoverFlowAlbums.select(songs, Filter.ALL).map { it.album })
+    }
+
     @Test fun summaryNamesWhatShows() {
         assertEquals("All Albums", CoverFlowAlbums.summary(Filter.ALL))
         assertEquals("No Singles", CoverFlowAlbums.summary(Filter(false, true, 3)))

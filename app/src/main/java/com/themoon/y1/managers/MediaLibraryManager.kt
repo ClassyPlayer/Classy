@@ -26,7 +26,6 @@ class MediaLibraryManager private constructor() {
     val musicLibrary = Collections.synchronizedList(ArrayList<SongItem>())
     val audiobookLibrary = Collections.synchronizedList(ArrayList<SongItem>())
     val trackNumberMap = Collections.synchronizedMap(HashMap<String, Int>())
-    val uniqueAlbumList = Collections.synchronizedList(ArrayList<SongItem>())
 
     private val scans = ScanListeners()
 
@@ -159,8 +158,7 @@ class MediaLibraryManager private constructor() {
                 deduplicateLibrary(musicLibrary)
                 deduplicateLibrary(audiobookLibrary)
                 saveLibraryCache()
-                rebuildUniqueAlbumList()
-                AlbumCoverManager.getInstance().pregenerateThumbnails(uniqueAlbumList)
+                AlbumCoverManager.getInstance().pregenerateThumbnails(albumCoverItems())
 
                 try {
                     com.themoon.y1.migrations.MigrationManager.getInstance(context).clearPendingMediaRescan()
@@ -694,7 +692,6 @@ class MediaLibraryManager private constructor() {
             audiobookLibrary.addAll(cache.books)
         }
         trackNumberMap.putAll(cache.trackNumbers)
-        rebuildUniqueAlbumList()
     }
 
     private fun isUsableCachedFile(f: File, isAudiobook: Boolean): Boolean {
@@ -743,7 +740,8 @@ class MediaLibraryManager private constructor() {
         return target
     }
 
-    fun rebuildUniqueAlbumList() {
+    /** One item for each album of the songs and audiobooks, with the most common artist, for the cover thumbnails. */
+    internal fun albumCoverItems(): List<SongItem> {
         val combinedLibrary = ArrayList<SongItem>()
         synchronized(musicLibrary) {
             combinedLibrary.addAll(musicLibrary)
@@ -786,11 +784,7 @@ class MediaLibraryManager private constructor() {
         }
 
         com.themoon.y1.controllers.coverflow.CoverFlowOrder.sort(result)
-
-        synchronized(uniqueAlbumList) {
-            uniqueAlbumList.clear()
-            uniqueAlbumList.addAll(result)
-        }
+        return result
     }
 
     companion object {

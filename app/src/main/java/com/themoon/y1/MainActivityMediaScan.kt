@@ -106,17 +106,39 @@ internal fun MainActivity.rebuildUniqueAlbumListInternal(libraryChanged: Boolean
     if (libraryChanged) {
         // After each library load, scan and sync: find the compilation albums once, not at each browse.
         com.themoon.y1.models.Compilations.mark(MainActivity.customLibrary)
-        // Music → Albums: the album index of this library, made now on a background thread from a copy of the songs
+        // The library index of this library (Music lists, Cover Flow), made now on a background thread from a copy of
+        // the songs. The Cover Flow list follows when it is ready; until then the list of the last library stays.
         val version = ++MainActivity.musicLibraryVersion
-        com.themoon.y1.models.AlbumIndexCache.prepare(
+        com.themoon.y1.models.LibraryIndexCache.prepare(
             version, synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }, com.themoon.y1.models.AlbumKey.byArtist
-        )
+        ) { index ->
+            runOnUiThread {
+                if (version != MainActivity.musicLibraryVersion) return@runOnUiThread
+                fillCoverFlowList(index)
+                // An open Cover Flow shows the cards of the last list: show the new list.
+                if (isCoverFlowControllerInitialized() &&
+                    com.themoon.y1.navigation.NavigationManager.getInstance().activeController === coverFlowController
+                ) coverFlowController.onLibraryLoaded()
+            }
+        }
+        return
     }
-    uniqueAlbumList.clear()
-    // One song per album, without the singles and EPs that Settings → Cover Flow hides
+    fillCoverFlowList(libraryIndex())
+}
+
+/** The library index of the music library now (LibraryIndexCache): made here only when the background one is not ready. */
+internal fun libraryIndex(): com.themoon.y1.models.LibraryIndex =
+    com.themoon.y1.models.LibraryIndexCache.get(MainActivity.musicLibraryVersion, com.themoon.y1.models.AlbumKey.byArtist) {
+        synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
+    }
+
+/** One song per album of [index], without the singles and EPs that Settings → Cover Flow hides, in Cover Flow order. */
+private fun MainActivity.fillCoverFlowList(index: com.themoon.y1.models.LibraryIndex) {
     val filter = com.themoon.y1.controllers.coverflow.CoverFlowAlbums.Filter.of(AppPrefs.get(this))
-    uniqueAlbumList.addAll(com.themoon.y1.controllers.coverflow.CoverFlowAlbums.select(MainActivity.customLibrary, filter))
-    com.themoon.y1.controllers.coverflow.CoverFlowOrder.sort(uniqueAlbumList)
+    val albums = ArrayList(com.themoon.y1.controllers.coverflow.CoverFlowAlbums.select(index.albums, filter))
+    com.themoon.y1.controllers.coverflow.CoverFlowOrder.sort(albums)
+    uniqueAlbumList.clear()
+    uniqueAlbumList.addAll(albums)
     // The first Cover Flow entry after a load is then as fast as the next ones.
     if (isCoverFlowControllerInitialized()) coverFlowController.prepareSoon()
 }

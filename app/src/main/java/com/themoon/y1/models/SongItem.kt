@@ -9,20 +9,16 @@ class SongItem {
     var album: String
     var year: String
     var genre: String = "Unknown Genre"
-        set(value) {
+        set(value) = synchronized(this) {
             field = safe(value, "Unknown Genre")
             cachedGenres = null
         }
 
     private var cachedGenres: List<String>? = null
 
-    fun getGenres(): List<String> {
-        var g = cachedGenres
-        if (g == null) {
-            g = GenreHelper.parseGenres(genre)
-            cachedGenres = g
-        }
-        return g
+    /** The genres of the song. The lock (as for the moods): a scan can set [genre] while the library index reads them. */
+    fun getGenres(): List<String> = synchronized(this) {
+        cachedGenres ?: GenreHelper.parseGenres(genre).also { cachedGenres = it }
     }
 
     fun matchesGenre(targetGenre: String?): Boolean {

@@ -31,10 +31,4 @@ object AlbumKey {
     fun matches(song: SongItem, album: String, albumArtist: String): Boolean =
         song.album.trim().equals(album.trim(), ignoreCase = true) &&
             (!byArtist || albumArtist.isBlank() || artistOf(song).equals(albumArtist.trim(), ignoreCase = true))
-
-    /** The first song of each album, in the order of [songs]. */
-    fun firstSongPerAlbum(songs: Iterable<SongItem>): List<SongItem> {
-        val seen = HashSet<String>()
-        return songs.filter { seen.add(of(it)) }
-    }
 }
