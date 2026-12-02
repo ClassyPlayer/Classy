@@ -58,6 +58,9 @@ open class ClassyTextView @JvmOverloads constructor(
     private var own: Bitmap? = null
     private var drewBefore = false
 
+    /** False for a view that turns, scales or fades without drawing again (see [subpixelSafe]): grey text only. */
+    protected open val subpixelAllowed: Boolean get() = true
+
     /** Subpixel text of this view for new text after its first draw, and its key. */
     private var ownSubpixel: CachedText? = null
     private var ownKey: Key? = null
@@ -136,10 +139,15 @@ open class ClassyTextView @JvmOverloads constructor(
 
     /**
      * Subpixel text needs the pixels under it as they are on the screen: not when this view or a parent is turned, scaled
-     * or see-through (Cover Flow cards, a fade), and not for a see-through text colour. Those views keep grey text.
+     * or see-through (a fade), and not for a see-through text colour. Those views keep grey text.
+     *
+     * The check runs when the text is drawn. A later change of a parent's transform, or of an alpha that the display
+     * list applies ([onSetAlpha] false), replays that drawing without a new check: such a view sets [subpixelAllowed]
+     * false. A plain TextView draws its own alpha (records again), and a fading parent draws into a layer, where the two
+     * subpixel draws give plain text.
      */
     private fun subpixelSafe(): Boolean {
-        if (!subpixel || Color.alpha(currentTextColor) != 0xFF) return false
+        if (!subpixel || !subpixelAllowed || Color.alpha(currentTextColor) != 0xFF) return false
         var v: View? = this
         while (v != null) {
             if (v.alpha < 1f || !onlyMoves(v)) return false
