@@ -84,7 +84,10 @@ object SettingsBackup {
     /** A checked backup: file name -> key -> value (Boolean, Int, Long, Float, String or Set<String>). */
     class Backup(val prefs: Map<String, Map<String, Any>>, val createdMs: Long)
 
-    /** Reads and checks the backup JSON. Throws [InvalidBackupException] for a file that is not a backup. */
+    /**
+     * Reads and checks the backup JSON. Throws [InvalidBackupException] for a file that is not a backup, or that has
+     * a value of the wrong type for an app key; then nothing is imported.
+     */
     fun parse(text: String): Backup {
         val root = try {
             JSONObject(text)
@@ -108,11 +111,23 @@ object SettingsBackup {
                 val key = keys.next()
                 if (isExcluded(fileName, key)) continue
                 val entry = entries.optJSONObject(key) ?: throw InvalidBackupException("Bad entry $key")
-                values[key] = decode(key, entry)
+                val value = decode(key, entry)
+                if (fileName == AppPrefs.NAME) checkType(key, value)
+                values[key] = value
             }
             result[fileName] = values
         }
         return Backup(result, root.optLong("created", 0L))
+    }
+
+    /**
+     * A value of another type than the app reads for [key] ([Prefs.valueType]) would throw ClassCastException in
+     * its reader, some of them at startup (the app is the HOME launcher, so that is a crash loop). Keys that
+     * [Prefs] does not know are not checked.
+     */
+    private fun checkType(key: String, value: Any) {
+        val type = Prefs.valueType(key) ?: return
+        if (!type.isInstance(value)) throw InvalidBackupException("Bad type for $key")
     }
 
     private fun decode(key: String, entry: JSONObject): Any {
