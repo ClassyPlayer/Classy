@@ -30,7 +30,18 @@ class LibraryIndexTest {
         song("j", "İlhan", "İstanbul", genre = "Türk"),
         song("k", "ilhan", "istanbul", genre = "türk"),
         song("a", "AC/DC", "Back in Black", "AC/DC", genre = "Hard Rock; Rock"),
+        // The constructor puts names in place of blank tags; a scan sets the tags as the file has them.
+        blank(""),
+        blank(" "),
     )
+
+    private fun blank(value: String) = song("blank '$value'", "x", "x").also {
+        it.artist = value
+        it.album = value
+        it.year = value
+        it.albumArtist = value
+        it.composer = value
+    }
     private val index = LibraryIndex.of(library, byArtist = false)
 
     /** Each tag value of the library, as written and in other cases, with spaces around, and some that no song has. */

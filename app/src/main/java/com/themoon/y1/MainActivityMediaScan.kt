@@ -112,7 +112,14 @@ internal fun MainActivity.rebuildUniqueAlbumListInternal(libraryChanged: Boolean
         com.themoon.y1.models.LibraryIndexCache.prepare(
             version, synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }, com.themoon.y1.models.AlbumKey.byArtist
         ) { index ->
-            runOnUiThread { if (version == MainActivity.musicLibraryVersion) fillCoverFlowList(index) }
+            runOnUiThread {
+                if (version != MainActivity.musicLibraryVersion) return@runOnUiThread
+                fillCoverFlowList(index)
+                // An open Cover Flow shows the cards of the last list: show the new list.
+                if (isCoverFlowControllerInitialized() &&
+                    com.themoon.y1.navigation.NavigationManager.getInstance().activeController === coverFlowController
+                ) coverFlowController.onLibraryLoaded()
+            }
         }
         return
     }

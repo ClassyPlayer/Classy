@@ -37,7 +37,8 @@ class LibraryIndex private constructor(
     fun songs(field: Field, value: String): List<SongItem> {
         val key = when (field) {
             Field.YEAR, Field.COMPOSER -> value
-            else -> value.trim().takeIf { it.isNotEmpty() }?.let(::fold) ?: return emptyList()
+            Field.ALBUM -> fold(value.trim()) // AlbumKey.matches: a blank title matches the songs with a blank album
+            else ->value.trim().takeIf { it.isNotEmpty() }?.let(::fold) ?: return emptyList()
         }
         return songsBy[field]?.get(key) ?: emptyList()
     }

@@ -23,6 +23,9 @@ object LibraryIndexCache {
         find(version, byArtist)?.let { return it }
         val running = synchronized(this) { building?.takeIf { buildingVersion == version && buildingByArtist == byArtist } }
         if (running != null) {
+            // The build runs at low priority so that it does not slow playback; a caller that waits for it (a list that
+            // opens) gives it normal priority, so that the wait is not longer than a build here.
+            running.priority = Thread.NORM_PRIORITY
             try {
                 running.join()
             } catch (_: InterruptedException) {}
