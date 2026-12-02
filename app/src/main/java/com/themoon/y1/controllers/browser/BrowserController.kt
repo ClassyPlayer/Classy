@@ -26,6 +26,7 @@ import com.themoon.y1.managers.AudioPlayerManager
 import com.themoon.y1.managers.AudiobookManager
 import com.themoon.y1.Prefs
 import com.themoon.y1.models.AlbumKey
+import com.themoon.y1.models.LibraryIndex
 import com.themoon.y1.models.AlbumTrackOrder
 import com.themoon.y1.models.AlbumYear
 import com.themoon.y1.models.SongItem
@@ -375,82 +376,69 @@ class BrowserController(
         // Compilations lists only compilation albums. Artists (and the albums of an artist in it) then
         // leaves out their tracks. SongItem.isCompilation is set when the library loads.
         val compilationsOnly = type == "ALBUM" && currentBrowserMode is BrowserMode.Compilations
-        // All albums of the music library: the kept album index (AlbumIndexCache), not a pass over all songs
-        val allAlbums = type == "ALBUM" && !compilationsOnly && categoryArtistFilter.isEmpty() && !isAudiobookLibraryMode
         val hideCompilationTracks = (type == "TRACK_ARTIST" ||
             (type == "ALBUM" && categoryArtistFilterIsTrackArtist && categoryArtistFilter.isNotEmpty())) &&
             artistsHideCompilations()
-        val activeLibrary = if (isAudiobookLibraryMode) MainActivity.audiobookLibrary else MainActivity.customLibrary
-        val uniqueCategories = HashSet<String>()
-        // Artist matching ignores case, so "Queen" and "queen" become one row (see below)
-        val artistNames = ArrayList<String>()
-        val albumSongs = ArrayList<SongItem>()
+        val albumList = type == "ALBUM" || type == "GENRE_ALBUM"
+        // The kept index of the music library (LibraryIndexCache): no pass over all songs for a list of all songs, and
+        // only the songs of the artist or genre for a list of one
+        val index = libraryIndex()
+        val unfiltered = !albumList && type != "GENRE_ARTIST"
+        val categories = ArrayList<String>()
+        // The songs of an album list, or of an artist or genre ("All Songs" row): the adapter counts and plays them
+        var matched: List<SongItem>? = null
+        var albums: com.themoon.y1.models.AlbumIndex? = null
 
-        if (!allAlbums) for (song in activeLibrary) {
-            if (compilationsOnly && !song.isCompilation) continue
-            if (com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)) continue
-            if (type == "ALBUM" && categoryArtistFilter.isNotEmpty()) {
-                if (!song.matchesArtist(categoryArtistFilter, categoryArtistFilterIsTrackArtist)) continue
-            } else if (type == "GENRE_ARTIST") {
-                if (!song.matchesGenre(categoryGenreFilter)) continue
-            } else if (type == "GENRE_ALBUM") {
-                if (!song.matchesGenre(categoryGenreFilter)) continue
-                if (categoryArtistFilter.isNotEmpty()) {
+        if (unfiltered) {
+            categories.addAll(index?.names(type, hideCompilationTracks)
+                ?: com.themoon.y1.models.LibraryIndex.names(type, activeLibrary().filter { !com.themoon.y1.models.Compilations.hiddenFromArtists(it, hideCompilationTracks) }))
+        } else if (type == "ALBUM" && !compilationsOnly && categoryArtistFilter.isEmpty() && index != null) {
+            albums = index.albums
+        } else {
+            val source = when {
+                index == null -> activeLibrary()
+                compilationsOnly -> index.compilations
+                type == "ALBUM" && categoryArtistFilter.isNotEmpty() -> index.songs(
+                    if (categoryArtistFilterIsTrackArtist) LibraryIndex.Field.TRACK_ARTIST else LibraryIndex.Field.ALBUM_ARTIST, categoryArtistFilter
+                )
+                type == "GENRE_ARTIST" || type == "GENRE_ALBUM" -> index.songs(LibraryIndex.Field.GENRE, categoryGenreFilter)
+                else -> activeLibrary()
+            }
+            val songs = ArrayList<SongItem>()
+            for (song in source) {
+                if (compilationsOnly && !song.isCompilation) continue
+                if (com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)) continue
+                if (type == "ALBUM" && categoryArtistFilter.isNotEmpty()) {
                     if (!song.matchesArtist(categoryArtistFilter, categoryArtistFilterIsTrackArtist)) continue
+                } else if (type == "GENRE_ARTIST") {
+                    if (!song.matchesGenre(categoryGenreFilter)) continue
+                } else if (type == "GENRE_ALBUM") {
+                    if (!song.matchesGenre(categoryGenreFilter)) continue
+                    if (categoryArtistFilter.isNotEmpty() && !song.matchesArtist(categoryArtistFilter, categoryArtistFilterIsTrackArtist)) continue
                 }
+                songs.add(song)
             }
-
-            if (type == "ALBUM" || type == "GENRE_ALBUM") {
-                albumSongs.add(song)
-                continue
-            }
-            if (type == "GENRE") {
-                uniqueCategories.addAll(song.getGenres())
-                continue
-            }
-            if (type == "MOOD") {
-                artistNames.addAll(song.getMoods()) // listed once ignoring case, like the artists (matchesMood ignores case)
-                continue
-            }
-            // "A;B" is listed as A and as B
-            if (type == "ARTIST") {
-                artistNames.addAll(song.getAlbumArtists())
-                continue
-            }
-            if (type == "TRACK_ARTIST" || type == "GENRE_ARTIST") {
-                artistNames.addAll(song.getArtists())
-                continue
-            }
-            val v = when (type) {
-                "YEAR" -> song.year
-                "COMPOSER" -> song.composer
-                else -> "Unknown"
-            }
-            uniqueCategories.add(v)
+            matched = songs
+            if (albumList) albums = com.themoon.y1.models.AlbumIndex.of(songs, AlbumKey.byArtist)
+            else categories.addAll(com.themoon.y1.models.LibraryIndex.names(type, songs))
         }
-        uniqueCategories.addAll(com.themoon.y1.models.ArtistNames.distinctIgnoringCase(artistNames))
 
-        val categories = ArrayList(uniqueCategories)
-        // Artists and composers in iPod order (SortName: "The Beatles" under B); genres, moods and years A–Z as written
-        if (type == "ARTIST" || type == "TRACK_ARTIST" || type == "GENRE_ARTIST" || type == "COMPOSER") SortName.sort(categories)
-        else Collections.sort(categories, java.lang.String.CASE_INSENSITIVE_ORDER)
         // One row per album as Group Albums tells (AlbumKey): title, or title + album artist.
         var albumArtists: ArrayList<String>? = null
         var albumYears: ArrayList<String>? = null
-        if (type == "ALBUM" || type == "GENRE_ALBUM") {
+        if (albums != null) {
             val byYear = MainActivity.instance?.let { Prefs.ALBUMS_BY_YEAR.get(it.prefs) } == true
             // Sort by Year: oldest first, albums with no year last, then by title as before.
             // Titles and artists in iPod order (SortName: "The Wall" under W).
             val names = SortName.order()
             val order = compareBy<SongItem, String>(names) { it.album }.thenBy(names) { AlbumKey.artistOf(it) }
                 .thenBy(java.lang.String.CASE_INSENSITIVE_ORDER) { it.album }
-            val firsts = if (allAlbums) albumIndex().firstSongs else AlbumKey.firstSongPerAlbum(albumSongs)
-            val albums = firsts.sortedWith(
+            val sorted = albums.firstSongs.sortedWith(
                 if (byYear) compareBy<SongItem, String>(naturalOrder()) { AlbumYear.of(it.year) ?: "9999" }.then(order) else order
             )
-            albums.mapTo(categories) { it.album }
-            albumArtists = albums.mapTo(ArrayList()) { AlbumKey.artistOf(it) }
-            if (byYear) albumYears = albums.mapTo(ArrayList()) { it.year }
+            sorted.mapTo(categories) { it.album }
+            albumArtists = sorted.mapTo(ArrayList()) { AlbumKey.artistOf(it) }
+            if (byYear) albumYears = sorted.mapTo(ArrayList()) { it.year }
         }
 
         if (!isAudiobookLibraryMode && ((type == "ALBUM" && categoryArtistFilter.isNotEmpty()) || type == "GENRE_ARTIST" || type == "GENRE_ALBUM")) {
@@ -459,16 +447,19 @@ class BrowserController(
             albumYears?.add(0, "")
         }
 
-        val albumList = type == "ALBUM" || type == "GENRE_ALBUM"
-        screen.show(ListSpec(catTitle, adapter = CategoryListAdapter(categories, type, isAudiobookLibraryMode, albumArtists = albumArtists, albumYears = albumYears),
+        val adapter = CategoryListAdapter(categories, type, isAudiobookLibraryMode, albumArtists = albumArtists, albumYears = albumYears,
+            albums = albums, allSongs = matched)
+        screen.show(ListSpec(catTitle, adapter = adapter,
             empty = localize(if (albumList) "No albums found." else "No results found."), letters = true))
     }
 
-    /** The album index of the music library (AlbumIndexCache): made here only when the background one is not ready. */
-    fun albumIndex(): com.themoon.y1.models.AlbumIndex =
-        com.themoon.y1.models.AlbumIndexCache.get(MainActivity.musicLibraryVersion, AlbumKey.byArtist) {
-            synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
-        }
+    private fun activeLibrary(): List<SongItem> = if (isAudiobookLibraryMode) MainActivity.audiobookLibrary else MainActivity.customLibrary
+
+    /** The index of the music library; null for the audiobooks, or when the library list is not the one of the index. */
+    private fun libraryIndex(): LibraryIndex? {
+        if (isAudiobookLibraryMode) return null
+        return com.themoon.y1.libraryIndex().takeIf { it.size == MainActivity.customLibrary.size }
+    }
 
     fun buildVirtualSongs() {
         if (waitForScan()) return
@@ -484,11 +475,10 @@ class BrowserController(
         val main = MainActivity.instance
         main?.virtualSongList?.clear()
         val targetSongs = ArrayList<SongItem>()
-        val activeLibrary = if (isAudiobookLibraryMode) MainActivity.audiobookLibrary else MainActivity.customLibrary
         val hideCompilationTracks = categoryArtistFilterIsTrackArtist && artistsHideCompilations()
         val recentSince = System.currentTimeMillis() - 5L * 24 * 60 * 60 * 1000
 
-        for (song in activeLibrary) {
+        for (song in songsToTest()) {
             var isPathMatched = false
             if (isAudiobookLibraryMode) {
                 if (StoragePaths.isUnderAudiobooks(song.file.absolutePath) || song.file.absolutePath.contains("audiobooks", ignoreCase = true)) isPathMatched = true
@@ -558,8 +548,8 @@ class BrowserController(
 
         val albumQuery = virtualQueryType == "ALBUM" || virtualQueryType == "COVER_FLOW_ALBUM" || virtualQueryType == "GENRE_ALBUM_SONGS" ||
             virtualQueryType == "COMPILATION_ALBUM"
-        Collections.sort(targetSongs, if (albumQuery) AlbumTrackOrder.songs(MainActivity.trackNumberMap)
-            else Comparator { s1, s2 -> s1.title.compareTo(s2.title, ignoreCase = true) })
+        // ALL comes in this order from the index: the sort then only compares neighbours
+        Collections.sort(targetSongs, if (albumQuery) AlbumTrackOrder.songs(MainActivity.trackNumberMap) else LibraryIndex.TITLE_ORDER)
 
         main?.virtualSongList?.clear()
         // The list shows the songs of the library (SongListAdapter does not change them): no copy of each song
@@ -567,6 +557,27 @@ class BrowserController(
 
         screen.show(ListSpec(songsTitle, adapter = SongListAdapter(targetSongs),
             empty = localize(if (virtualQueryType == "SEARCH") "No results found." else "No Songs"), letters = true))
+    }
+
+    /**
+     * The songs that [buildVirtualSongs] tests: from the library index only the songs of the artist, album, genre, year,
+     * composer or mood (each song that can match), and all songs in title order for ALL; else all songs.
+     */
+    private fun songsToTest(): List<SongItem> {
+        val index = libraryIndex() ?: return activeLibrary()
+        val value = virtualQueryValue
+        return when (virtualQueryType) {
+            "ALL" -> index.byTitle
+            "ARTIST" -> index.songs(LibraryIndex.Field.TRACK_ARTIST, value)
+            "ARTIST_ALL_ALBUMS" -> index.songs(LibraryIndex.Field.ALBUM_ARTIST, value)
+            "ALBUM", "COVER_FLOW_ALBUM", "GENRE_ALBUM_SONGS", "COMPILATION_ALBUM" -> index.songs(LibraryIndex.Field.ALBUM, value)
+            "YEAR" -> index.songs(LibraryIndex.Field.YEAR, value)
+            "GENRE" -> index.songs(LibraryIndex.Field.GENRE, value)
+            "GENRE_ARTIST_SONGS" -> index.songs(LibraryIndex.Field.GENRE, categoryGenreFilter)
+            "COMPOSER" -> index.songs(LibraryIndex.Field.COMPOSER, value)
+            "MOOD" -> index.songs(LibraryIndex.Field.MOOD, value)
+            else -> activeLibrary()
+        }
     }
 
     fun buildVirtualSongsForFavorites() {
@@ -582,7 +593,7 @@ class BrowserController(
             }
         }
 
-        Collections.sort(targetSongs) { s1, s2 -> s1.title.compareTo(s2.title, ignoreCase = true) }
+        Collections.sort(targetSongs, LibraryIndex.TITLE_ORDER)
 
         for (song in targetSongs) {
             main?.virtualSongList?.add(song.file)

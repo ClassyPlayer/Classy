@@ -25,6 +25,7 @@ import com.themoon.y1.managers.AlbumCoverManager
 import com.themoon.y1.managers.AudioPlayerManager
 import com.themoon.y1.managers.LibrarySongs
 import com.themoon.y1.managers.Plurals
+import com.themoon.y1.models.AlbumIndex
 import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.models.AlbumTrackOrder
 import com.themoon.y1.models.AlbumYear
@@ -46,80 +47,18 @@ class CategoryListAdapter(
     /** Album artist of each album row in [items], so albums with the same title stay apart. */
     private val albumArtists: List<String>? = null,
     /** Year tag of each album row (Sort by Year is On): the row shows "<year> - <Album>". */
-    private val albumYears: List<String>? = null
+    private val albumYears: List<String>? = null,
+    /** The albums of the rows, by album key: the song count, the cover file and the songs of each row. */
+    private val albums: AlbumIndex? = null,
+    /** The songs of the "All Songs" row (the songs of the artist or genre of the list). */
+    private val allSongs: List<SongItem>? = null
 ) : BaseAdapter(), RowTexts {
 
-    private var albumSongCounts: Map<String, Int>? = null
-    private var albumFilesMap: Map<String, List<File>>? = null
-    private var albumArtistsMap: Map<String, String>? = null
-    private var cachedAllSongsCount = -1
     private val showAlbumArtist = AlbumKey.byArtist && type == "ALBUM" && MainActivity.instance?.browserController?.categoryArtistFilter.isNullOrEmpty()
 
     init {
         if (coverCache == null) {
             coverCache = LruCache(50)
-        }
-
-        if (type == "ALBUM" || type == "GENRE_ALBUM") {
-            val counts = HashMap<String, Int>()
-            val filesMap = HashMap<String, MutableList<File>>()
-            val artists = HashMap<String, String>()
-            val bc = MainActivity.instance?.browserController
-            val genreFilter = bc?.categoryGenreFilter ?: ""
-            val artistFilter = bc?.categoryArtistFilter ?: ""
-            val isTrackArtist = bc?.categoryArtistFilterIsTrackArtist == true
-            val activeLibrary = if (isAudiobook) MainActivity.audiobookLibrary else MainActivity.customLibrary
-            // The same filters as BrowserController.buildVirtualCategories: Compilations, and Artists without them.
-            val compilationsOnly = type == "ALBUM" && bc?.currentBrowserMode is BrowserMode.Compilations
-            val hideCompilationTracks = type == "ALBUM" && artistFilter.isNotEmpty() && isTrackArtist &&
-                bc?.artistsHideCompilations() == true
-            // All albums of the music library: the maps of the kept album index, not a pass over all songs
-            val index = if (type == "ALBUM" && !compilationsOnly && artistFilter.isEmpty() && !isAudiobook) bc?.albumIndex() else null
-
-            if (index == null) for (song in activeLibrary) {
-                if (compilationsOnly && !song.isCompilation) continue
-                if (com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)) continue
-                if (type == "GENRE_ALBUM") {
-                    if (!song.matchesGenre(genreFilter)) {
-                        continue
-                    }
-                    if (artistFilter.isNotEmpty() && !song.matchesArtist(artistFilter, isTrackArtist)) {
-                        continue
-                    }
-                } else if (type == "ALBUM" && artistFilter.isNotEmpty() && !song.matchesArtist(artistFilter, isTrackArtist)) {
-                    continue
-                }
-
-                val c = counts[song.album]
-                counts[song.album] = if (c == null) 1 else c + 1
-
-                var files = filesMap[song.album]
-                if (files == null) {
-                    files = ArrayList()
-                    filesMap[song.album] = files
-                }
-                files.add(song.file)
-
-                val primaryArtist = if (song.albumArtist.isNotBlank()) song.albumArtist else song.artist
-                val compKey = AlbumKey.of(song)
-                val compC = counts[compKey]
-                counts[compKey] = if (compC == null) 1 else compC + 1
-                var compFiles = filesMap[compKey]
-                if (compFiles == null) {
-                    compFiles = ArrayList()
-                    filesMap[compKey] = compFiles
-                }
-                compFiles.add(song.file)
-
-                if (!artists.containsKey(song.album) && primaryArtist.isNotBlank()) {
-                    artists[song.album] = primaryArtist
-                }
-            }
-            // The index has the maps by album key only: each Albums row has its artist (BrowserController), so the
-            // rows look up by key, not by title
-            albumSongCounts = index?.counts ?: counts
-            albumFilesMap = index?.files ?: filesMap
-            albumArtistsMap = if (index != null) null else artists
         }
     }
 
@@ -156,40 +95,7 @@ class CategoryListAdapter(
         val main = MainActivity.instance ?: return View(convertView?.context)
         val art = ArtRow.of(convertView, main)
         art.image.setImageResource(if (isAudiobook) R.drawable.book else R.drawable.icon_all_songs)
-        if (cachedAllSongsCount < 0) {
-            var allCount = 0
-            val bc = main.browserController
-            val activeLibrary = if (isAudiobook) MainActivity.audiobookLibrary else MainActivity.customLibrary
-            if (type == "GENRE_ARTIST") {
-                for (song in activeLibrary) {
-                    if (song.matchesGenre(bc.categoryGenreFilter)) {
-                        allCount++
-                    }
-                }
-            } else if (type == "GENRE_ALBUM") {
-                val isTrack = bc.categoryArtistFilterIsTrackArtist
-                for (song in activeLibrary) {
-                    if (song.matchesGenre(bc.categoryGenreFilter)) {
-                        if (song.matchesArtist(bc.categoryArtistFilter, isTrack)) {
-                            allCount++
-                        }
-                    }
-                }
-            } else {
-                val isTrackArtistMode = bc.categoryArtistFilterIsTrackArtist
-                val hideCompilationTracks = isTrackArtistMode && bc.artistsHideCompilations()
-                for (song in activeLibrary) {
-                    if (song.matchesArtist(bc.categoryArtistFilter, isTrackArtistMode) &&
-                        !com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)
-                    ) {
-                        allCount++
-                    }
-                }
-            }
-            cachedAllSongsCount = allCount
-        }
-
-        val allCount = cachedAllSongsCount
+        val allCount = allSongs?.size ?: 0
         art.bind(if (isAudiobook) main.t("All Audiobooks") else main.t("All Songs"), if (isAudiobook) {
             files(allCount)
         } else {
@@ -210,35 +116,7 @@ class CategoryListAdapter(
         row.setOnLongClickListener {
             main.clickFeedback()
             main.isLongPressConsumed = true
-            val bc = main.browserController
-            val tracks = ArrayList<File>()
-            val activeLibrary = if (isAudiobook) MainActivity.audiobookLibrary else MainActivity.customLibrary
-            if (type == "GENRE_ARTIST") {
-                for (song in activeLibrary) {
-                    if (song.matchesGenre(bc.categoryGenreFilter)) {
-                        tracks.add(song.file)
-                    }
-                }
-            } else if (type == "GENRE_ALBUM") {
-                val isTrack = bc.categoryArtistFilterIsTrackArtist
-                for (song in activeLibrary) {
-                    if (song.matchesGenre(bc.categoryGenreFilter)) {
-                        if (song.matchesArtist(bc.categoryArtistFilter, isTrack)) {
-                            tracks.add(song.file)
-                        }
-                    }
-                }
-            } else {
-                val isTrack = bc.categoryArtistFilterIsTrackArtist
-                val hideCompilationTracks = isTrack && bc.artistsHideCompilations()
-                for (song in activeLibrary) {
-                    if (song.matchesArtist(bc.categoryArtistFilter, isTrack) &&
-                        !com.themoon.y1.models.Compilations.hiddenFromArtists(song, hideCompilationTracks)
-                    ) {
-                        tracks.add(song.file)
-                    }
-                }
-            }
+            val tracks = allSongs.orEmpty().mapTo(ArrayList()) { it.file }
             if (tracks.isNotEmpty()) {
                 Collections.shuffle(tracks)
                 com.themoon.y1.managers.AudioPlayerManager.getInstance().playTrackList(tracks, 0)
@@ -260,8 +138,8 @@ class CategoryListAdapter(
         val lookupKey = albumArtist?.let { AlbumKey.of(name, it) } ?: name
         val displayName = albumYears?.getOrNull(position)?.let { AlbumYear.label(it, name) } ?: name
         ivCover.tag = lookupKey
-        val songCount = albumSongCounts?.get(lookupKey) ?: albumSongCounts?.get(name) ?: 0
-        val artist = (albumArtist ?: albumArtistsMap?.get(name))?.let { com.themoon.y1.models.ArtistNames.display(it) }
+        val songCount = albums?.count(lookupKey) ?: 0
+        val artist = albumArtist?.let { com.themoon.y1.models.ArtistNames.display(it) }
         art.bind(displayName, if (isAudiobook) {
             files(songCount)
         } else if (showAlbumArtist && !artist.isNullOrBlank() && !artist.equals("Unknown Artist", ignoreCase = true)) {
@@ -274,8 +152,7 @@ class CategoryListAdapter(
         if (cached != null) {
             ivCover.setImageDrawable(cached)
         } else {
-            val albumFiles = albumFilesMap?.get(lookupKey) ?: albumFilesMap?.get(name)
-            val sampleFile = if (!albumFiles.isNullOrEmpty()) albumFiles[0] else null
+            val sampleFile = albums?.songs?.get(lookupKey)?.firstOrNull()?.file
             val albumKey = if (sampleFile != null) AlbumCoverManager.getAlbumKey(sampleFile, name) else name // the year label is only the title: covers keep the key that the prefetch uses
 
             // Memory cache only: a disk thumbnail is read and decoded on the cover worker, not in the wheel step
@@ -307,7 +184,7 @@ class CategoryListAdapter(
         row.setOnLongClickListener {
             main.clickFeedback()
             main.isLongPressConsumed = true
-            val tracks = albumFilesMap?.get(lookupKey) ?: albumFilesMap?.get(name)
+            val tracks = albums?.songs?.get(lookupKey)?.map { it.file }
             if (!tracks.isNullOrEmpty()) {
                 ActionScreens.open(ActionScreens.Spec(
                     displayName,
@@ -352,14 +229,14 @@ class CategoryListAdapter(
      * has its cover at once (not the placeholder first).
      */
     private fun prefetchCovers(position: Int) {
-        val files = albumFilesMap ?: return
+        val songs = albums?.songs ?: return
         for (p in position - PREFETCH_ROWS..position + PREFETCH_ROWS) {
             if (p == position || p !in items.indices) continue
             val name = items[p]
             if (name == BrowserController.ALL_SONGS_SENTINEL) continue
             val key = albumArtists?.getOrNull(p)?.let { AlbumKey.of(name, it) } ?: name
             if (coverCache?.get(key) != null) continue
-            val sample = (files[key] ?: files[name])?.firstOrNull() ?: continue
+            val sample = songs[key]?.firstOrNull()?.file ?: continue
             AlbumCoverManager.getInstance().loadCoverAsync(SongItem(sample, "", "", name), object : AlbumCoverManager.CoverCallback {
                 override fun onCoverLoaded(albumKey: String, cover: Bitmap?, reflection: Bitmap?) {
                     val res = MainActivity.instance?.resources ?: return

@@ -144,24 +144,17 @@ class PlaylistController(
 
     private fun showSmartPlaylistSongs(state: ScreenState.SmartPlaylistSongs, files: List<File>) {
         val main = activity as? com.themoon.y1.MainActivity
-        val byPath = libraryByPath()
         val rows = ArrayList<SongItem>()
-        for (file in files) rows.add(taggedRow(file, byPath))
+        for (file in files) rows.add(taggedRow(file))
         main?.virtualSongList?.clear()
         main?.virtualSongList?.addAll(files)
         main?.virtualListSelectedIndex = 0
         screen.show(ListSpec(smartPlaylistTitle(state.kind), adapter = SongListAdapter(rows, artRows = true), empty = localize("No Songs")))
     }
 
-    private fun libraryByPath(): HashMap<String, SongItem> {
-        val byPath = HashMap<String, SongItem>()
-        for (song in com.themoon.y1.MainActivity.customLibrary) byPath[song.file.absolutePath] = song
-        return byPath
-    }
-
     /** A playlist row with the title, artist and album of the library tags; the file name when the library does not have the file. */
-    private fun taggedRow(file: File, byPath: Map<String, SongItem>): SongItem {
-        val song = byPath[file.absolutePath]
+    private fun taggedRow(file: File): SongItem {
+        val song = com.themoon.y1.managers.LibrarySongs.songByPath(file.absolutePath)
         val title = song?.title?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension
         val row = SongItem(file, title, song?.artist, song?.album)
         row.durationMs = song?.durationMs ?: 0L
@@ -171,8 +164,6 @@ class PlaylistController(
     fun parseM3uFile(m3uFile: File): List<SongItem> {
         val songs = ArrayList<SongItem>()
         if (!m3uFile.exists()) return songs
-        val byPath = libraryByPath()
-
         try {
             val br = BufferedReader(InputStreamReader(FileInputStream(m3uFile), "UTF-8"))
             var line: String?
@@ -182,7 +173,7 @@ class PlaylistController(
 
                 val audioFile = resolveEntry(raw, m3uFile)
                 if (audioFile.exists() && isAudioFile(audioFile)) {
-                    songs.add(taggedRow(audioFile, byPath))
+                    songs.add(taggedRow(audioFile))
                 }
             }
             br.close()

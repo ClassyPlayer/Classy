@@ -26,11 +26,10 @@ class AlbumIndexTest {
     )
 
     @Test
-    fun firstSongsAreTheFirstSongOfEachAlbum_asAlbumKeySays() {
-        assertEquals(AlbumKey.firstSongPerAlbum(songs), AlbumIndex.of(songs, byArtist = false).firstSongs)
-        AlbumKey.byArtist = true
+    fun firstSongsAreTheFirstSongOfEachAlbum() {
+        assertEquals(listOf(songs[0], songs[2]), AlbumIndex.of(songs, byArtist = false).firstSongs)
         val byArtist = AlbumIndex.of(songs, byArtist = true)
-        assertEquals(AlbumKey.firstSongPerAlbum(songs), byArtist.firstSongs)
+        assertEquals(listOf(songs[0], songs[2], songs[3]), byArtist.firstSongs)
         assertEquals(3, byArtist.firstSongs.size)
         assertTrue(byArtist.byArtist)
     }
@@ -40,22 +39,22 @@ class AlbumIndexTest {
         AlbumKey.byArtist = false
         val index = AlbumIndex.of(songs, byArtist = true)
         assertEquals(3, index.firstSongs.size)
-        assertEquals(3, index.counts[AlbumKey.of("21", "Adele", byArtist = true)])
+        assertEquals(3, index.count(AlbumKey.of("21", "Adele", byArtist = true)))
         assertFalse(AlbumIndex.of(songs, byArtist = false).byArtist)
     }
 
     @Test
-    fun countsAndFilesByAlbumKey() {
+    fun countsAndSongsByAlbumKey() {
         val index = AlbumIndex.of(songs, byArtist = true)
-        assertEquals(3, index.counts[AlbumKey.of("21", "Adele", byArtist = true)])
-        assertEquals(1, index.counts[AlbumKey.of("21", "Other", byArtist = true)])
+        assertEquals(3, index.count(AlbumKey.of("21", "Adele", byArtist = true)))
+        assertEquals(1, index.count(AlbumKey.of("21", "Other", byArtist = true)))
         assertEquals(
             listOf(File("/Music/21/1.mp3"), File("/Music/21/2.mp3"), File("/Music/21/3.mp3")),
-            index.files[AlbumKey.of("21", "Adele", byArtist = true)]
+            index.songs[AlbumKey.of("21", "Adele", byArtist = true)]?.map { it.file }
         )
         // By title: all 4 songs of "21" are one album
         val byTitle = AlbumIndex.of(songs, byArtist = false)
-        assertEquals(4, byTitle.counts[AlbumKey.of("21", "", byArtist = false)])
-        assertNull(byTitle.counts["21"])
+        assertEquals(4, byTitle.count(AlbumKey.of("21", "", byArtist = false)))
+        assertNull(byTitle.songs["21"])
     }
 }
