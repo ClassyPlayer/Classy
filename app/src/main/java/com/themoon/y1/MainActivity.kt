@@ -658,6 +658,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     private var lastVibrateMs = 0L
 
     fun clickFeedback() {
+        if (com.themoon.y1.navigation.PadWheel.holdsClick) return
         // At most 50 clicks a second: a fast wheel can give steps less than 30 ms apart
         val clickNow = android.os.SystemClock.uptimeMillis()
         if (clickNow - lastClickMs < 20L) return

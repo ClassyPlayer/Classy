@@ -35,6 +35,9 @@ object RowFocus {
         return LetterJump.sensitivity(Prefs.LETTER_JUMP.get(prefs), Prefs.LETTER_JUMP_SENSITIVITY.get(prefs))
     }
 
+    /** Set when [next] finds no row to go to (the list end). Wheel Mode Fine clears it before its step. */
+    var atEnd = false
+
     fun isSelectable(row: View?): Boolean = row != null && row.visibility == View.VISIBLE && row.isFocusable
 
     /** The row after one step from [current] (-1 = no row) in the direction of [delta], or null to stay. */
@@ -44,11 +47,15 @@ object RowFocus {
         for (n in 1 until count) {
             var i = current + direction * n
             if (i !in 0 until count) {
-                if (!loop) return null
+                if (!loop) {
+                    atEnd = true
+                    return null
+                }
                 i = i.mod(count)
             }
             if (selectable(i)) return i
         }
+        atEnd = true
         return null
     }
 

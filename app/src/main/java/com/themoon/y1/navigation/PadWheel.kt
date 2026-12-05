@@ -16,11 +16,13 @@ import com.themoon.y1.Prefs
 import com.themoon.y1.core.ApiCompat
 import com.themoon.y1.games.WheelGeometry
 import com.themoon.y1.games.WheelPads
+import com.themoon.y1.views.ListGlide
 import kotlin.math.abs
 
 /**
  * The wheel from its touch pads (the controller's test mode, /proc/tpd_testAdcCh, as the games use it) instead of
- * its step keys. Settings → Click Wheel → Wheel Mode: Classic (the step keys), Smooth (the default) or Quick; the rows a
+ * its step keys. Settings → Click Wheel → Wheel Mode: Classic (the step keys), Smooth (the default), Quick or Fine
+ * (with the angle only: [FineRows]); the rows a
  * turn come from [WheelPads.geometry]: Y2 9, 10 and 15 (15 pads), Y1 8, 8 and 16 (8 pads). On the Y1 the file comes
  * from the Classy ROM (a kernel module and the Classy wheel firmware); there the controller keeps its step keys in the
  * test mode, and [filterKey] drops them while the thumb is on the pads. A turn moves the same rows in all menus and lists, with no speed-up: the letter
@@ -51,7 +53,19 @@ import kotlin.math.abs
  */
 object PadWheel {
     /** Settings → Click Wheel → Wheel Mode; the index is the pref value. */
-    val MODE_LABELS = arrayOf("Classic", "Smooth", "Quick")
+    val MODE_LABELS = arrayOf("Classic", "Smooth", "Quick", "Fine")
+
+    /** The modes of this player: Fine needs the controller's own angle ([WheelProc.ANGLE]). */
+    fun modeLabels(): Array<String> = if (WheelProc.ANGLE.exists()) MODE_LABELS else MODE_LABELS.copyOfRange(0, FINE_MODE)
+
+    /** Fine: the highlight follows the thumb between the rows and snaps to a row at the lift ([FineRows]). */
+    private const val FINE_MODE = 3
+    private const val FINE_PER_TURN = 10
+    /** Fine: the travel before the first move of a touch, in angle positions (7°; the other modes: 24°). */
+    private const val FINE_SLOP_POSITIONS = 12
+    /** This touch moves a Fine list: its highlight starts at its row and does not jump by the travel before. */
+    @Volatile
+    private var followsThumb = false
 
     /**
      * Rows a turn for each mode ([WheelGeometry.perTurn]; Classic: the step keys). Only a rate that divides the
@@ -130,13 +144,64 @@ object PadWheel {
     // The touch and lift events for the screen (one post each, no allocation)
     @Volatile
     private var touchEventMs = 0L
-    private val touchDown = Runnable { activity?.getActiveScreenController()?.onWheelTouch(true, touchEventMs) }
+    private val touchDown = Runnable {
+        val a = activity ?: return@Runnable
+        val screen = a.getActiveScreenController()
+        followsThumb = mode(a) == FINE_MODE && (screen?.wheelKind() ?: WheelKind.LIST) == WheelKind.LIST
+        screen?.onWheelTouch(true, touchEventMs)
+    }
     @Volatile
     private var liftEventMs = 0L
-    private val lift = Runnable { activity?.getActiveScreenController()?.onWheelTouch(false, liftEventMs) }
+    private val lift = Runnable {
+        fine.settle()
+        activity?.getActiveScreenController()?.onWheelTouch(false, liftEventMs)
+    }
 
     // Main thread
     private val rows = RowCounter()
+    private val fine = FineRows(object : FineRows.Target {
+        override fun step(direction: Int): FineRows.Step {
+            ListGlide.fine = null
+            RowFocus.atEnd = false
+            ListGlide.fineStep = true
+            try {
+                // Fine never loops round a list end: the highlight cannot follow the thumb there
+                countedStep(direction, canWrap = false)
+            } finally {
+                ListGlide.fineStep = false
+            }
+            ListGlide.fine?.unscroll()
+            return when {
+                ListGlide.fine?.isHeld == true -> FineRows.Step.HELD
+                RowFocus.atEnd -> FineRows.Step.NONE
+                else -> FineRows.Step.MOVED
+            }
+        }
+
+        override fun isHeld(): Boolean {
+            val glide = ListGlide.fine ?: return false
+            if (glide.isHeld) return true
+            glide.land {} // its list does not show any more: nothing waits there when it comes back
+            return false
+        }
+
+        override fun follow(progress: Float) {
+            ListGlide.fine?.follow(progress)
+        }
+
+        override fun aligned() {
+            // Release the glide: the rows show themselves again, not their pictures
+            ListGlide.fine?.land {}
+            activity?.clickFeedback()
+        }
+
+        override fun land() {
+            ListGlide.fine?.land { activity?.clickFeedback() }
+        }
+    })
+
+    /** True while a Fine step moves the focus: its click comes when the highlight is aligned with the row. */
+    val holdsClick: Boolean get() = ListGlide.fineStep && ListGlide.fine != null
     private var rowsTouch = -1
     private var lastKind: WheelKind? = null
     private var lastRowMs = 0L
@@ -215,6 +280,13 @@ object PadWheel {
         main.post(tick)
     }
 
+    /** Forgets the thumb between two rows (no snap, no click): the highlight goes to the focused row. */
+    private fun dropFine() {
+        ListGlide.fine?.land {}
+        ListGlide.fine = null // no reference to a list that may be gone
+        fine.reset()
+    }
+
     private fun arm() {
         TestModeGuard.arm()
     }
@@ -228,7 +300,16 @@ object PadWheel {
         }
     }
 
-    private fun mode(a: MainActivity): Int = Prefs.WHEEL_MODE.get(a.prefs).let { if (it in PER_TURN.indices) it else DEFAULT_MODE }
+    /** True while Wheel Mode is Fine: its lists never loop round an end. */
+    fun isFine(prefs: android.content.SharedPreferences): Boolean =
+        Prefs.WHEEL_MODE.get(prefs) == FINE_MODE && WheelProc.ANGLE.exists()
+
+    private fun mode(a: MainActivity): Int {
+        val mode = Prefs.WHEEL_MODE.get(a.prefs)
+        // Also the default for a Fine setting imported onto a player without the angle
+        val count = if (mode == FINE_MODE && !WheelProc.ANGLE.exists()) FINE_MODE else MODE_LABELS.size
+        return if (mode in 0 until count) mode else DEFAULT_MODE
+    }
 
     private fun isGame(a: MainActivity): Boolean =
         a.getActiveScreenController() is com.themoon.y1.controllers.games.GamePlayerController
@@ -257,6 +338,7 @@ object PadWheel {
         if (write) WheelProc.setTestMode(false)
         speed = 0.0
         rows.reset()
+        dropFine()
     }
 
     /**
@@ -289,7 +371,11 @@ object PadWheel {
             }
             return true
         }
-        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) return false
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+            // A push between two rows acts on the nearer one
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) fine.settle()
+            return false
+        }
         // A ring button (not the centre): its press touched the pads; no moves until just after its release
         val now = SystemClock.uptimeMillis()
         if (event.action == KeyEvent.ACTION_DOWN) {
@@ -370,7 +456,12 @@ object PadWheel {
                         pending = 0
                         touch++
                     } else {
-                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= geometry.slopPositions * source.scale) released = true
+                        val slop = if (followsThumb) FINE_SLOP_POSITIONS else geometry.slopPositions * source.scale
+                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= slop) {
+                            released = true
+                            // Fine: sent at once, the travel so far shows as a jump of the highlight
+                            if (followsThumb) held = 0
+                        }
                         if (released && held != 0) {
                             if (pending == pendingMs.size) pending-- // cannot happen at 4 ms polls; keep the newest
                             pendingMs[pending] = now
@@ -421,6 +512,7 @@ object PadWheel {
     private fun dropMoves() {
         synchronized(moveLock) { queuedPositions = 0 }
         rows.reset()
+        fine.settle()
     }
 
     private fun onMove(positions: Int, touch: Int) {
@@ -429,35 +521,47 @@ object PadWheel {
         val kind = a.getActiveScreenController()?.wheelKind() ?: WheelKind.LIST
         if (touch != rowsTouch) {
             rows.reset()
+            fine.settle()
             rowsTouch = touch
             touchRows = 0
         }
         if (kind != lastKind) {
             rows.reset()
+            dropFine()
             lastKind = kind
         }
         val perTurn = positionsPerTurn
-        val k = if (kind == WheelKind.LIST) perTurn / PER_TURN[mode(a)]
-        else WheelPads.geometry.valuePositions * (perTurn / PadDecoder.POSITIONS)
+        val mode = mode(a)
+        val k = if (kind != WheelKind.LIST) WheelPads.geometry.valuePositions * (perTurn / PadDecoder.POSITIONS)
+        else perTurn / (if (mode == FINE_MODE) FINE_PER_TURN else PER_TURN[mode])
+        if (kind == WheelKind.LIST && mode == FINE_MODE) {
+            fine.move(positions.coerceIn(-MAX_BATCH_ROWS * k, MAX_BATCH_ROWS * k), k)
+            return
+        }
         val n = rows.add(positions, k).coerceIn(-MAX_BATCH_ROWS, MAX_BATCH_ROWS)
         val delta = Integer.signum(n)
         repeat(abs(n)) {
-            val now = SystemClock.uptimeMillis()
-            sending = true
-            sendingMayWrap = touchRows == 0 || now - lastRowMs >= WRAP_PAUSE_MS
-            try {
-                sendStep(delta)
-            } finally {
-                sending = false
-            }
-            lastRowMs = now
-            touchRows++
+            countedStep(delta)
             // The letter jump started (or ended) at this row: the rest was counted at the other rate
             if (a.getActiveScreenController()?.wheelKind() != kind) {
                 rows.reset()
                 return
             }
         }
+    }
+
+    /** One row of a turn: with its wheel speed and whether it may wrap round the list end. */
+    private fun countedStep(delta: Int, canWrap: Boolean = true) {
+        val now = SystemClock.uptimeMillis()
+        sending = true
+        sendingMayWrap = canWrap && (touchRows == 0 || now - lastRowMs >= WRAP_PAUSE_MS)
+        try {
+            sendStep(delta)
+        } finally {
+            sending = false
+        }
+        lastRowMs = now
+        touchRows++
     }
 
     /** Sends one wheel step to the screen, as a key of the wheel. */
