@@ -120,6 +120,17 @@ object ListGlide {
     }
 
     /**
+     * [eased] one frame nearer to [progress] of a row [rowHeight] pixels high. In pixels, as [approach] snaps half a
+     * pixel before the target; then it is [progress] itself (pixels divided back can differ by one float step, and
+     * the list then drew for ever).
+     */
+    fun ease(eased: Float, progress: Float, rowHeight: Float, dt: Float): Float {
+        val goal = progress * rowHeight
+        val next = approach(eased * rowHeight, goal, FOLLOW_RATE, dt)
+        return if (next == goal) progress else next / rowHeight
+    }
+
+    /**
      * The parts of [top]..[bottom] that are not in [aTop]..[aBottom] or in [bTop]..[bBottom]: top, bottom pairs, at
      * most three parts (above, between and below the two).
      */
@@ -558,8 +569,7 @@ internal class RowGlide(private val host: ViewGroup) {
         lastNs = now
         val p = held
         if (p != null) {
-            // In pixels: approach() ends the motion half a pixel before the target
-            eased = ListGlide.approach(eased * rowHeight, p * rowHeight, ListGlide.FOLLOW_RATE, dt) / rowHeight
+            eased = ListGlide.ease(eased, p, rowHeight, dt)
             offset = startOffset * (1f - eased)
             barTop = startTop + (t.top - startTop) * eased
             barHeight = startHeight + (rowHeight - startHeight) * eased

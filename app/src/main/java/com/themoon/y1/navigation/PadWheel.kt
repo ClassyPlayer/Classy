@@ -138,6 +138,9 @@ object PadWheel {
     private val moveLock = Any()
     private var queuedPositions = 0
     private var queuedTouch = 0
+    /** The thumb speed of the queued move: a lift sets [speed] to 0 before a late move runs. */
+    private var queuedSpeed = 0.0
+    private var moveSpeed = 0.0 // main thread: of the move that runs
     private var movePosted = false
     private val takeMoves = Runnable {
         val positions: Int
@@ -145,6 +148,7 @@ object PadWheel {
         synchronized(moveLock) {
             positions = queuedPositions
             touch = queuedTouch
+            moveSpeed = queuedSpeed
             queuedPositions = 0
             movePosted = false
         }
@@ -180,7 +184,7 @@ object PadWheel {
             ListGlide.fine = null
             RowFocus.atEnd = false
             ListGlide.fineStep = true
-            fineJumps = abs(speed) >= if (fineJumps) FINE_SLIDE_TURNS else FINE_JUMP_TURNS
+            fineJumps = abs(moveSpeed) >= if (fineJumps) FINE_SLIDE_TURNS else FINE_JUMP_TURNS
             ListGlide.fineFast = fineJumps
             try {
                 // Fine never loops round a list end: the highlight cannot follow the thumb there
@@ -522,6 +526,7 @@ object PadWheel {
                 queuedTouch = touch
             }
             queuedPositions += positions
+            queuedSpeed = speed
             if (!movePosted) {
                 movePosted = true
                 main.post(takeMoves)
