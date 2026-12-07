@@ -549,6 +549,7 @@ object PadWheel {
         if (touch != rowsTouch) {
             rows.reset()
             fine.settle()
+            fineJumps = false // a new touch jumps only from the full speed again
             rowsTouch = touch
             touchRows = 0
         }
