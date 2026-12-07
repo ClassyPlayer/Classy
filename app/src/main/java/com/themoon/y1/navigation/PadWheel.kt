@@ -183,6 +183,8 @@ object PadWheel {
             }
             ListGlide.fine?.unscroll()
             return when {
+                // The letter jump started: the rest was counted for rows, one letter is enough
+                activity?.getActiveScreenController()?.wheelKind() == WheelKind.LETTERS -> FineRows.Step.NONE
                 ListGlide.fine?.isHeld == true -> FineRows.Step.HELD
                 RowFocus.atEnd -> FineRows.Step.NONE
                 else -> FineRows.Step.MOVED

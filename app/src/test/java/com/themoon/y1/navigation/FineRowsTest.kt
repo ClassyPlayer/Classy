@@ -83,6 +83,16 @@ class FineRowsTest {
     }
 
     @Test
+    fun aStepBackThatCanFollowIsCompleted() {
+        val rows = Rows(canFollow = false)
+        val fine = FineRows(rows)
+        fine.move(1, 4)
+        rows.canFollow = true
+        fine.move(-1, 4)
+        assertEquals(listOf("row 1", "row 0", "at 1.0", "click"), rows.log)
+    }
+
+    @Test
     fun aListWithNoRowToSelectIsAnEnd() {
         RowFocus.atEnd = false
         RowFocus.next(0, -1, 1, loop = false) { true }

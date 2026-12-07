@@ -15,7 +15,7 @@ class FineRows(private val target: Target) {
         HELD,
         /** The screen stepped but its highlight cannot follow. */
         MOVED,
-        /** Nothing moved: the list end. */
+        /** The rest of the move does not count: the list end, or the letter jump started. */
         NONE,
     }
 
@@ -69,7 +69,7 @@ class FineRows(private val target: Target) {
                 reset()
             } else if (done == 0) {
                 // Back at the row it left: the focus (or a picked-up row) goes back there
-                if (target.step(-direction) == Step.HELD && held) {
+                if (target.step(-direction) == Step.HELD) {
                     target.follow(1f)
                     target.aligned()
                 }
