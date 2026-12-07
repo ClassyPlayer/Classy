@@ -58,6 +58,11 @@ object ListGlide {
         ((rows as? EdgeFadeListView)?.glide ?: (rows.parent as? EdgeFadeScrollView)?.glide)?.cancel()
     }
 
+    /** The rows of [rows] are made again: a highlight that waits for the thumb is of the old rows. */
+    fun cancelHeld(rows: ViewGroup) {
+        ((rows as? EdgeFadeListView)?.glide ?: (rows.parent as? EdgeFadeScrollView)?.glide)?.cancelHeld()
+    }
+
     /** Rates of the approach to the target: about 95 % of the way in 3 / rate seconds. */
     const val BAR_RATE = 24f // ≈125 ms
     const val SCROLL_RATE = 18f // ≈165 ms
@@ -331,6 +336,10 @@ internal class RowGlide(private val host: ViewGroup) {
 
     /** True while the highlight waits for the thumb on a list that shows. */
     val isHeld: Boolean get() = waits && host.isShown
+
+    fun cancelHeld() {
+        if (waits) cancel()
+    }
 
     fun follow(progress: Float) {
         if (!waits) return

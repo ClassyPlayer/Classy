@@ -68,8 +68,8 @@ class FineRows(private val target: Target) {
                 }
                 reset()
             } else if (done == 0) {
-                // Back at the row it left: the focus goes back there
-                if (held && target.step(-direction) == Step.HELD) {
+                // Back at the row it left: the focus (or a picked-up row) goes back there
+                if (target.step(-direction) == Step.HELD && held) {
                     target.follow(1f)
                     target.aligned()
                 }

@@ -66,6 +66,11 @@ object PadWheel {
     /** This touch moves a Fine list: its highlight starts at its row and does not jump by the travel before. */
     @Volatile
     private var followsThumb = false
+    /** The number of the last touch, and of the last one that [followsThumb] is set for (a busy main thread is late). */
+    @Volatile
+    private var touchNo = 0
+    @Volatile
+    private var seenTouchNo = 0
 
     /**
      * Rows a turn for each mode ([WheelGeometry.perTurn]; Classic: the step keys). Only a rate that divides the
@@ -146,14 +151,20 @@ object PadWheel {
     private var touchEventMs = 0L
     private val touchDown = Runnable {
         val a = activity ?: return@Runnable
+        val n = touchNo
         val screen = a.getActiveScreenController()
         followsThumb = mode(a) == FINE_MODE && (screen?.wheelKind() ?: WheelKind.LIST) == WheelKind.LIST
+        seenTouchNo = n
         screen?.onWheelTouch(true, touchEventMs)
     }
     @Volatile
     private var liftEventMs = 0L
+    /** The touch id of the last lift. */
+    @Volatile
+    private var liftTouch = 0
     private val lift = Runnable {
-        fine.settle()
+        // A later touch can have moved before this lift runs: its row stays
+        if (rowsTouch <= liftTouch) fine.settle()
         activity?.getActiveScreenController()?.onWheelTouch(false, liftEventMs)
     }
 
@@ -190,8 +201,8 @@ object PadWheel {
         }
 
         override fun aligned() {
-            // Release the glide: the rows show themselves again, not their pictures
-            ListGlide.fine?.land {}
+            // The highlight is at its row: end the glide before the click, the rows show themselves again
+            ListGlide.fine?.cancel()
             activity?.clickFeedback()
         }
 
@@ -417,6 +428,7 @@ object PadWheel {
                         pending = 0
                         speed = 0.0
                         liftEventMs = now
+                        liftTouch = touch
                         main.post(lift)
                     }
                     PadFollower.TOUCH -> {
@@ -428,6 +440,7 @@ object PadWheel {
                         pending = 0
                         padSpeed.reset()
                         touchEventMs = now
+                        touchNo++
                         main.post(touchDown)
                     }
                     PadFollower.RESTART -> {
@@ -457,7 +470,7 @@ object PadWheel {
                         touch++
                     } else {
                         val slop = if (followsThumb) FINE_SLOP_POSITIONS else geometry.slopPositions * source.scale
-                        if (!released && now - touchMs >= HOLD_MS && abs(travel) >= slop) {
+                        if (!released && seenTouchNo == touchNo && now - touchMs >= HOLD_MS && abs(travel) >= slop) {
                             released = true
                             // Fine: sent at once, the travel so far shows as a jump of the highlight
                             if (followsThumb) held = 0

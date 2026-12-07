@@ -42,7 +42,7 @@ object RowFocus {
 
     /** The row after one step from [current] (-1 = no row) in the direction of [delta], or null to stay. */
     fun next(count: Int, current: Int, delta: Int, loop: Boolean, selectable: (Int) -> Boolean): Int? {
-        if (current !in 0 until count) return (0 until count).firstOrNull(selectable)
+        if (current !in 0 until count) return (0 until count).firstOrNull(selectable).also { if (it == null) atEnd = true }
         val direction = if (delta < 0) -1 else 1
         for (n in 1 until count) {
             var i = current + direction * n

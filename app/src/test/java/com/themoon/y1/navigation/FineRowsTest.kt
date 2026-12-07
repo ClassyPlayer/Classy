@@ -1,6 +1,7 @@
 package com.themoon.y1.navigation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FineRowsTest {
@@ -62,13 +63,13 @@ class FineRowsTest {
     }
 
     @Test
-    fun aScreenThatCannotFollowGetsOneStepForEachRowAndNoStepBack() {
+    fun aScreenThatCannotFollowGoesBackWhenTheThumbGoesBack() {
         val rows = Rows(canFollow = false)
         val fine = FineRows(rows)
         fine.move(2, 4)
         fine.move(-2, 4)
         fine.settle()
-        assertEquals(listOf("row 1"), rows.log)
+        assertEquals(listOf("row 1", "row 0"), rows.log)
     }
 
     @Test
@@ -79,6 +80,13 @@ class FineRowsTest {
         rows.held = false
         fine.settle()
         assertEquals(1, rows.row)
+    }
+
+    @Test
+    fun aListWithNoRowToSelectIsAnEnd() {
+        RowFocus.atEnd = false
+        RowFocus.next(0, -1, 1, loop = false) { true }
+        assertTrue(RowFocus.atEnd)
     }
 
     @Test
