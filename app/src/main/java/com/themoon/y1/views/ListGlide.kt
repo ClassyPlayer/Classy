@@ -357,7 +357,16 @@ internal class RowGlide(private val host: ViewGroup) {
         if (host is ListView) {
             val row = host.getChildAt(originIndex - host.firstVisiblePosition)
             // A ListView-typed call: the AbsListView method is API 21
-            if (row == null || row.top != originTop) (host as ListView).setSelectionFromTop(originIndex, originTop - host.paddingTop)
+            if (row == null || row.top != originTop) {
+                (host as ListView).setSelectionFromTop(originIndex, originTop - host.paddingTop)
+                // Lay out now: the thumb can step on in this same call, and that step must see the rows where they go
+                // measure() first: without it layout() does nothing for unchanged bounds
+                host.measure(
+                    View.MeasureSpec.makeMeasureSpec(host.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(host.height, View.MeasureSpec.EXACTLY)
+                )
+                host.layout(host.left, host.top, host.right, host.bottom)
+            }
         } else if (host.scrollY != originScroll) {
             host.scrollTo(host.scrollX, originScroll)
         }
