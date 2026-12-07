@@ -44,6 +44,9 @@ object ListGlide {
     /** True while a Wheel Mode Fine step moves the focus: its glide waits for the thumb ([fine]), also with List Glide Off. */
     var fineStep = false
 
+    /** The thumb of this [fineStep] is too fast to follow with the eye: the highlight jumps, no glide. */
+    var fineFast = false
+
     /** The list whose highlight waits for the thumb after the last [fineStep]; null when that step started no glide. */
     internal var fine: RowGlide? = null
 
@@ -66,6 +69,7 @@ object ListGlide {
     /** Rates of the approach to the target: about 95 % of the way in 3 / rate seconds. */
     const val BAR_RATE = 24f // ≈125 ms
     const val SCROLL_RATE = 18f // ≈165 ms
+    const val FOLLOW_RATE = 40f // ≈75 ms
 
     /** The highlight stays this many rows near its row at most: the pictures of rows further away are gone. */
     const val MAX_BAR_LAG_ROWS = 1.5f
@@ -276,6 +280,8 @@ internal class RowGlide(private val host: ViewGroup) {
     private var active = false
     /** The way to [target] that the thumb is at (0..1, Wheel Mode Fine); null: the glide moves by itself. */
     private var held: Float? = null
+    /** The progress on the screen; it eases to [held], so uneven wheel data does not stutter. */
+    private var eased = 0f
     private var startOffset = 0f
     private var startTop = 0f
     private var startHeight = 0f
@@ -383,6 +389,7 @@ internal class RowGlide(private val host: ViewGroup) {
 
     fun beforeStep(from: Int, to: Int) {
         val fine = ListGlide.fineStep
+        if (fine && ListGlide.fineFast) return cancel()
         if (!(fine || ListGlide.isOn(host.context)) || !host.isShown || host.height == 0) return cancel()
         // A Fine step from an aligned row starts there, not where a landing highlight still is
         if (fine && !waits) cancel()
@@ -422,6 +429,7 @@ internal class RowGlide(private val host: ViewGroup) {
         pending = true
         active = true
         held = if (fine) 0f else null
+        eased = 0f
         onLand = null
         if (fine) ListGlide.fine = this
         host.invalidate()
@@ -550,9 +558,11 @@ internal class RowGlide(private val host: ViewGroup) {
         lastNs = now
         val p = held
         if (p != null) {
-            offset = startOffset * (1f - p)
-            barTop = startTop + (t.top - startTop) * p
-            barHeight = startHeight + (rowHeight - startHeight) * p
+            // In pixels: approach() ends the motion half a pixel before the target
+            eased = ListGlide.approach(eased * rowHeight, p * rowHeight, ListGlide.FOLLOW_RATE, dt) / rowHeight
+            offset = startOffset * (1f - eased)
+            barTop = startTop + (t.top - startTop) * eased
+            barHeight = startHeight + (rowHeight - startHeight) * eased
         } else {
             offset = ListGlide.approach(ListGlide.limit(offset, 0f, ListGlide.MAX_SCROLL_LAG_ROWS * rowHeight), 0f, ListGlide.SCROLL_RATE, dt)
             barTop = ListGlide.approach(ListGlide.limit(barTop, t.top.toFloat(), ListGlide.MAX_BAR_LAG_ROWS * rowHeight), t.top.toFloat(), ListGlide.BAR_RATE, dt)
@@ -625,7 +635,7 @@ internal class RowGlide(private val host: ViewGroup) {
         canvas.restore()
         // Held: nothing moves until the thumb does ([follow] draws again)
         // (a row that has not got the focus yet gives no highlight: draw again until it does)
-        if (p == null || bar == null) host.postInvalidateOnAnimation()
+        if (p == null || bar == null || eased != p) host.postInvalidateOnAnimation()
     }
 
     /** Draws the rows moved by [dy] in the part ([l], [t], [r], [b]) of the canvas only. */

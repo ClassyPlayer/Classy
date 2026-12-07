@@ -61,6 +61,11 @@ object PadWheel {
     /** Fine: the highlight follows the thumb between the rows and snaps to a row at the lift ([FineRows]). */
     private const val FINE_MODE = 3
     private const val FINE_PER_TURN = 10
+    /** From this thumb speed (turns a second) a Fine step jumps. */
+    private const val FINE_JUMP_TURNS = 3.5
+    /** Jumping stops only under this speed, so a thumb near one speed does not switch to and fro. */
+    private const val FINE_SLIDE_TURNS = 2.5
+    private var fineJumps = false
     /** Fine: the travel before the first move of a touch, in angle positions (7°; the other modes: 24°). */
     private const val FINE_SLOP_POSITIONS = 12
     /** This touch moves a Fine list: its highlight starts at its row and does not jump by the travel before. */
@@ -175,6 +180,8 @@ object PadWheel {
             ListGlide.fine = null
             RowFocus.atEnd = false
             ListGlide.fineStep = true
+            fineJumps = abs(speed) >= if (fineJumps) FINE_SLIDE_TURNS else FINE_JUMP_TURNS
+            ListGlide.fineFast = fineJumps
             try {
                 // Fine never loops round a list end: the highlight cannot follow the thumb there
                 countedStep(direction, canWrap = false)
