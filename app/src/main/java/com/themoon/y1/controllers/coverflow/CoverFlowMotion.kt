@@ -63,7 +63,7 @@ class CoverFlowMotion {
     private var flyStartMs = NO_TIME
     private var flyDurationMs = 0L
     /** Wheel Mode Fine: the album that the thumb left, and where the covers follow the thumb to; null: no hold. */
-    private var holdFrom = 0
+    private var holdFrom = 0f
     private var holdGoal: Float? = null
 
     /** True while the covers follow the thumb (Wheel Mode Fine) and do not land by themselves. */
@@ -94,18 +94,26 @@ class CoverFlowMotion {
     /**
      * Wheel Mode Fine: the target moves one album of [dir], and the covers wait for [follow] (they stay where the thumb
      * is: at the album before, or back from the album the thumb turned away from). A fly-by stops where it is: the step
-     * is from the album nearest to the covers.
+     * goes from there to the next album of [dir].
      */
     fun fineStep(dir: Int) {
         if (flying) {
             flying = false
             velocity = 0f
-            target = Math.round(pos)
+            val p = pos.toDouble()
+            // The step adds [dir]: the next album of [dir], never one back, never one skipped
+            target = (if (dir > 0) Math.floor(p) else Math.ceil(p)).toInt()
             holdGoal = pos
+            target += dir
+            holdFrom = pos
+            rate = FOLLOW_RATE
+            lastDir = dir
+            lastStepMs = NO_TIME
+            return
         }
         val from = holdGoal ?: target.toFloat()
         target += dir
-        holdFrom = target - dir
+        holdFrom = (target - dir).toFloat()
         holdGoal = from
         rate = FOLLOW_RATE
         lastDir = dir

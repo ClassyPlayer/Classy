@@ -4,14 +4,14 @@ package com.themoon.y1.navigation
  * A screen that is not a list but follows the thumb between two of its steps in Wheel Mode Fine (Cover Flow):
  * [PadWheel] counts its steps with a [FineRows] of its own. [com.themoon.y1.controllers.ScreenController.fineWheel]
  * gives it; null: the screen gets whole steps.
+ *
+ * Each step comes as a wheel key, as for a list, so the sleep timer, the backlight timer and the screen-off see it.
+ * While [PadWheel.isFineScreenStep] is true the screen moves one step of the key's direction (the thumb is too fast
+ * to follow when [PadWheel.fineScreenFast]) and tells the result with [PadWheel.fineStepDone]: [FineRows.Step.HELD]
+ * (it waits for [follow]), [FineRows.Step.MOVED] or [FineRows.Step.NONE] (the rest of the move does not count: a
+ * letter jump started). A key that no screen takes is [FineRows.Step.NONE].
  */
 interface FineWheel {
-    /**
-     * Moves one step of [direction]. [fast]: the thumb is too fast to follow with the eye, the step moves by itself
-     * ([FineRows.Step.MOVED]). [FineRows.Step.NONE]: the rest of the move does not count (a letter jump started).
-     */
-    fun fineStep(direction: Int, fast: Boolean): FineRows.Step
-
     /** True while the screen waits for [follow] (and shows). */
     fun isHeld(): Boolean
 

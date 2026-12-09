@@ -232,18 +232,20 @@ object PadWheel {
     /** Wheel Mode Fine on a [FineWheel] screen: as [fine] for a list. */
     private val screenFine = FineRows(object : FineRows.Target {
         override fun step(direction: Int): FineRows.Step {
-            val w = fineWheel ?: return FineRows.Step.NONE
-            val a = activity ?: return FineRows.Step.NONE
+            if (fineWheel == null) return FineRows.Step.NONE
             fineJumps = abs(moveSpeed) >= if (fineJumps) FINE_SLIDE_TURNS else FINE_JUMP_TURNS
-            keepScreenOn(a, SystemClock.uptimeMillis())
-            // The letter jump reads the wheel speed of the step ([stepSpeed])
-            sending = true
-            sendingMayWrap = false
-            return try {
-                w.fineStep(direction, fineJumps)
+            fineScreenFast = fineJumps
+            fineScreenResult = FineRows.Step.NONE
+            isFineScreenStep = true
+            try {
+                // A wheel key, as all steps: the sleep timer or the screen-off can take it (then it is NONE)
+                countedStep(direction, canWrap = false)
             } finally {
-                sending = false
+                isFineScreenStep = false
             }
+            // No step (a timer took the key, a letter jump started): the screen does not wait between two steps
+            if (fineScreenResult == FineRows.Step.NONE && fineWheel?.isHeld() == true) fineWheel?.land()
+            return fineScreenResult
         }
 
         override fun isHeld(): Boolean = fineWheel?.isHeld() == true
@@ -260,6 +262,20 @@ object PadWheel {
             fineWheel?.land()
         }
     })
+
+    /** True while a Fine step goes to a [FineWheel] screen as a wheel key: the screen calls [fineStepDone]. */
+    var isFineScreenStep = false
+        private set
+
+    /** The thumb of this [isFineScreenStep] is too fast to follow with the eye: the step moves by itself. */
+    var fineScreenFast = false
+        private set
+    private var fineScreenResult = FineRows.Step.NONE
+
+    /** The [FineWheel] screen took the key of this [isFineScreenStep]. */
+    fun fineStepDone(result: FineRows.Step) {
+        if (isFineScreenStep) fineScreenResult = result
+    }
 
     /** The thumb lifted, or a button: a list or screen between two steps snaps to the nearer one. */
     private fun settleFine() {

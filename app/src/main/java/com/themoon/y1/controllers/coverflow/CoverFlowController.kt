@@ -653,22 +653,32 @@ class CoverFlowController(
     /** Wheel Mode Fine clicks when the covers land on the album ([FineWheel.land]). */
     private var clickOnLand = false
 
+    /** Wheel Mode Fine: one album of [direction]; the covers follow the thumb there ([CoverFlowMotion.fineStep]). */
+    private fun fineStep(direction: Int, fast: Boolean): FineRows.Step {
+        if (cfViews == null || uniqueAlbumList.isEmpty()) return FineRows.Step.NONE
+        val now = SystemClock.uptimeMillis()
+        lastCoverFlowWheelTime = now
+        if (letterJump.onStep(direction, now, currentCoverFlowIndex, PadWheel.stepSpeed)) {
+            // The letter jump has the wheel now: the covers do not wait between two albums. They land on the target,
+            // the album that the letter jump and the title count from.
+            if (motion.isHeld) {
+                clickOnLand = false
+                motion.release()
+                requestFrame()
+            }
+            return FineRows.Step.NONE
+        }
+        clickOnLand = false
+        if (fast) motion.step(direction, now) else motion.fineStep(direction)
+        onTargetChanged()
+        requestCover(wrap(motion.target + direction * (visibleCoversCount / 2 + PREFETCH_AHEAD), uniqueAlbumList.size))
+        if (motion.isHeld) return FineRows.Step.HELD
+        clickFeedback()
+        return FineRows.Step.MOVED
+    }
+
     /** Wheel Mode Fine: the covers follow the thumb between two albums ([CoverFlowMotion.fineStep]). */
     private val fine = object : FineWheel {
-        override fun fineStep(direction: Int, fast: Boolean): FineRows.Step {
-            if (cfViews == null || uniqueAlbumList.isEmpty()) return FineRows.Step.NONE
-            val now = SystemClock.uptimeMillis()
-            lastCoverFlowWheelTime = now
-            if (letterJump.onStep(direction, now, currentCoverFlowIndex, PadWheel.stepSpeed)) return FineRows.Step.NONE
-            clickOnLand = false
-            if (fast) motion.step(direction, now) else motion.fineStep(direction)
-            onTargetChanged()
-            requestCover(wrap(motion.target + direction * (visibleCoversCount / 2 + PREFETCH_AHEAD), uniqueAlbumList.size))
-            if (motion.isHeld) return FineRows.Step.HELD
-            clickFeedback()
-            return FineRows.Step.MOVED
-        }
-
         override fun isHeld(): Boolean {
             if (!motion.isHeld) return false
             if (isOpen()) return true
@@ -706,6 +716,10 @@ class CoverFlowController(
 
     private fun handleCoverFlowWheelInput(keyCode: Int, event: KeyEvent) {
         val dir = if (keyCode == 22) 1 else -1
+        if (PadWheel.isFineScreenStep) {
+            PadWheel.fineStepDone(fineStep(dir, PadWheel.fineScreenFast))
+            return
+        }
         val eventTime = event.eventTime
         val now = SystemClock.uptimeMillis()
 

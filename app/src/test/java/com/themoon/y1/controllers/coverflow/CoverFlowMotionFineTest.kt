@@ -118,19 +118,51 @@ class CoverFlowMotionFineTest {
         assertTrue(m.flying)
     }
 
-    @Test
-    fun aFineStepDuringAFlyByStopsItWhereItIs() {
-        val m = CoverFlowMotion()
+    /** A fly-by from 0 to 30, stopped after [frames] frames: the position, not on an album. */
+    private fun flyingAt(m: CoverFlowMotion, frames: Int): Float {
         m.reset(0)
         m.flyTo(30)
         var t = 0L
-        repeat(10) { t += frameMs; m.frame(t) }
-        val at = m.pos
+        repeat(frames) { t += frameMs; m.frame(t) }
+        assertTrue(m.flying)
+        assertTrue("between two albums", m.pos != Math.floor(m.pos.toDouble()).toFloat())
+        return m.pos
+    }
+
+    @Test
+    fun aFineStepDuringAFlyByStopsItWhereItIs() {
+        val m = CoverFlowMotion()
+        val at = flyingAt(m, 10)
         m.fineStep(1)
         assertFalse(m.flying)
-        assertEquals("one album from the covers", Math.round(at) + 1, m.target)
-        m.frame(t + frameMs)
+        assertEquals("the next album forward", Math.floor(at.toDouble()).toInt() + 1, m.target)
+        m.frame(10 * frameMs + frameMs)
         assertEquals("the covers wait at the thumb", at, m.pos, 0.05f)
+    }
+
+    @Test
+    fun theThumbAfterAFlyByMovesTheCoversOnlyItsWay() {
+        for (dir in intArrayOf(1, -1)) {
+            val m = CoverFlowMotion()
+            val at = flyingAt(m, 10)
+            m.fineStep(dir)
+            assertEquals(
+                "the next album of the turn",
+                (if (dir > 0) Math.floor(at.toDouble()) else Math.ceil(at.toDouble())).toInt() + dir, m.target,
+            )
+            var t = 10 * frameMs
+            for (progress in floatArrayOf(0.05f, 0.3f, 0.6f, 1f)) {
+                m.follow(progress)
+                var last = m.pos
+                repeat(30) {
+                    t += frameMs
+                    m.frame(t)
+                    assertTrue("never back ($dir)", (m.pos - last) * dir >= -1e-4f)
+                    last = m.pos
+                }
+                assertEquals(at + (m.target - at) * progress, m.pos, 1e-3f)
+            }
+        }
     }
 
     @Test
