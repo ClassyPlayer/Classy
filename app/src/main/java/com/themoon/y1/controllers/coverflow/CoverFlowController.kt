@@ -25,6 +25,8 @@ import com.themoon.y1.ThemeManager
 import com.themoon.y1.controllers.ScreenController
 import com.themoon.y1.managers.AlbumCoverManager
 import com.themoon.y1.models.SongItem
+import com.themoon.y1.navigation.FineRows
+import com.themoon.y1.navigation.FineWheel
 import com.themoon.y1.navigation.NavigationManager
 import com.themoon.y1.navigation.PadWheel
 import com.themoon.y1.navigation.RowFocus
@@ -646,6 +648,60 @@ class CoverFlowController(
 
     override fun wheelKind(): WheelKind = if (letterJump.isActive) WheelKind.LETTERS else WheelKind.VALUE
 
+    override fun fineWheel(): FineWheel = fine
+
+    /** Wheel Mode Fine clicks when the covers land on the album ([FineWheel.land]). */
+    private var clickOnLand = false
+
+    /** Wheel Mode Fine: the covers follow the thumb between two albums ([CoverFlowMotion.fineStep]). */
+    private val fine = object : FineWheel {
+        override fun fineStep(direction: Int, fast: Boolean): FineRows.Step {
+            if (cfViews == null || uniqueAlbumList.isEmpty()) return FineRows.Step.NONE
+            val now = SystemClock.uptimeMillis()
+            lastCoverFlowWheelTime = now
+            if (letterJump.onStep(direction, now, currentCoverFlowIndex, PadWheel.stepSpeed)) return FineRows.Step.NONE
+            clickOnLand = false
+            if (fast) motion.step(direction, now) else motion.fineStep(direction)
+            onTargetChanged()
+            requestCover(wrap(motion.target + direction * (visibleCoversCount / 2 + PREFETCH_AHEAD), uniqueAlbumList.size))
+            if (motion.isHeld) return FineRows.Step.HELD
+            clickFeedback()
+            return FineRows.Step.MOVED
+        }
+
+        override fun isHeld(): Boolean {
+            if (!motion.isHeld) return false
+            if (isOpen()) return true
+            motion.release()
+            return false
+        }
+
+        override fun follow(progress: Float) {
+            if (!motion.isHeld) return
+            motion.follow(progress)
+            requestFrame()
+        }
+
+        override fun aligned() {
+            motion.release()
+            requestFrame()
+            clickFeedback()
+        }
+
+        override fun land() {
+            if (!motion.isHeld) return
+            motion.release()
+            clickOnLand = true
+            requestFrame()
+        }
+
+        override fun drop() {
+            clickOnLand = false
+            motion.release()
+            requestFrame()
+        }
+    }
+
     override fun onWheelTouch(isTouching: Boolean, timeMs: Long) = letterJump.onTouch(isTouching, timeMs)
 
     private fun handleCoverFlowWheelInput(keyCode: Int, event: KeyEvent) {
@@ -711,6 +767,11 @@ class CoverFlowController(
     private fun onTargetChanged() {
         currentCoverFlowIndex = wrap(motion.target, uniqueAlbumList.size)
         showStatusTitleSoon()
+        requestFrame()
+    }
+
+    private fun requestFrame() {
+        if (cfViews == null) return
         if (!framePosted) {
             framePosted = true
             Choreographer.getInstance().postFrameCallback(motionFrame)
@@ -725,6 +786,10 @@ class CoverFlowController(
             framePosted = true
             Choreographer.getInstance().postFrameCallback(motionFrame)
             return
+        }
+        if (clickOnLand) {
+            clickOnLand = false
+            clickFeedback()
         }
         // At rest: back to album numbers in 0 until total (the cards keep their albums).
         val total = uniqueAlbumList.size
@@ -743,6 +808,7 @@ class CoverFlowController(
             framePosted = false
             Choreographer.getInstance().removeFrameCallback(motionFrame)
         }
+        clickOnLand = false
         motion.reset(motion.target)
     }
 

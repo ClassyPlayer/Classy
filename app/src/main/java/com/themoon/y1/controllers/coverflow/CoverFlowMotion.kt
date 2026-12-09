@@ -24,6 +24,10 @@ package com.themoon.y1.controllers.coverflow
  * Fly-by ([flyTo]): [CoverFlowFlyBy] gives the position for the time since the start; the texts fade out
  * ([textLevel]) and fade in again at the end. A wheel step during a fly-by moves its target one album, or changes to
  * the spring when the covers are near the target.
+ *
+ * Wheel Mode Fine ([fineStep]): the target moves at once, but the covers stay with the thumb: [follow] gives the way
+ * (0 to 1) from the album before to the target, and the spring eases [pos] there at [FOLLOW_RATE] (uneven wheel data
+ * does not stutter). With the thumb at rest nothing moves. [release] ends it: the spring lands on the target.
  */
 class CoverFlowMotion {
 
@@ -58,10 +62,19 @@ class CoverFlowMotion {
     private var flyStartPos = 0f
     private var flyStartMs = NO_TIME
     private var flyDurationMs = 0L
+    /** Wheel Mode Fine: the album that the thumb left, and where the covers follow the thumb to; null: no hold. */
+    private var holdFrom = 0
+    private var holdGoal: Float? = null
+
+    /** True while the covers follow the thumb (Wheel Mode Fine) and do not land by themselves. */
+    val isHeld: Boolean get() = holdGoal != null
+
+    /** Where the spring moves [pos] to. */
+    private val goal: Float get() = holdGoal ?: target.toFloat()
 
     /** True while [frame] must be called again. */
     val isMoving: Boolean
-        get() = flying || pos != target.toFloat() || velocity != 0f || textLevel < 1f
+        get() = flying || pos != goal || velocity != 0f || textLevel < 1f
 
     /** At rest at [album], texts shown. */
     fun reset(album: Int) {
@@ -75,10 +88,47 @@ class CoverFlowMotion {
         lastStepMs = NO_TIME
         lastDir = 0
         lastFrameMs = NO_TIME
+        holdGoal = null
+    }
+
+    /**
+     * Wheel Mode Fine: the target moves one album of [dir], and the covers wait for [follow] (they stay where the thumb
+     * is: at the album before, or back from the album the thumb turned away from). A fly-by stops where it is: the step
+     * is from the album nearest to the covers.
+     */
+    fun fineStep(dir: Int) {
+        if (flying) {
+            flying = false
+            velocity = 0f
+            target = Math.round(pos)
+            holdGoal = pos
+        }
+        val from = holdGoal ?: target.toFloat()
+        target += dir
+        holdFrom = target - dir
+        holdGoal = from
+        rate = FOLLOW_RATE
+        lastDir = dir
+        lastStepMs = NO_TIME
+    }
+
+    /** Wheel Mode Fine: the thumb is [progress] (0 to 1) of the way from the album before to the target. */
+    fun follow(progress: Float) {
+        if (holdGoal == null) return
+        holdGoal = holdFrom + (target - holdFrom) * progress.coerceIn(0f, 1f)
+    }
+
+    /** Ends the hold of [fineStep]: the covers land on the target (at [REST_RATE]). */
+    fun release() {
+        if (holdGoal == null) return
+        holdGoal = null
+        startRun()
+        limitVelocity()
     }
 
     /** One wheel step of [dir] (-1 or 1) at [timeMs] (the key event time). */
     fun step(dir: Int, timeMs: Long) {
+        holdGoal = null
         val gap = if (lastStepMs == NO_TIME) Long.MAX_VALUE else timeMs - lastStepMs
         val reversed = lastDir != 0 && dir != lastDir
         val atRest = !flying && pos == target.toFloat() && velocity == 0f
@@ -114,6 +164,7 @@ class CoverFlowMotion {
      * (it continues from where the covers are).
      */
     fun flyTo(to: Int) {
+        holdGoal = null
         flying = true
         flyStartPos = pos
         target = to
@@ -142,13 +193,15 @@ class CoverFlowMotion {
                 // For a wheel step that takes over (limitVelocity removes the jump of the skipped albums).
                 if (dt > 0L) velocity = (pos - old) * 1000f / dt
             }
-        } else if (pos != target.toFloat() || velocity != 0f) {
-            if (lastStepMs == NO_TIME || nowMs - lastStepMs > LAND_GAPS * gapMs ||
+        } else if (pos != goal || velocity != 0f) {
+            val g = goal
+            if (holdGoal != null) rate = FOLLOW_RATE
+            else if (lastStepMs == NO_TIME || nowMs - lastStepMs > LAND_GAPS * gapMs ||
                 Math.abs(target - pos) > CATCH_UP_DISTANCE
             ) rate = REST_RATE
-            spring(dt / 1000f)
-            if (Math.abs(target - pos) < REST_DISTANCE && Math.abs(velocity) < REST_SPEED) {
-                pos = target.toFloat()
+            spring(dt / 1000f, g)
+            if (Math.abs(g - pos) < REST_DISTANCE && Math.abs(velocity) < REST_SPEED) {
+                pos = g
                 velocity = 0f
             }
         }
@@ -165,6 +218,8 @@ class CoverFlowMotion {
         pos += albums
         target += albums
         flyStartPos += albums
+        holdFrom += albums
+        holdGoal = holdGoal?.plus(albums)
     }
 
     private fun startRun() {
@@ -180,12 +235,12 @@ class CoverFlowMotion {
     }
 
     /** The exact critically damped spring for [t] seconds (the same for each frame rate). */
-    private fun spring(t: Float) {
+    private fun spring(t: Float, to: Float) {
         val w = rate
-        val e = pos - target
+        val e = pos - to
         val c = velocity + w * e
         val decay = Math.exp((-w * t).toDouble()).toFloat()
-        pos = target + (e + c * t) * decay
+        pos = to + (e + c * t) * decay
         velocity = (velocity - w * c * t) * decay
     }
 
@@ -195,6 +250,9 @@ class CoverFlowMotion {
          * about 5.3 / [REST_RATE] s to land (36: ~150 ms); 90 % of the move takes 2.3 / [REST_RATE] s.
          */
         const val REST_RATE = 36f
+
+        /** Spring rate (1/s) while the covers follow the thumb (Wheel Mode Fine): 90 % of a move in ~60 ms. */
+        const val FOLLOW_RATE = 40f
 
         /**
          * In a run of steps, the rate is [GLIDE] / (time between the steps, s). The covers then glide about

@@ -22,7 +22,7 @@ import kotlin.math.abs
 /**
  * The wheel from its touch pads (the controller's test mode, /proc/tpd_testAdcCh, as the games use it) instead of
  * its step keys. Settings → Click Wheel → Wheel Mode: Classic (the step keys), Smooth (the default), Quick or Fine
- * (with the angle only: [FineRows]); the rows a
+ * (with the angle only: [FineRows]; Cover Flow too, through [FineWheel]); the rows a
  * turn come from [WheelPads.geometry]: Y2 9, 10 and 15 (15 pads), Y1 8, 8 and 16 (8 pads). On the Y1 the file comes
  * from the Classy ROM (a kernel module and the Classy wheel firmware); there the controller keeps its step keys in the
  * test mode, and [filterKey] drops them while the thumb is on the pads. A turn moves the same rows in all menus and lists, with no speed-up: the letter
@@ -162,7 +162,9 @@ object PadWheel {
         val a = activity ?: return@Runnable
         val n = touchNo
         val screen = a.getActiveScreenController()
-        followsThumb = mode(a) == FINE_MODE && (screen?.wheelKind() ?: WheelKind.LIST) == WheelKind.LIST
+        val kind = screen?.wheelKind() ?: WheelKind.LIST
+        followsThumb = mode(a) == FINE_MODE &&
+            (kind == WheelKind.LIST || (kind == WheelKind.VALUE && screen?.fineWheel() != null))
         seenTouchNo = n
         screen?.onWheelTouch(true, touchEventMs)
     }
@@ -173,7 +175,7 @@ object PadWheel {
     private var liftTouch = 0
     private val lift = Runnable {
         // A later touch can have moved before this lift runs: its row stays
-        if (rowsTouch <= liftTouch) fine.settle()
+        if (rowsTouch <= liftTouch) settleFine()
         activity?.getActiveScreenController()?.onWheelTouch(false, liftEventMs)
     }
 
@@ -223,6 +225,47 @@ object PadWheel {
             ListGlide.fine?.land { activity?.clickFeedback() }
         }
     })
+
+    /** The screen that is not a list whose steps [screenFine] counts (Cover Flow), or null. */
+    private var fineWheel: FineWheel? = null
+
+    /** Wheel Mode Fine on a [FineWheel] screen: as [fine] for a list. */
+    private val screenFine = FineRows(object : FineRows.Target {
+        override fun step(direction: Int): FineRows.Step {
+            val w = fineWheel ?: return FineRows.Step.NONE
+            val a = activity ?: return FineRows.Step.NONE
+            fineJumps = abs(moveSpeed) >= if (fineJumps) FINE_SLIDE_TURNS else FINE_JUMP_TURNS
+            keepScreenOn(a, SystemClock.uptimeMillis())
+            // The letter jump reads the wheel speed of the step ([stepSpeed])
+            sending = true
+            sendingMayWrap = false
+            return try {
+                w.fineStep(direction, fineJumps)
+            } finally {
+                sending = false
+            }
+        }
+
+        override fun isHeld(): Boolean = fineWheel?.isHeld() == true
+
+        override fun follow(progress: Float) {
+            fineWheel?.follow(progress)
+        }
+
+        override fun aligned() {
+            fineWheel?.aligned()
+        }
+
+        override fun land() {
+            fineWheel?.land()
+        }
+    })
+
+    /** The thumb lifted, or a button: a list or screen between two steps snaps to the nearer one. */
+    private fun settleFine() {
+        fine.settle()
+        screenFine.settle()
+    }
 
     /** True while a Fine step moves the focus: its click comes when the highlight is aligned with the row. */
     val holdsClick: Boolean get() = ListGlide.fineStep && ListGlide.fine != null
@@ -309,6 +352,9 @@ object PadWheel {
         ListGlide.fine?.land {}
         ListGlide.fine = null // no reference to a list that may be gone
         fine.reset()
+        fineWheel?.drop()
+        fineWheel = null
+        screenFine.reset()
     }
 
     private fun arm() {
@@ -397,7 +443,7 @@ object PadWheel {
         }
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
             // A push between two rows acts on the nearer one
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) fine.settle()
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) settleFine()
             return false
         }
         // A ring button (not the centre): its press touched the pads; no moves until just after its release
@@ -539,7 +585,7 @@ object PadWheel {
     private fun dropMoves() {
         synchronized(moveLock) { queuedPositions = 0 }
         rows.reset()
-        fine.settle()
+        settleFine()
     }
 
     private fun onMove(positions: Int, touch: Int) {
@@ -548,7 +594,7 @@ object PadWheel {
         val kind = a.getActiveScreenController()?.wheelKind() ?: WheelKind.LIST
         if (touch != rowsTouch) {
             rows.reset()
-            fine.settle()
+            settleFine()
             fineJumps = false // a new touch jumps only from the full speed again
             rowsTouch = touch
             touchRows = 0
@@ -565,6 +611,17 @@ object PadWheel {
         if (kind == WheelKind.LIST && mode == FINE_MODE) {
             fine.move(positions.coerceIn(-MAX_BATCH_ROWS * k, MAX_BATCH_ROWS * k), k)
             return
+        }
+        if (kind == WheelKind.VALUE && mode == FINE_MODE) {
+            val w = a.getActiveScreenController()?.fineWheel()
+            if (w != null) {
+                if (w !== fineWheel) {
+                    dropFine()
+                    fineWheel = w
+                }
+                screenFine.move(positions.coerceIn(-MAX_BATCH_ROWS * k, MAX_BATCH_ROWS * k), k)
+                return
+            }
         }
         val n = rows.add(positions, k).coerceIn(-MAX_BATCH_ROWS, MAX_BATCH_ROWS)
         val delta = Integer.signum(n)
