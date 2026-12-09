@@ -106,8 +106,10 @@ class SettingsController(
     private val rows = SettingRows(prefs, localize) { refresh() }
 
     // The two kinds of the Wheel Mode row (in the groups below)
-    private val wheelModes = rows.cycle("Wheel Mode", Prefs.WHEEL_MODE, PadWheel.MODE_LABELS,
-        { if (it in PadWheel.MODE_LABELS.indices) it else PadWheel.DEFAULT_MODE })
+    private val wheelModes by lazy {
+        val labels = PadWheel.modeLabels()
+        rows.cycle("Wheel Mode", Prefs.WHEEL_MODE, labels, { if (it in labels.indices) it else PadWheel.DEFAULT_MODE })
+    }
     private val wheelFirmware = rows.action("Wheel Mode", value = { localize("Classic") }, opens = false) {
         Notice.show(activity, localize("For Smooth and Quick, install the new firmware with Innioasis Updater CE (innioasis.app)."))
     }
@@ -244,7 +246,8 @@ class SettingsController(
             SettingRow("Wheel Mode", visible = { PadWheel.isSupported() || PadWheel.needsFirmware() }) {
                 if (PadWheel.needsFirmware()) wheelFirmware.make() else wheelModes.make()
             },
-            toggle("Wheel Loop Scroll", Prefs.LOOP_SCROLL),
+            // Grey in Wheel Mode Fine: its lists stop at their ends
+            toggle("Wheel Loop Scroll", Prefs.LOOP_SCROLL, enabled = { !PadWheel.isFine(prefs) }),
             // A wheel step glides the highlight and the rows (ListGlide)
             toggle("List Glide", Prefs.LIST_GLIDE),
             // The iPod letter jump: a fast wheel turn in an A–Z list or Cover Flow goes letter by letter (LetterJump)

@@ -322,6 +322,8 @@ class ListScreen(
     }
 
     private fun build(spec: ListSpec) {
+        ListGlide.cancelHeld(rows)
+        list?.let { ListGlide.cancelHeld(it) }
         this.spec = spec
         longIndex = -1
         val newPane = spec.pane

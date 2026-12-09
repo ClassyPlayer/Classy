@@ -35,20 +35,27 @@ object RowFocus {
         return LetterJump.sensitivity(Prefs.LETTER_JUMP.get(prefs), Prefs.LETTER_JUMP_SENSITIVITY.get(prefs))
     }
 
+    /** Set when [next] finds no row to go to (the list end). Wheel Mode Fine clears it before its step. */
+    var atEnd = false
+
     fun isSelectable(row: View?): Boolean = row != null && row.visibility == View.VISIBLE && row.isFocusable
 
     /** The row after one step from [current] (-1 = no row) in the direction of [delta], or null to stay. */
     fun next(count: Int, current: Int, delta: Int, loop: Boolean, selectable: (Int) -> Boolean): Int? {
-        if (current !in 0 until count) return (0 until count).firstOrNull(selectable)
+        if (current !in 0 until count) return (0 until count).firstOrNull(selectable).also { if (it == null) atEnd = true }
         val direction = if (delta < 0) -1 else 1
         for (n in 1 until count) {
             var i = current + direction * n
             if (i !in 0 until count) {
-                if (!loop) return null
+                if (!loop) {
+                    atEnd = true
+                    return null
+                }
                 i = i.mod(count)
             }
             if (selectable(i)) return i
         }
+        atEnd = true
         return null
     }
 
