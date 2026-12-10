@@ -285,6 +285,7 @@ class AudioPlayerManager private constructor() {
         val queue = main.currentPlaylist
         val playing = queue.getOrNull(main.currentIndex) ?: return
         if (queue.size < 2 || StoragePaths.isUnderAudiobooks(playing.absolutePath)) return
+        val stampBefore = queueStamp(queue, main.originalPlaylist)
 
         if (isShuffle) {
             // ExoPlayer keeps only the playing track: the next ones come from our shuffled queue
@@ -301,6 +302,9 @@ class AudioPlayerManager private constructor() {
             main.currentIndex = index
             if (!isGaplessQueueActive && shouldUseGaplessQueue(queue)) enterGaplessQueue(index)
         }
+        // A queue that the restore loaded without some of its files is still that queue in another order: the
+        // queue files keep the full one
+        incompleteQueueStamp = incompleteAfterReorder(incompleteQueueStamp, stampBefore, queueStamp(queue, main.originalPlaylist))
 
         setRepeatMode(Prefs.REPEAT_MODE.get(main.prefs))
         scheduleCoverPrefetch()
@@ -2510,6 +2514,13 @@ class AudioPlayerManager private constructor() {
          */
         internal fun shouldWriteQueue(stamp: List<Int>, saved: List<Int>?, incomplete: List<Int>?): Boolean =
             stamp != saved && stamp != incomplete
+
+        /**
+         * The [incomplete] stamp after Shuffle reordered the queue from [before] to [after]: an incomplete queue
+         * stays incomplete in its new order, so it is not written and the card's return still reloads it.
+         */
+        internal fun incompleteAfterReorder(incomplete: List<Int>?, before: List<Int>, after: List<Int>): List<Int>? =
+            if (incomplete != null && incomplete == before) after else incomplete
 
         /**
          * ExoPlayer's repeat mode for the Repeat setting [pref] (0 Off, 1 One, 2 All). [gapless]: ExoPlayer holds the
