@@ -658,17 +658,23 @@ class CoverFlowController(
         if (cfViews == null || uniqueAlbumList.isEmpty()) return FineRows.Step.NONE
         val now = SystemClock.uptimeMillis()
         lastCoverFlowWheelTime = now
+        clickOnLand = false
+        // The thumb went back to the album it left: the target goes back first, so a letter jump that starts on this
+        // step counts from that album, and the covers land there
+        val back = motion.heldDir == -direction
+        if (back) {
+            motion.fineStep(direction)
+            onTargetChanged()
+        }
         if (letterJump.onStep(direction, now, currentCoverFlowIndex, PadWheel.stepSpeed)) {
-            // The letter jump has the wheel now: the covers do not wait between two albums. They land on the target,
-            // the album that the letter jump and the title count from.
+            // The letter jump has the wheel now: the covers do not wait between two albums
             if (motion.isHeld) {
-                clickOnLand = false
                 motion.release()
                 requestFrame()
             }
             return FineRows.Step.NONE
         }
-        clickOnLand = false
+        if (back) return FineRows.Step.HELD
         if (fast) motion.step(direction, now) else motion.fineStep(direction)
         onTargetChanged()
         requestCover(wrap(motion.target + direction * (visibleCoversCount / 2 + PREFETCH_AHEAD), uniqueAlbumList.size))

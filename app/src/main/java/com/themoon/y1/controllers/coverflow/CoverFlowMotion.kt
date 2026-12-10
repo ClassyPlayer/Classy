@@ -69,6 +69,9 @@ class CoverFlowMotion {
     /** True while the covers follow the thumb (Wheel Mode Fine) and do not land by themselves. */
     val isHeld: Boolean get() = holdGoal != null
 
+    /** The direction (-1 or 1) of the [fineStep] that the covers wait in; 0 with no hold. */
+    val heldDir: Int get() = if (holdGoal != null) lastDir else 0
+
     /** Where the spring moves [pos] to. */
     private val goal: Float get() = holdGoal ?: target.toFloat()
 

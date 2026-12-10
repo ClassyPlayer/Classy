@@ -91,6 +91,37 @@ class CoverFlowMotionFineTest {
     }
 
     @Test
+    fun heldDirIsTheWayOfTheStepThatWaits() {
+        val m = CoverFlowMotion()
+        m.reset(10)
+        assertEquals(0, m.heldDir)
+        m.fineStep(1)
+        assertEquals(1, m.heldDir)
+        m.follow(0.2f)
+        m.fineStep(-1)
+        assertEquals("back at the album it left", 10, m.target)
+        assertEquals(-1, m.heldDir)
+        m.release()
+        assertEquals(0, m.heldDir)
+        m.fineStep(-1)
+        m.step(-1, 0L)
+        assertEquals("a whole step ends the hold", 0, m.heldDir)
+    }
+
+    @Test
+    fun aReleaseAfterTheWayBackLandsOnTheAlbumTheThumbLeft() {
+        val m = CoverFlowMotion()
+        m.reset(10)
+        m.fineStep(1)
+        m.follow(0.4f)
+        val t = run(m, 0L, 1000L)
+        m.fineStep(-1)
+        m.release()
+        run(m, t, t + 2000L)
+        assertEquals(10f, m.pos, 0f)
+    }
+
+    @Test
     fun theNextAlbumStartsWhereTheLastOneEnded() {
         val m = CoverFlowMotion()
         m.reset(10)
