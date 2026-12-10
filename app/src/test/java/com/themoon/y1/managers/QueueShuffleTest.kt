@@ -71,4 +71,16 @@ class QueueShuffleTest {
     fun indexInMissingEntry() {
         assertEquals(-1, QueueShuffle.indexIn(album, "other.mp3"))
     }
+
+    @Test
+    fun shuffleOffRestoresTheOriginalOrder() {
+        val original = listOf("a", "b", "c")
+        val shuffled = listOf("b", "a", "c")
+
+        assertEquals(original, QueueShuffle.restoredOrder(false, shuffled, original, "b"))
+        // Shuffle on keeps the saved order
+        assertSame(shuffled, QueueShuffle.restoredOrder(true, shuffled, original, "b"))
+        // The original order without the playing entry (an older save): the saved queue
+        assertSame(shuffled, QueueShuffle.restoredOrder(false, shuffled, listOf("a", "c"), "b"))
+    }
 }

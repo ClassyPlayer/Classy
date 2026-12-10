@@ -2256,6 +2256,15 @@ class AudioPlayerManager private constructor() {
                 }
             }
 
+            val order = QueueShuffle.restoredOrder(Prefs.SHUFFLE.get(main.prefs), restoredPlaylist, restoredOriginal, targetFile)
+            if (order !== restoredPlaylist) {
+                // Not the queue in the files: the next save writes it
+                asInFiles = false
+                val original = ArrayList(order)
+                restoredPlaylist.clear()
+                restoredPlaylist.addAll(original)
+            }
+
             var savedIndex = main.prefs.getInt("last_played_song_index", 0)
             if (savedIndex !in restoredPlaylist.indices || restoredPlaylist[savedIndex].absolutePath != targetFile.absolutePath) {
                 savedIndex = restoredPlaylist.indexOfFirst { it.absolutePath == targetFile.absolutePath }

@@ -30,4 +30,12 @@ object QueueShuffle {
         for (i in original.indices) if (original[i] === current) return i
         return original.indexOf(current)
     }
+
+    /**
+     * The queue to restore: with Shuffle off, the [original] order when it holds the [playing] entry, also when the
+     * saved [queue] is shuffled (Shuffle went off while the card was out, or an older build did not reorder the
+     * queue); otherwise the saved [queue].
+     */
+    fun <T> restoredOrder(shuffle: Boolean, queue: List<T>, original: List<T>, playing: T): List<T> =
+        if (!shuffle && original != queue && playing in original) original else queue
 }
