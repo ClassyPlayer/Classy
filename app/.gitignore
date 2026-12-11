@@ -1,1 +1,2 @@
-/build
+# Build output of the app module
+/build/

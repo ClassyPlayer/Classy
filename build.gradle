@@ -1,5 +1,6 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
-plugins {
-    alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.android) apply false
-}
+// Root build file of Classy. The plugins are declared here once (versions in gradle/libs.versions.toml)
+// and applied in the app module.
+plugins { // not applied to the root project
+    alias libs.plugins.android.application apply false
+    alias libs.plugins.kotlin.android apply false
+} // plugins

@@ -314,7 +314,7 @@ class PlaylistController(
     fun showRemoveFromPlaylistDialog(m3uFile: File, audioFile: File, occurrence: Int = 0) {
         ActionScreens.open(ActionScreens.Spec(
             localize("Remove from Playlist"),
-            listOf(audioFile.nameWithoutExtension, localize("Do you want to remove this track from the playlist?")),
+            listOf(audioFile.nameWithoutExtension, localize("Remove this song from the playlist?")),
             listOf(ActionScreens.Action(localize("Remove")) {
                 when (removeSongFromM3uFile(m3uFile, audioFile, occurrence)) {
                     RemoveResult.REMOVED -> Notice.show(activity, localize("Track removed."))
@@ -375,7 +375,7 @@ class PlaylistController(
                 val toAdd = songsToAdd(targetM3u, songFiles)
                 when {
                     toAdd.isEmpty() -> Notice.show(activity, localize("Already in Playlist"))
-                    writeSongsToM3uFile(targetM3u, toAdd, true) -> Notice.show(activity, localize("Added to playlist successfully!"))
+                    writeSongsToM3uFile(targetM3u, toAdd, true) -> Notice.show(activity, localize("Added to the playlist."))
                     else -> Notice.error(activity, localize("Failed to save."))
                 }
             }

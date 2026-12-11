@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classy Last.fm Settings</title>
+<style>
+body { font-family: 'Roboto', 'Segoe UI', sans-serif; background: #1E1E24; color: #E0E0E0; padding: 20px; max-width: 480px; margin: 0 auto; }
+a { color: #B39DDB; }
+input { width: 100%; box-sizing: border-box; font-size: 15px; padding: 12px; margin: 6px 0; border-radius: 12px; border: none; background: #2A2A35; color: #E0E0E0; outline: none; }
+button { width: 100%; font-size: 15px; padding: 12px; margin: 6px 0; border-radius: 20px; border: none; background: #B39DDB; color: #121212; font-weight: 600; cursor: pointer; }
+button:hover { background: #9575CD; }
+button.danger { background: #424250; color: #E57373; }
+.box { background: #252530; padding: 20px; border-radius: 16px; margin: 15px 0; }
+#msg { margin-top: 10px; font-weight: 600; }
+</style>
+</head>
+<body>
+<h2>🎧 Last.fm Scrobbling</h2>
+<p><a href="/">&larr; Back to File Manager</a></p>
+<div class="box" id="statusBox">Loading...</div>
+<div class="box" id="loginBox" style="display:none;">
+  <input id="u" type="text" placeholder="Last.fm username" autocapitalize="off" autocorrect="off">
+  <input id="p" type="password" placeholder="Last.fm password">
+  <button onclick="doLogin()">Log In</button>
+  <div id="msg"></div>
+</div>
+<script>
+function refreshStatus() {
+  fetch('/api/lastfm/status').then(r => r.json()).then(s => {
+    let box = document.getElementById('statusBox');
+    if (s.loggedIn) {
+      box.innerHTML = `<p>Logged in as <b id='lastfmUsername'></b></p>` +
+        `<button onclick='setEnabled(${!s.enabled})'>Turn scrobbling ${s.enabled ? 'off' : 'on'}</button>` +
+        `<p>Scrobbling is <b>${s.enabled ? 'on' : 'off'}</b></p>` +
+        `<button class='danger' onclick='doLogout()'>Log Out</button>`;
+      document.getElementById('lastfmUsername').textContent = '@' + s.username;
+      document.getElementById('loginBox').style.display = 'none';
+    } else {
+      box.innerHTML = '<p>Not logged in to Last.fm.</p>';
+      document.getElementById('loginBox').style.display = 'block';
+    }
+  });
+}
+function doLogin() {
+  let u = document.getElementById('u').value.trim();
+  let p = document.getElementById('p').value;
+  let msg = document.getElementById('msg');
+  if (!u || !p) { msg.style.color = '#E57373'; msg.innerText = 'Please fill in both fields.'; return; }
+  msg.style.color = '#B39DDB'; msg.innerText = 'Logging in...';
+  fetch('/api/lastfm/login', {method: 'POST', body: 'username=' + encodeURIComponent(u) + '&password=' + encodeURIComponent(p)})
+    .then(r => r.json()).then(res => {
+      if (res.success) { msg.style.color = '#81C784'; msg.innerText = '✅ Logged in as @' + res.message; refreshStatus(); }
+      else { msg.style.color = '#E57373'; msg.innerText = '❌ ' + res.message; }
+    });
+}
+function doLogout() { fetch('/api/lastfm/logout', {method: 'POST'}).then(refreshStatus); }
+function setEnabled(v) { fetch('/api/lastfm/enabled?value=' + v, {method: 'POST'}).then(refreshStatus); }
+refreshStatus();
+</script>
+</body>
+</html>

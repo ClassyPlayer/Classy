@@ -784,7 +784,7 @@ internal fun MainActivity.handleMainMenuAction(action: String) {
         }
         "OPEN_PLAYER" -> {
             if (currentPlaylist.isEmpty()) {
-                Notice.show(this@handleMainMenuAction, t("No music is currently playing."))
+                Notice.show(this@handleMainMenuAction, t("Nothing is playing."))
             } else {
                 changeScreen(MainActivity.STATE_PLAYER)
             }

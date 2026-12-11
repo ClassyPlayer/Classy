@@ -296,7 +296,7 @@ class FmRadioController(
                     if (isRadioScanning) {
                         updateLoadingProgress(
                             p,
-                            String.format(Locale.US, localize("Scanning FM Frequencies...\nSearching around %.1f MHz"), f)
+                            String.format(Locale.US, localize("Looking for stations...\nNow at %.1f MHz"), f)
                         )
                     }
                 }
@@ -552,7 +552,7 @@ class FmRadioController(
             onHold = {
                 ActionScreens.open(confirmScreen(
                     localize("Delete Channel"),
-                    String.format(Locale.US, localize("Remove %.1f MHz from saved channels?"), freq),
+                    String.format(Locale.US, localize("Delete the saved channel %.1f MHz?"), freq),
                     localize("Delete")
                 ) {
                     savedRadioStations.remove(freq)

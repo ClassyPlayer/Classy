@@ -8,9 +8,9 @@ import java.io.File
 import java.net.Socket
 import java.nio.file.Files
 
-class Y1WebServerTest {
+class UploadServerTest {
 
-    private fun request(server: Y1WebServer, request: String): String {
+    private fun request(server: UploadServer, request: String): String {
         Socket("127.0.0.1", server.getListeningPort()).use { socket ->
             socket.soTimeout = 3000
             socket.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
@@ -25,8 +25,9 @@ class Y1WebServerTest {
         }
     }
 
-    private fun startServer(roots: WebRoots): Y1WebServer {
-        val server = Y1WebServer(null, roots, 0)
+    private fun startServer(roots: WebRoots): UploadServer {
+        // Gradle runs unit tests in the module folder (app/), so the page comes from the sources
+        val server = UploadServer(null, roots, 0) { name -> File("src/main/assets/web/$name").takeIf { it.isFile }?.readBytes() }
         server.start()
         val deadline = System.currentTimeMillis() + 3000
         while (server.getListeningPort() <= 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
@@ -34,7 +35,7 @@ class Y1WebServerTest {
         return server
     }
 
-    private fun stopServer(server: Y1WebServer) {
+    private fun stopServer(server: UploadServer) {
         server.stopServer()
         server.join(3000)
         assertFalse(server.isAlive)
@@ -135,9 +136,12 @@ class Y1WebServerTest {
             assertTrue(ok(request(server, "POST /api/upload?dir=Music&name=song.aiff HTTP/1.1\r\nContent-Length: 4\r\n\r\nFORM")))
             assertTrue(request(server, "GET /api/file?path=Music%2Fsong.aiff HTTP/1.1\r\n\r\n").contains("Content-Type: audio/aiff\r\n"))
             // Chrome and Firefox cannot play AIFF in the page: there the row keeps only its Download button
-            val page = body(request(server, "GET / HTTP/1.1\r\n\r\n"))
-            assertTrue(page.contains("const canPlayAiff = !!document.createElement('audio').canPlayType('audio/aiff');"))
-            assertTrue(page.contains("(canPlayAiff && ['aif','aiff','aifc'].includes(ext))) row.onclick=()=>playAudio(path,f.name);"))
+            assertTrue(body(request(server, "GET / HTTP/1.1\r\n\r\n")).contains("<script src=\"app.js\"></script>"))
+            val script = request(server, "GET /app.js HTTP/1.1\r\n\r\n")
+            assertTrue(script.contains("Content-Type: application/javascript; charset=UTF-8\r\n"))
+            assertTrue(script.contains("const canPlayAiff = !!document.createElement('audio').canPlayType('audio/aiff');"))
+            assertTrue(script.contains("return AUDIO_EXT.includes(ext) || (canPlayAiff && AIFF_EXT.includes(ext));"))
+            assertTrue(script.contains("li.addEventListener('click', () => playAudio(path, name));"))
         } finally {
             stopServer(server)
             internal.deleteRecursively()

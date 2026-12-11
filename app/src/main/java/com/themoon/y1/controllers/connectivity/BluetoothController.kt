@@ -436,16 +436,16 @@ class BluetoothController(
             }
 
             if (connectMethod == null) {
-                Notice.error(activity, localize("Audio connection error: connect method not found"))
+                Notice.error(activity, localize("This player cannot connect Bluetooth audio."))
                 return
             }
 
             connectMethod.isAccessible = true
             val result = connectMethod.invoke(a2dp, targetDevice) as? Boolean ?: false
             if (!result) {
-                Notice.error(activity, localize("Audio connection rejected by system."))
+                Notice.error(activity, localize("Android refused the audio connection."))
             } else {
-                Notice.show(activity, localize("Audio connection initiated."))
+                Notice.show(activity, localize("Audio connection started."))
             }
         } catch (e: Exception) {
             e.printStackTrace()
