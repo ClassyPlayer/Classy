@@ -307,7 +307,7 @@ class SettingsController(
             action("Clear Album Art & Info") {
                 ActionScreens.open(confirmScreen(
                     localize("Clear Album Art & Info"),
-                    localize("Delete all downloaded album covers and saved track information (Title/Artist)?"),
+                    localize("Delete every downloaded cover and the saved song details (title and artist)?"),
                     localize("Clear")
                 ) { onClearCacheConfirmed() })
             },
@@ -551,7 +551,7 @@ class SettingsController(
                 PowerMenu.run(activity, action) {
                     Notice.error(
                         activity,
-                        localize("System security prevents powering off directly from the app.")
+                        localize("Android does not let the app turn the player off.")
                     )
                 }
             }
@@ -881,7 +881,7 @@ class SettingsController(
     private fun confirmPower(action: PowerMenu.Action, question: String) {
         ActionScreens.open(confirmScreen(localize(action.label), localize(question), localize(action.label)) {
             PowerMenu.run(activity, action) {
-                Notice.error(activity, localize("System security prevents powering off directly from the app."))
+                Notice.error(activity, localize("Android does not let the app turn the player off."))
             }
         })
     }
@@ -975,7 +975,7 @@ class SettingsController(
             })
         }, reorder = { ids ->
             menu.saveOrder(prefs, ids)
-            Notice.show(activity, localize("Menu order saved!"))
+            Notice.show(activity, localize("Menu order saved."))
         })
 
     /**

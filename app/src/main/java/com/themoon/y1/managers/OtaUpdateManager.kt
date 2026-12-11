@@ -300,7 +300,7 @@ class OtaUpdateManager(
         // No row selected at the start (before, OK had the focus): one centre push does not download again
         ActionScreens.open(ActionScreens.Spec(
             localize("Up to Date"),
-            listOf(curVerStr, localize("You are using the latest version.")),
+            listOf(curVerStr, localize("This is the latest version.")),
             listOf(ActionScreens.Action(localize("Reinstall")) { downloadAndInstallApk(apkUrl) }),
             selectAction = false
         ))
@@ -317,7 +317,7 @@ class OtaUpdateManager(
             listOf(curVerStr, localize("This version is newer than the latest stable version."),
                 localize("Check again when the next stable version is out."))
         } else {
-            listOf(curVerStr, localize("You are using the latest version."))
+            listOf(curVerStr, localize("This is the latest version."))
         }
         ActionScreens.open(ActionScreens.Spec(localize("Up to Date"), info))
     }
@@ -482,7 +482,7 @@ class OtaUpdateManager(
                     if (!cancelled.get()) {
                         Notice.error(
                             activity,
-                            localize("Download failed. Check your internet connection.")
+                            localize("The download did not finish. Check the Wi-Fi connection.")
                         )
                     }
                 }

@@ -202,7 +202,7 @@ class AudioEffectManager private constructor() {
         }
         editor.commit()
 
-        Notice.show(main, "Profile Deleted Completely.")
+        Notice.show(main, "Profile deleted.")
     }
 
     /**

@@ -201,7 +201,7 @@ object SleepTimer {
             Log.w(TAG, "End: power off")
             PowerMenu.run(c, PowerMenu.Action.POWER_OFF) {
                 release()
-                MainActivity.instance?.let { Notice.error(it, it.t("System security prevents powering off directly from the app.")) }
+                MainActivity.instance?.let { Notice.error(it, it.t("Android does not let the app turn the player off.")) }
             }
         } else {
             Log.w(TAG, "End: pause, screen off")

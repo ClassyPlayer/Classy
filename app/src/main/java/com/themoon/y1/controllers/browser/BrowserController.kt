@@ -602,7 +602,7 @@ class BrowserController(
         // Hold a song: remove it from My Favorites
         val adapter = SongListAdapter(targetSongs, onHold = { song, _ -> MainActivity.instance?.showRemoveFromFavoritesDialog(song.file) })
         screen.show(ListSpec(localize("My Favorites"), adapter = adapter,
-            empty = localize("No favorites added yet."), letters = true))
+            empty = localize("My Favorites is empty."), letters = true))
 
         // The song that plays, if it is a favorite
         val curPlaylist = main?.currentPlaylist
@@ -640,9 +640,9 @@ class BrowserController(
 
         if (files == null || files.isEmpty()) {
             val emptyMsg = if (files == null) {
-                "⚠️ ${localize("USB Disconnect Required (Tap to go back)")}"
+                "⚠️ ${localize("Disconnect USB first (select to go back)")}"
             } else {
-                "📂 ${localize("Empty Folder (Tap to go back)")}"
+                "📂 ${localize("Empty folder (select to go back)")}"
             }
             rows += RowSpec(emptyMsg, color = 0xFFFF5555.toInt(), onClick = {
                 // Back when a folder list is under this one or no folder is above it; else one level up in place of this list
@@ -708,7 +708,7 @@ class BrowserController(
                     activity.runOnUiThread {
                         MainActivity.instance?.dismissLoadingOverlay()
                         if (allAudio.isEmpty()) {
-                            Notice.show(activity, localize("No audio files found in subfolders."))
+                            Notice.show(activity, localize("No audio in the subfolders."))
                         } else {
                             AudioPlayerManager.getInstance().playTrackList(allAudio, 0)
                             onNavigateToScreen(ScreenState.Player)

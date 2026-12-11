@@ -55,7 +55,7 @@ class KeyboardTargetsTest {
         assertEquals("Enter search term...", KeyboardTargets.hint(t, localize))
         assertEquals("Search", KeyboardTargets.actionLabel(t, localize))
         assertEquals(KeyboardSubmit.Accepted("abba"), KeyboardTargets.submit(t, "  abba "))
-        assertEquals(KeyboardSubmit.Rejected("Please enter a keyword."), KeyboardTargets.submit(t, "   "))
+        assertEquals(KeyboardSubmit.Rejected("Type a word to search for."), KeyboardTargets.submit(t, "   "))
     }
 
     @Test
@@ -82,7 +82,7 @@ class KeyboardTargetsTest {
     @Test
     fun hints() {
         assertEquals("Enter Password...", KeyboardTargets.hint(KeyboardTarget.WifiPassword("Home"), localize))
-        assertEquals("Open Network (Direct Connect)", KeyboardTargets.hint(KeyboardTarget.WifiPassword("Cafe", isOpen = true), localize))
+        assertEquals("Open network (no password)", KeyboardTargets.hint(KeyboardTarget.WifiPassword("Cafe", isOpen = true), localize))
         assertEquals("Enter keyword...", KeyboardTargets.hint(KeyboardTarget.PodcastSearch, localize))
         assertEquals("Enter Last.fm username...", KeyboardTargets.hint(KeyboardTarget.LastFmUsername, localize))
         assertEquals("Enter Last.fm password...", KeyboardTargets.hint(KeyboardTarget.LastFmPassword("ann"), localize))
