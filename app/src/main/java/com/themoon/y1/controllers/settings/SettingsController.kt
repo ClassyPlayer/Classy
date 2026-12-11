@@ -857,13 +857,15 @@ class SettingsController(
             text = "Classy\n\n" +
                 "A classic click wheel launcher and media player for Innioasis Y1 and Y2 devices, " +
                 "originally based on JJ Launcher (github.com/ismileblue/y1_launcher) and InniClassic (github.com/FabianZettl/inniclassic).\n\n" +
+                localize("Classy is free software under the GNU General Public License, version 3 or later, and comes with no warranty.") + "\n\n" +
                 "This software is an independent open-source project and is not affiliated with or endorsed by Apple Inc.\n\n" +
                 "Open source components used:\n" +
                 "- ExoPlayer (Apache License 2.0)\n" +
+                "- FFmpeg (LGPL 2.1 or later), libFLAC and libopus (BSD 3-Clause)\n" +
                 "- OkHttp (Apache License 2.0)\n" +
                 "- Conscrypt (Apache License 2.0)\n" +
                 "- TagSoup (Apache License 2.0)\n" +
-                "- juniversalchardet (Mozilla Public License 1.1)\n" +
+                "- juniversalchardet (MPL 1.1 / GPL 3.0 / LGPL 3.0)\n" +
                 "- Nimbus Sans (URW++, GUST Font License)\n\n" +
                 "See the project repository for full license texts and source code."
             setTextColor(ThemeManager.getTextColorPrimary())

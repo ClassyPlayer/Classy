@@ -217,6 +217,7 @@
   "No Songs": "곡 없음",
   "Search": "검색",
   "Legal": "법적 고지",
+  "Classy is free software under the GNU General Public License, version 3 or later, and comes with no warranty.": "Classy는 GNU 일반 공중 사용 허가서 버전 3 이상에 따라 배포되는 자유 소프트웨어이며, 어떠한 보증도 제공하지 않습니다.",
   "Reset All Settings": "모든 설정 초기화",
   "Reset all settings to their default values? This won't delete any music or playlists.": "모든 설정을 기본값으로 초기화하시겠습니까? 음악이나 재생목록은 삭제되지 않습니다.",
   "Reset": "초기화",

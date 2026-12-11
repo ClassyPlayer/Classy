@@ -1,6 +1,6 @@
 # Classy
 
-<p align="center"><img src="https://img.shields.io/badge/Platform-Android%204.2%20%7C%204.4-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform"> <img src="https://img.shields.io/badge/Device-Innioasis%20Y1%20%7C%20Y2-blue?style=flat-square" alt="Device"> <img src="https://img.shields.io/badge/Status-Beta-Orange?style=flat-square" alt="Status"></p>
+<p align="center"><img src="https://img.shields.io/badge/Platform-Android%204.2%20%7C%204.4-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform"> <img src="https://img.shields.io/badge/Device-Innioasis%20Y1%20%7C%20Y2-blue?style=flat-square" alt="Device"> <img src="https://img.shields.io/badge/Status-Beta-Orange?style=flat-square" alt="Status"> <img src="https://img.shields.io/badge/License-GPL%20v3%2B-blue?style=flat-square" alt="License: GPL v3 or later"></p>
 
 Classy is an iPod classic-style launcher, music player and firmware for the Innioasis Y1 and Y2. It brings the click wheel menus, Cover Flow, synced lyrics and Now Playing of the iPod classic, and adds what the iPod never had: Play On to a Sonos or smart TV, Bluetooth in the car, Wi-Fi and FM radio.
 
@@ -65,7 +65,10 @@ You need JDK 17 and the Android SDK:
 - Original InniClassic project by Fabian Zettl: [FabianZettl/inniclassic](https://github.com/FabianZettl/inniclassic).
 - Derived from [ismileblue/y1_launcher](https://github.com/ismileblue/y1_launcher) (JJ Launcher / MO-ON Launcher) by ismileblue.
 - The iPod Classic interface uses [Nimbus Sans](https://en.wikipedia.org/wiki/Nimbus_Sans) (URW++), a metric-compatible alternative to Helvetica.
-- Distributed under upstream's license terms; see [LICENSE](LICENSE) for personal and educational use guidelines.
+
+Copyright (C) 2026 the Classy contributors.
+
+Classy is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 Not affiliated with Apple or Innioasis. iPod and Cover Flow are trademarks of Apple Inc.
 
