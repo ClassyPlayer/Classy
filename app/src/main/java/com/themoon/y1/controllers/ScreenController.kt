@@ -53,6 +53,9 @@ interface ScreenController {
      */
     fun wheelKind(): WheelKind = listScreen?.wheelKind ?: WheelKind.LIST
 
+    /** Wheel Mode Fine on a screen that is not a list ([WheelKind.VALUE]): null = whole steps. */
+    fun fineWheel(): com.themoon.y1.navigation.FineWheel? = null
+
     /** The thumb touched ([isTouching]) or left the Y2 pad wheel at [timeMs] (uptime): letter mode ends after a lift. */
     fun onWheelTouch(isTouching: Boolean, timeMs: Long) {
         listScreen?.wheelTouch(isTouching, timeMs)
