@@ -55,6 +55,7 @@ import com.themoon.y1.navigation.SettingsSubMode
 import com.themoon.y1.sync.jellyfin.JellyfinSyncProvider
 import com.themoon.y1.sync.webdav.WebDavSyncProvider
 import com.themoon.y1.views.ListEdges
+import com.themoon.y1.views.SubpixelText
 import com.themoon.y1.views.ListItemViewFactory
 import com.themoon.y1.views.Notice
 import com.themoon.y1.views.ToggleStyle
@@ -225,6 +226,8 @@ class SettingsController(
             toggle("List Edges", { ListEdges.isFade(activity) }, { ListEdges.setFade(activity, it) }, { localize(if (it) "Fade" else "Cut") }),
             // Slow pan and zoom of the art in the split screens (main menu, Music, Audiobooks, Videos), as on the iPod
             toggle("Menu Cover Motion", Prefs.MENU_COVER_MOTION),
+            // Letter edges on the colour stripes of the screen (sharper, with faint colour fringes)
+            toggle("Subpixel Text", Prefs.SUBPIXEL_TEXT) { SubpixelText.reload(activity) },
             toggle("Fill Video Screen", Prefs.VIDEO_FILL),
         )),
         SettingsGroup("Menus", listOf(
@@ -1023,6 +1026,7 @@ class SettingsController(
         AudioEffectManager.getInstance().applyEqProfile()
         applyAlbumTiltSetting()
         ListEdges.reload(activity)
+        SubpixelText.reload(activity)
         PowerBacklightManager.getInstance(activity).backlightTimerIndex = 3
         resetBacklightTimer()
         applyAlbumGrouping()
