@@ -518,8 +518,8 @@ class UploadServer @JvmOverloads constructor(
                 "gif" -> "image/gif"
                 "webp" -> "image/webp"
                 "json" -> "application/json"
-                "txt", "m3u", "m3u8", "eq", "md", "ini" -> "text/plain; charset=UTF-8"
-                "xml" -> "text/xml; charset=UTF-8"
+                // Plain text, never markup: an .xml or .html file on the card must not run script in this page's origin
+                "txt", "m3u", "m3u8", "eq", "md", "ini", "xml" -> "text/plain; charset=UTF-8"
                 else -> "application/octet-stream"
             }
         }

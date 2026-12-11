@@ -301,15 +301,15 @@ function sendFile(file, dir, onProgress) {
   });
 }
 
-// jobs: [{ file, sub }], sub is the folder under the current one ('' for the current one)
-async function uploadAll(jobs) {
+// jobs: [{ file, sub }], sub is the folder under base ('' for base itself). base is the folder
+// that was open when the user chose or dropped the files: opening another one later changes nothing.
+async function uploadAll(jobs, base) {
   if (!jobs.length) return;
   if (uploading) {
     setStatus('An upload is already running', 'error');
     return;
   }
   uploading = true;
-  const base = currentDir;
   let failed = 0;
   let lastError = null;
   for (let i = 0; i < jobs.length; i++) {
@@ -345,7 +345,7 @@ $('uploadForm').addEventListener('submit', async (event) => {
   const picker = $('filePicker');
   const files = Array.from(picker.files || []);
   if (!files.length || !currentDir) return;
-  await uploadAll(files.map((file) => ({ file, sub: '' })));
+  await uploadAll(files.map((file) => ({ file, sub: '' })), currentDir);
   picker.value = '';
   $('pickLabel').textContent = 'Choose files';
 });
@@ -422,6 +422,7 @@ screenArea.addEventListener('drop', async (event) => {
     setStatus('Open a storage first, then drop the files there', 'error');
     return;
   }
+  const base = currentDir;   // reading a dropped folder takes a while: the user may open another one meanwhile
   let jobs;
   try {
     jobs = await droppedJobs(event.dataTransfer);
@@ -433,7 +434,7 @@ screenArea.addEventListener('drop', async (event) => {
     setStatus('Nothing to upload in what was dropped', 'error');
     return;
   }
-  uploadAll(jobs);
+  uploadAll(jobs, base);
 });
 
 // A drop outside the file area must not make the browser open the file.
