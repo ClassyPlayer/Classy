@@ -1,8 +1,8 @@
-plugins {
-    alias(libs.plugins.android.application)
+// The Classy app module: one APK per player (flavors y1 and y2).
+plugins { // versions in gradle/libs.versions.toml
+    alias libs.plugins.android.application
     alias(libs.plugins.kotlin.android)
-}
-
+} // plugins
 // Last.fm credentials are kept out of source control. Register a free API account at
 // https://www.last.fm/api/account/create and add these two lines to your local.properties
 // (which is already gitignored and never committed):
@@ -25,26 +25,25 @@ def appVersionCode = project.hasProperty('appVersionCode') ? project.property('a
 def appVersionName = project.hasProperty('appVersionName') ? project.property('appVersionName') : defaultVersionName
 // The commits of main in this build (the release workflow gives it). 0 = not known: System Update compares only the tags
 def appMainCommits = project.hasProperty('appMainCommits') ? project.property('appMainCommits').toInteger() : 0
-
-android {
-    namespace 'com.themoon.y1'
-    compileSdk 35
-
-    defaultConfig {
-        applicationId "com.themoon.y1"
-        targetSdk 35
+// ----------------------------------------------------------------------------------------------------------------
+android { // settings of both flavors
+    namespace = 'com.themoon.y1'
+    // Built against a current SDK; the players run API 17 (y1) and 19 (y2), see the flavors
+    compileSdk = 35
+    defaultConfig { // shared by y1 and y2
+        applicationId = "com.themoon.y1"
+        targetSdk = 35
         versionCode appVersionCode
         versionName appVersionName
         // Restrict APK packaging to 32-bit ARM (Cortex-A7) native libraries.
-        ndk {
-            abiFilters 'armeabi-v7a'
-        }
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        multiDexEnabled true
+        ndk { abiFilters 'armeabi-v7a' }
+        // The app has more methods than one dex file holds on Android 4.x
+        multiDexEnabled = true
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "LASTFM_API_KEY", "\"${lastFmApiKey}\""
         buildConfigField "String", "LASTFM_API_SECRET", "\"${lastFmApiSecret}\""
         buildConfigField "int", "MAIN_COMMITS", "${appMainCommits}"
-    }
+    } // defaultConfig
     // One APK for each player. Both have the same applicationId and key, so one installs over the other.
     // The code is the same: below Android 4.4 it takes the fallbacks in core/ApiCompat and the SDK_INT checks.
     // y2: Android 4.4 (API 19), as before. y1: Android 4.2 (API 17); lint (NewApi is fatal) checks the code for it.
@@ -61,33 +60,24 @@ android {
     }
     buildFeatures {
         buildConfig true
-    }
-    signingConfigs {
-        release {
-            v1SigningEnabled true
-            v2SigningEnabled true
-        }
-    }
-    buildTypes {
-        release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release.storeFile != null ? signingConfigs.release : signingConfigs.debug
-        }
-    }
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-    }
+    } // buildFeatures
+    // Store, alias and passwords come from the command line (android.injected.signing.*), see README.
+    // Without a store the release build is signed with the debug key.
+    signingConfigs.create('release') { v1SigningEnabled = true; v2SigningEnabled = true }
+    buildTypes.release.minifyEnabled = false // not shrunk; rules for when it is: proguard-rules.pro
+    buildTypes.release.proguardFiles(getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro')
+    buildTypes.release.signingConfig = signingConfigs.release.storeFile != null ? signingConfigs.release : signingConfigs.debug
+    // Java 8 bytecode: the Kotlin code and the libraries run on Dalvik (Android 4.2 / 4.4)
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }
     kotlinOptions {
         jvmTarget = "1.8"
     }
     testOptions {
         unitTests.returnDefaultValues = true
     }
-}
-
-dependencies {
+} // android
+// ----------------------------------------------------------------------------------------------------------------
+dependencies { // libraries; most versions in gradle/libs.versions.toml
     testImplementation libs.junit
     testImplementation 'org.json:json:20231013'
     // Android's own XmlPullParser (KXml2), for the EPUB package tests on the JVM
@@ -97,15 +87,16 @@ dependencies {
     implementation libs.kotlinx.coroutines.core
     implementation libs.kotlinx.coroutines.android
     implementation libs.palette
-    implementation 'com.google.android.exoplayer:exoplayer-core:2.13.3'
+    // Audio playback. ExoPlayer 2.13.3 is the last line that runs on Android 4.2 / 4.4
+    implementation libs.exoplayer.core
     // Podcast streams use the app's OkHttp client (Conscrypt, TLS 1.2), not the HTTPS of Android 4.4
     implementation 'com.google.android.exoplayer:extension-okhttp:2.13.3'
-    implementation files('libs/extension-opus-release.aar')
-    implementation files('libs/extension-flac-release.aar')
-    implementation files('libs/extension-ffmpeg-release.aar')
-    implementation 'com.squareup.okhttp3:okhttp:3.12.13'
-    implementation 'org.conscrypt:conscrypt-android:2.5.2'
-    implementation 'androidx.multidex:multidex:2.0.1'
+    // ExoPlayer decoder extensions, built from the 2.13.3 sources (docs/exoplayer-extensions.md)
+    implementation fileTree(dir: 'libs', include: ['extension-*-release.aar'])
+    // HTTPS with TLS 1.2 on Android 4.x: OkHttp 3.12 is the last line for API < 21, Conscrypt brings the TLS
+    implementation libs.okhttp
+    implementation libs.conscrypt.android
+    implementation libs.multidex
     // Books: HTML parser for the EPUB chapters (Apache-2.0, Java 1.4 bytecode: runs on API 17)
     implementation 'org.ccil.cowan.tagsoup:tagsoup:1.2.1'
     // Web Server: the QR code of the address (Apache-2.0). 3.3.3 is the last version for Android 4.4: 3.4+ needs Java 8 APIs
@@ -115,7 +106,7 @@ dependencies {
     // KitKat MediaCodec has a pre-API 21 frame timing drift bug in ExoPlayer;
     // LibVLC is used exclusively for video playback while ExoPlayer handles audio.
     implementation 'org.videolan.android:libvlc-all:3.3.14'
-}
+} // dependencies
 
 // ApkMinSdkTest reads the binary manifest that aapt2 wrote for the tested variant (the manifest its APK gets), so a
 // build tool that writes a format the update check cannot read fails the tests, not the update on the player
@@ -133,6 +124,4 @@ tasks.withType(Test).configureEach { t ->
 }
 
 // Disable CheckAarMetadataTask to allow building against older SDK targets without metadata rejections.
-tasks.withType(com.android.build.gradle.internal.tasks.CheckAarMetadataTask).configureEach {
-    enabled = false
-}
+tasks.withType(com.android.build.gradle.internal.tasks.CheckAarMetadataTask).configureEach { it.enabled = false }
