@@ -1,10 +1,6 @@
 # Classy
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android%204.2%20%7C%204.4-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform">
-  <img src="https://img.shields.io/badge/Device-Innioasis%20Y1%20%7C%20Y2-blue?style=flat-square" alt="Device">
-  <img src="https://img.shields.io/badge/Status-Beta-Orange?style=flat-square" alt="Status">
-</p>
+<p align="center"><img src="https://img.shields.io/badge/Platform-Android%204.2%20%7C%204.4-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform"> <img src="https://img.shields.io/badge/Device-Innioasis%20Y1%20%7C%20Y2-blue?style=flat-square" alt="Device"> <img src="https://img.shields.io/badge/Status-Beta-Orange?style=flat-square" alt="Status"></p>
 
 Classy is an iPod classic-style launcher, music player and firmware for the Innioasis Y1 and Y2. It brings the click wheel menus, Cover Flow, synced lyrics and Now Playing of the iPod classic, and adds what the iPod never had: Play On to a Sonos or smart TV, Bluetooth in the car, Wi-Fi and FM radio.
 

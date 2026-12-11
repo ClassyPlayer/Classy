@@ -1,14 +1,16 @@
-*.iml
-.gradle
-/local.properties
+# Gradle, Android Studio and native build output
+.gradle/
+/build/
+.externalNativeBuild/
+.cxx/
+/captures/
+**/*.iml
 /.idea/
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Local settings: SDK path and the Last.fm keys (never commit them)
+**/local.properties
+# macOS and agent files
+**/.DS_Store
 .claude/
-local.properties
 *.zip
 # The Y1 boot animation (an app asset)
 !app/src/y1/assets/boot/bootanimation.zip
