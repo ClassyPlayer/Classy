@@ -30,9 +30,12 @@ grep -q 'Pkg.Revision = 21\.' "$NDK/source.properties" || { echo "NDK r21 needed
 TOOLS="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 JOBS="$(nproc)"
 
-fetch() { # url file sha256
-  [ -f "$WORK/$2" ] || curl -sSfL -o "$WORK/$2" "$1"
-  echo "$3  $WORK/$2" | sha256sum -c --quiet
+fetch() { # url file sha256: kept only when the checksum matches, so a broken download is fetched again
+  if [ -f "$WORK/$2" ] && echo "$3  $WORK/$2" | sha256sum -c --status 2> /dev/null; then return; fi
+  rm -f "$WORK/$2" "$WORK/$2.part"
+  curl -sSfL -o "$WORK/$2.part" "$1" && echo "$3  $WORK/$2.part" | sha256sum -c --quiet \
+    || { rm -f "$WORK/$2.part"; echo "download of $1 failed or does not match its SHA-256"; exit 1; }
+  mv "$WORK/$2.part" "$WORK/$2"
 }
 
 cd "$WORK"

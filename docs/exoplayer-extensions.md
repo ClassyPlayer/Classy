@@ -29,7 +29,7 @@ It needs NDK r21e (`~/Android/android-ndk-r21e`, or set `NDK_PATH`): newer NDKs 
 ## Versions
 
 - FFmpeg 4.4 is the newest line the 2.13.3 JNI glue builds with: FFmpeg 5.0 removed `avcodec_register_all` and the old channel layout fields it uses.
-- To add an FFmpeg decoder, add its name to `FFMPEG_DECODERS` in the script; the FFmpeg renderer takes every format its library can decode.
+- To add an FFmpeg decoder, add its name to `FFMPEG_DECODERS` in the script. The renderer only takes the formats that `FfmpegLibrary.getCodecName` maps from a MIME type to a decoder name (AAC, MP3, AC-3, E-AC-3, TrueHD, DTS, Vorbis, Opus, AMR, FLAC, ALAC, PCM A-law and µ-law in r2.13.3), so a decoder for any other format also needs that Java mapping changed.
 - To move to a newer FLAC or Opus release, change the version and its SHA-256 in the script, then check that the source lists in `flac_sources.mk` and `libopus.mk` still match the release's own `Makefile.am` / `opus_sources.mk`.
 
 After a rebuild, play a FLAC, an Opus and an ALAC file on the player.
