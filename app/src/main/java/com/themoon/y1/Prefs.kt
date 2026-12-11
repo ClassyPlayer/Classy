@@ -84,11 +84,15 @@ class StringPref(key: String, default: String, group: PrefGroup, resettable: Boo
     override fun put(editor: SharedPreferences.Editor, value: String): SharedPreferences.Editor = editor.putString(key, value)
 }
 
-/** Keys that start with [prefix] and end with an id (a file path, a menu item). */
+/**
+ * Keys that start with [prefix] and end with an id (a file path, a menu item).
+ * [valueType]: the type that the app reads for all of them (null = not one type).
+ */
 class PrefFamily(
     val prefix: String,
     val group: PrefGroup,
     val inBackup: Boolean = true,
+    val valueType: Class<*>? = null,
 ) {
     fun key(id: String): String = prefix + id
     fun matches(key: String): Boolean = key.startsWith(prefix)
@@ -101,6 +105,11 @@ class PrefFamily(
  * A feature object that already has the key as a constant (for example [ClockSettings]) keeps it; the entry here uses it.
  */
 object Prefs {
+    private val BOOLEAN: Class<*> = java.lang.Boolean::class.java
+    private val INT: Class<*> = java.lang.Integer::class.java
+    private val LONG: Class<*> = java.lang.Long::class.java
+    private val STRING: Class<*> = java.lang.String::class.java
+
     private val keys = mutableListOf<PrefKey>()
     private val families = mutableListOf<PrefFamily>()
     private fun <T : PrefKey> add(k: T): T = k.also { keys += it }
@@ -127,7 +136,7 @@ object Prefs {
     /** Names of the custom EQ profiles, comma-separated. */
     val CUSTOM_EQ_LIST = add(StringPref("custom_eq_list", "", PrefGroup.PLAYBACK))
     /** Band levels of the custom EQ profiles: "eq_custom_<name>_band_<n>" ([com.themoon.y1.managers.AudioEffectPlan.bandLevelKey]). */
-    val EQ_BANDS = add(PrefFamily("eq_custom_", PrefGroup.PLAYBACK))
+    val EQ_BANDS = add(PrefFamily("eq_custom_", PrefGroup.PLAYBACK, valueType = INT))
     val SOUND_CHECK = add(BoolPref("sound_check_enabled", false, PrefGroup.PLAYBACK, resettable = true))
     /** Both channels play the mix of left and right ([com.themoon.y1.managers.MonoAudioProcessor]). */
     val MONO_AUDIO = add(BoolPref("mono_audio", false, PrefGroup.PLAYBACK, resettable = true))
@@ -186,11 +195,11 @@ object Prefs {
     /** Main Menu Items: the item ids in the saved order ([com.themoon.y1.controllers.menu.MenuItems]); "" = the default order. */
     val MENU_ORDER = add(StringPref("custom_menu_order", "", PrefGroup.MENUS))
     /** Main Menu Items: "hide_btn_<button id>" = true hides the item. */
-    val MAIN_MENU_HIDDEN = add(PrefFamily("hide_btn_", PrefGroup.MENUS))
+    val MAIN_MENU_HIDDEN = add(PrefFamily("hide_btn_", PrefGroup.MENUS, valueType = BOOLEAN))
     /** Music Menu Items: the item ids in the saved order; "" = the default order. */
     val MUSIC_MENU_ORDER = add(StringPref("music_menu_order", "", PrefGroup.MENUS))
     /** Music Menu Items: "hide_music_btn_<item id>" = true hides the item. */
-    val MUSIC_MENU_HIDDEN = add(PrefFamily("hide_music_btn_", PrefGroup.MENUS))
+    val MUSIC_MENU_HIDDEN = add(PrefFamily("hide_music_btn_", PrefGroup.MENUS, valueType = BOOLEAN))
     /** Settings → Library → No Playlist Duplicates. */
     val PLAYLIST_NO_DUPLICATES = add(BoolPref("playlist_no_duplicates", false, PrefGroup.GENERAL, resettable = true))
     val GROUP_ALBUMS_BY_ARTIST = add(BoolPref(AlbumKey.PREF_BY_ARTIST, false, PrefGroup.MENUS, resettable = true))
@@ -240,18 +249,18 @@ object Prefs {
     val HAS_SAVED_PLAYBACK_STATE = add(PrefKey("has_saved_playback_state", PrefGroup.STATE, inBackup = false))
     /** The photo viewer said once how to start a slideshow. */
     val PHOTOS_HINT_SHOWN = add(BoolPref("photos_hint_shown", false, PrefGroup.STATE))
-    val BOOK_POSITION = add(PrefFamily("book_pos_", PrefGroup.DATA))
-    val BOOK_DURATION = add(PrefFamily("book_dur_", PrefGroup.DATA))
+    val BOOK_POSITION = add(PrefFamily("book_pos_", PrefGroup.DATA, valueType = INT))
+    val BOOK_DURATION = add(PrefFamily("book_dur_", PrefGroup.DATA, valueType = INT))
     /** The reading place of an ebook: "ebook_pos_<path>" = "section:offset:permille" ([com.themoon.y1.books.SavedPosition]). */
-    val EBOOK_POSITION = add(PrefFamily("ebook_pos_", PrefGroup.DATA))
+    val EBOOK_POSITION = add(PrefFamily("ebook_pos_", PrefGroup.DATA, valueType = STRING))
     /** The bookmarks of an ebook: "ebook_marks_<path>" = a JSON list ([com.themoon.y1.books.Bookmark]). */
-    val EBOOK_MARKS = add(PrefFamily("ebook_marks_", PrefGroup.DATA))
+    val EBOOK_MARKS = add(PrefFamily("ebook_marks_", PrefGroup.DATA, valueType = STRING))
     /** The ebook that Books → Continue Reading opens. */
     val LAST_BOOK = add(StringPref("last_read_book_path", "", PrefGroup.STATE, inBackup = false))
-    val VIDEO_POSITION = add(PrefFamily("video_pos_", PrefGroup.DATA))
-    val RATING = add(PrefFamily("rating_", PrefGroup.DATA))
-    val META_TITLE = add(PrefFamily("meta_title_", PrefGroup.DATA))
-    val META_ARTIST = add(PrefFamily("meta_artist_", PrefGroup.DATA))
+    val VIDEO_POSITION = add(PrefFamily("video_pos_", PrefGroup.DATA, valueType = LONG))
+    val RATING = add(PrefFamily("rating_", PrefGroup.DATA, valueType = INT))
+    val META_TITLE = add(PrefFamily("meta_title_", PrefGroup.DATA, valueType = STRING))
+    val META_ARTIST = add(PrefFamily("meta_artist_", PrefGroup.DATA, valueType = STRING))
     /** A cache of cover file paths: not in the backup. */
     val ALBUM_ART = add(PrefFamily("album_art_", PrefGroup.DATA, inBackup = false))
     val LASTFM_USERNAME = add(PrefKey("lastfm_username", PrefGroup.ACCOUNT, inBackup = false))
@@ -278,6 +287,19 @@ object Prefs {
 
     fun find(key: String): PrefKey? = byKey[key]
     fun familyOf(key: String): PrefFamily? = families.firstOrNull { it.matches(key) }
+
+    /**
+     * The type that the app reads for [key] (Boolean, Integer, Long or String), or null when the key is not here
+     * or has no one type. A value of another type would throw ClassCastException in the reader, so the settings
+     * backup does not import it.
+     */
+    fun valueType(key: String): Class<*>? = when (find(key)) {
+        is BoolPref -> BOOLEAN
+        is IntPref -> INT
+        is StringPref -> STRING
+        null -> familyOf(key)?.valueType
+        else -> null
+    }
 
     fun isSetting(key: String): Boolean = find(key)?.group?.isSetting == true
 
