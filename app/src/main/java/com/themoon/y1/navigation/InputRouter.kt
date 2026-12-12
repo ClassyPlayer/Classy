@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.AbsListView
 import android.widget.LinearLayout
+import com.themoon.y1.voice.VoiceSearch
 import com.themoon.y1.MainActivity
 import com.themoon.y1.Prefs
 import com.themoon.y1.showNowPlaying
@@ -177,6 +178,11 @@ class InputRouter private constructor() {
             onResetBacklightTimer.run()
         }
 
+        // Voice Search records while Play/Pause is held: the release ends the recording (the release goes on below)
+        if (action == KeyEvent.ACTION_UP && isPlayPauseKey(keyCode)) {
+            MainActivity.instance?.let { VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn && !isFakeScreenOff) }
+        }
+
         // Intercept while USB mass storage modal is active
         if (isUsbStorageActive) {
             if (keyCode != KeyEvent.KEYCODE_VOLUME_UP && keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) {
@@ -215,7 +221,12 @@ class InputRouter private constructor() {
                             isScreenOffStopDone = false
                         } else if (event.isLongPress && isScreenOffPlayPauseDown && !isScreenOffStopDone) {
                             isScreenOffStopDone = true
-                            com.themoon.y1.managers.AudioPlayerManager.getInstance().stopMusic()
+                            // A hold of Play/Pause is Voice Search when its setting is on, else Stop. The headset
+                            // button always stops: the release above ends a recording only for Play/Pause.
+                            val main = MainActivity.instance
+                            if (main == null || !isPlayPauseKey(keyCode) || !VoiceSearch.holdStart(main, screenOn = false)) {
+                                com.themoon.y1.managers.AudioPlayerManager.getInstance().stopMusic()
+                            }
                         }
                     } else if (action == KeyEvent.ACTION_UP) {
                         if (isScreenOffPlayPauseDown && !isScreenOffStopDone && !event.isCanceled) {
@@ -409,6 +420,14 @@ class InputRouter private constructor() {
         event: KeyEvent,
         activeController: ScreenController?
     ): Boolean {
+        // Voice Search takes the hold of Play/Pause on each screen when its setting is on (else the hold is Stop)
+        if (isPlayPauseKey(keyCode)) {
+            val main = MainActivity.instance
+            if (main != null && VoiceSearch.holdStart(main)) {
+                main.isMediaLongPressConsumed = true
+                return true
+            }
+        }
         if (activeController?.onKeyLongPress(keyCode, event) == true) {
             return true
         }

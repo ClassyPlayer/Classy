@@ -43,7 +43,7 @@ class PrefsTest {
             "reader_wheel_clicks", "reader_keep_screen_on"
         )
         // Added after the model: Settings → Click Wheel → Letter Jump and Letter Jump Speed
-        val added = setOf("letter_jump", "letter_jump_sensitivity", "back_hold_now_playing",
+        val added = setOf("letter_jump", "letter_jump_sensitivity", "back_hold_now_playing", "voice_search",
             // Settings → Photos (the slideshow)
             "photos_slide_time", "photos_repeat", "photos_shuffle", "photos_transition",
             // Settings → Click Wheel → Wheel Mode (Y2) and List Glide

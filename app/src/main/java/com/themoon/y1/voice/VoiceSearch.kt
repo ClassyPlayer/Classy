@@ -1,0 +1,295 @@
+package com.themoon.y1.voice
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.util.Log
+import android.view.KeyEvent
+import android.view.ViewConfiguration
+import com.themoon.y1.MainActivity
+import com.themoon.y1.Prefs
+import com.themoon.y1.controllers.settings.ActionScreens
+import com.themoon.y1.managers.AudioPlayerManager
+import com.themoon.y1.managers.AudioSources
+import com.themoon.y1.managers.FmRadioManager
+import com.themoon.y1.models.SongItem
+import com.themoon.y1.views.Notice
+import java.io.File
+
+/**
+ * Voice Search: hold Play/Pause, say an artist and a title ("Arctic Monkeys 505"), release: the track plays.
+ * All of it runs on the player, with no network. The microphone is open only while the button is held.
+ * Off by default (Settings > Buttons > Hold Play/Pause for Voice Search); then the hold is Stop, as before.
+ */
+object VoiceSearch {
+    private const val TAG = "VoiceSearch"
+    /** After the app starts, the model loads when the first screen is ready (the load keeps a core busy for ~8 s). */
+    private const val START_DELAY_MS = 20_000L
+    private const val MAX_CHOICES = 5
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val recorder = VoiceRecorder()
+    @Volatile private var holding = false
+    /** From the release until the result is shown or played: a new hold must wait, or two results mix. */
+    private var searching = false
+    private var holdScreenOn = true
+    private var wasPlaying = false
+    private var radioWasOn = false
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    /** The matcher of one library version, with the list of songs that its track numbers are for. */
+    private class Index(val version: Int, val songs: List<SongItem>, val matcher: VoiceMatcher)
+    private var index: Index? = null
+
+    fun isEnabled(main: MainActivity): Boolean = Prefs.VOICE_SEARCH.get(main.prefs)
+
+    /** True from the hold until the release: the release of Play/Pause then ends the recording. */
+    val isHolding: Boolean get() = holding
+
+    fun onAppStart(main: MainActivity) {
+        handler.postDelayed({ if (isEnabled(main)) VoiceEngine.start(main) }, START_DELAY_MS)
+    }
+
+    /** The setting changed: load the model now, or free its memory. */
+    fun onSettingChanged(main: MainActivity, on: Boolean) {
+        if (on) VoiceEngine.start(main) else VoiceEngine.stop()
+    }
+
+    /**
+     * Play/Pause is held. False when Voice Search is off (the hold then does Stop). [screenOn] false: no screen
+     * shows, so a result plays at once and a notice has no use.
+     */
+    fun holdStart(main: MainActivity, screenOn: Boolean = true): Boolean {
+        if (!isEnabled(main)) return false
+        if (holding || searching) return true
+        when (val state = VoiceEngine.state) {
+            VoiceEngine.State.READY -> {}
+            VoiceEngine.State.LOADING -> {
+                Notice.show(main, main.t("Voice Search is getting ready..."))
+                return true
+            }
+            else -> {
+                // Not started yet, stopped by Android, or the files are new: try again. The state before the
+                // try tells what to show (the try sets it to "loading" at once).
+                VoiceEngine.start(main)
+                Notice.show(main, main.t(if (state == VoiceEngine.State.MISSING) "Voice Search files not found." else "Voice Search is getting ready..."))
+                return true
+            }
+        }
+        // The music or the radio must not be in the recording (the speaker is next to the microphone)
+        val player = AudioPlayerManager.getInstance()
+        wasPlaying = try { player.isPlaying() } catch (_: Throwable) { false }
+        if (wasPlaying) player.pauseMusic()
+        radioWasOn = try { FmRadioManager.getInstance()?.isPowerUp == true } catch (_: Throwable) { false }
+        if (radioWasOn) AudioSources.app.pauseRadio()
+        if (!recorder.start()) {
+            Notice.show(main, main.t("No microphone."))
+            resume()
+            return true
+        }
+        holding = true
+        holdScreenOn = screenOn
+        acquireWakeLock(main)
+        // A release that never comes (the key went to another screen or app) must not keep the microphone open
+        handler.postDelayed(holdTimeout, VoiceRecorder.MAX_SAMPLES * 1000L / VoiceRecorder.RATE + 500L)
+        // The index of the library is made while the user speaks (the first time, and after a library change)
+        Thread({ try { currentIndex() } catch (t: Throwable) { Log.w(TAG, "index: $t") } }, "VoiceIndex").start()
+        main.clickFeedback()
+        if (screenOn) Notice.show(main, main.t("Listening..."), long = true)
+        return true
+    }
+
+    private val holdTimeout = Runnable { MainActivity.instance?.let { holdEnd(it, holdScreenOn) } }
+
+    private var screenOffDown = false
+    private var screenOffHeld = false
+
+    /** A Play/Pause press that started with the screen off waits for its release. */
+    val hasScreenOffPress: Boolean get() = screenOffDown
+
+    /**
+     * Play/Pause is released on a screen (the key came to the activity): ends the recording. Also ends a press
+     * that started with the screen off, when the screen came on before the release.
+     */
+    fun onPlayPauseUp(main: MainActivity, screenOn: Boolean) {
+        if (screenOffDown) {
+            screenOffDown = false
+            handler.removeCallbacks(screenOffHold)
+        }
+        if (holding) holdEnd(main, screenOn)
+    }
+    private val screenOffHold = Runnable {
+        val main = MainActivity.instance
+        if (screenOffDown && main != null) {
+            screenOffHeld = true
+            holdStart(main, screenOn = false)
+        }
+    }
+
+    /**
+     * The Y2's own Play/Pause with the screen off. These keys come as a broadcast with no key repeats, so the hold
+     * is timed here: held for the long-press time = Voice Search (the vibration of the button tells that it
+     * listens), released before it = play or pause.
+     */
+    fun onScreenOffPlayPause(main: MainActivity, event: KeyEvent) {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.repeatCount != 0 || screenOffDown) return
+            screenOffDown = true
+            screenOffHeld = false
+            // The player must stay awake until the hold time is over
+            acquireWakeLock(main, 3_000L)
+            handler.postDelayed(screenOffHold, ViewConfiguration.getLongPressTimeout().toLong())
+        } else if (event.action == KeyEvent.ACTION_UP && screenOffDown) {
+            screenOffDown = false
+            handler.removeCallbacks(screenOffHold)
+            if (screenOffHeld) holdEnd(main, screenOn = false)
+            else if (!event.isCanceled) AudioSources.app.playPauseKey()
+        }
+    }
+
+    /** Play/Pause is released: recognise the recording and act on it. */
+    fun holdEnd(main: MainActivity, screenOn: Boolean = true) {
+        if (!holding) return
+        holding = false
+        searching = true
+        handler.removeCallbacks(holdTimeout)
+        val samples = recorder.stop()
+        if (screenOn) Notice.show(main, main.t("Searching..."), long = true)
+        Thread({
+            val result = try { search(main, samples) } catch (t: Throwable) { Log.w(TAG, "search: $t"); null }
+            handler.post {
+                try { act(main, result, screenOn) } finally { searching = false; releaseWakeLock() }
+            }
+        }, "VoiceSearch").start()
+    }
+
+    private class Result(val heard: String, val decision: VoiceMatcher.Decision, val songs: List<SongItem>)
+
+    private fun search(main: MainActivity, samples: ShortArray): Result? {
+        val t0 = System.currentTimeMillis()
+        val speech = VoiceRecorder.trim(samples)
+        if (speech.isEmpty()) {
+            Log.i(TAG, "no speech in ${samples.size} samples")
+            return Result("", VoiceMatcher.Decision.None, emptyList())
+        }
+        val wav = File(main.cacheDir, "voice-search.wav")
+        VoiceRecorder.writeWav(wav, speech)
+        val heard = VoiceEngine.recognize(wav) ?: return null
+        val t1 = System.currentTimeMillis()
+        val index = currentIndex()
+        val hits = index.matcher.search(heard, MAX_CHOICES)
+        val decision = VoiceMatcher.decide(hits)
+        Log.i(TAG, "heard \"$heard\" (${speech.size * 1000L / VoiceRecorder.RATE} ms of speech, model ${t1 - t0} ms, match ${System.currentTimeMillis() - t1} ms): " +
+            hits.joinToString(" | ") { "${it.kind} ${it.label} ${it.score}" })
+        return Result(heard, decision, index.songs)
+    }
+
+    /**
+     * The index of the library as it is now. It is made again for each library version (a scan or a sync changes
+     * it). The track numbers of its results are positions in its own list of songs, not in the library of a later time.
+     */
+    @Synchronized
+    private fun currentIndex(): Index {
+        val version = MainActivity.musicLibraryVersion
+        val size = synchronized(MainActivity.customLibrary) { MainActivity.customLibrary.size }
+        index?.let { if (it.version == version && it.songs.size == size) return it }
+        val t0 = System.currentTimeMillis()
+        val songs = synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
+        val made = Index(version, songs, VoiceMatcher(songs.map { VoiceMatcher.Track(it.artist, it.title) }))
+        index = made
+        Log.i(TAG, "index of ${songs.size} songs in ${System.currentTimeMillis() - t0} ms")
+        return made
+    }
+
+    private fun act(main: MainActivity, result: Result?, screenOn: Boolean) {
+        if (result == null) {
+            Notice.show(main, main.t("Voice Search is getting ready..."))
+            VoiceEngine.start(main)
+            resume()
+            return
+        }
+        when (val d = result.decision) {
+            is VoiceMatcher.Decision.Play -> play(main, result.songs, d.hit, d.hit.tracks.first())
+            is VoiceMatcher.Decision.Choose -> {
+                if (screenOn) {
+                    choose(main, result, d.hits)
+                } else {
+                    // With the screen off nobody can choose: the best one plays when it is good enough
+                    val hit = VoiceMatcher.blindChoice(d.hits)
+                    if (hit != null) play(main, result.songs, hit, hit.tracks.first()) else resume()
+                }
+            }
+            else -> {
+                if (screenOn) {
+                    Notice.show(main, if (result.heard.isEmpty()) main.t("Nothing heard.") else main.t("No match.") + " \"" + result.heard + "\"", long = true)
+                }
+                resume()
+            }
+        }
+    }
+
+    /** A list of the close results: each track on its own row, an artist as one row for all the artist's songs. */
+    private fun choose(main: MainActivity, result: Result, hits: List<VoiceMatcher.Hit>) {
+        val rows = ArrayList<ActionScreens.Action>()
+        val shown = HashSet<Int>()
+        for (hit in hits) {
+            if (rows.size >= MAX_CHOICES) break
+            if (hit.kind == VoiceMatcher.Kind.ARTIST) {
+                rows.add(ActionScreens.Action(hit.label, key = "artist:${hit.label}") { play(main, result.songs, hit, hit.tracks.first()) })
+                continue
+            }
+            for (track in hit.tracks) {
+                if (rows.size >= MAX_CHOICES || !shown.add(track)) continue
+                val song = result.songs[track]
+                rows.add(ActionScreens.Action("${song.artist} – ${song.title}", key = "track:$track") { play(main, result.songs, hit, track) })
+            }
+        }
+        ActionScreens.open(ActionScreens.Spec("\"${result.heard}\"", actions = rows, onCancel = { resume() }))
+    }
+
+    /**
+     * Plays [track]. The queue: for an artist all the artist's songs, for a track the songs of its artist from that
+     * track on, so the music continues after it.
+     */
+    private fun play(main: MainActivity, songs: List<SongItem>, hit: VoiceMatcher.Hit, track: Int) {
+        val queue: List<Int> = if (hit.kind == VoiceMatcher.Kind.ARTIST) hit.tracks else {
+            val artist = songs[track].artist
+            songs.indices.filter { songs[it].artist == artist }
+        }
+        val files = queue.map { songs[it].file }
+        val index = queue.indexOf(track).coerceAtLeast(0)
+        wasPlaying = false
+        radioWasOn = false
+        AudioPlayerManager.getInstance().playTrackList(files, index)
+        main.changeScreen(MainActivity.STATE_PLAYER)
+    }
+
+    /** Nothing was played: the music that the hold paused plays again. */
+    private fun resume() {
+        if (radioWasOn) {
+            radioWasOn = false
+            // Paused radio has the Play/Pause button: it plays again as with a press
+            try { if (AudioSources.app.isRadioPaused) AudioSources.app.playPauseKey() } catch (_: Throwable) {}
+        }
+        if (!wasPlaying) return
+        wasPlaying = false
+        val player = AudioPlayerManager.getInstance()
+        try { if (!player.isPlaying()) player.playOrPauseMusic() } catch (_: Throwable) {}
+    }
+
+    /** With the screen off and no music, the player can sleep before the model answers. */
+    private fun acquireWakeLock(context: Context, ms: Long = 40_000L) {
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val lock = wakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Classy:VoiceSearch").also { it.setReferenceCounted(false); wakeLock = it }
+            lock.acquire(ms)
+        } catch (t: Throwable) {
+            Log.w(TAG, "wake lock: $t")
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Throwable) {}
+    }
+}
