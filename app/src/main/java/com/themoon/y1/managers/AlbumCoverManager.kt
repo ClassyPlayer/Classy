@@ -299,7 +299,10 @@ class AlbumCoverManager private constructor() {
         var finalThumb = rawBmp
         if (rawBmp.width != THUMB_SIZE || rawBmp.height != THUMB_SIZE) {
             try {
-                finalThumb = Bitmap.createScaledBitmap(rawBmp, THUMB_SIZE, THUMB_SIZE, true)
+                // The middle square of a cover that is not square, as Now Playing shows it
+                val part = ArtSampling.centreSquare(rawBmp.width, rawBmp.height)
+                val scale = android.graphics.Matrix().apply { setScale(THUMB_SIZE / part.side.toFloat(), THUMB_SIZE / part.side.toFloat()) }
+                finalThumb = Bitmap.createBitmap(rawBmp, part.left, part.top, part.side, part.side, scale, true)
                 if (finalThumb !== rawBmp) {
                     rawBmp.recycle()
                 }

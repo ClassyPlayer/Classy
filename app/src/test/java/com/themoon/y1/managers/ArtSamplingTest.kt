@@ -39,4 +39,13 @@ class ArtSamplingTest {
         assertEquals(1, ArtSampling.sampleToFit(-1, -1, 512))
         assertEquals(1, ArtSampling.sampleToFit(0, 400, 512))
     }
+
+    @Test
+    fun theCentreSquareIsTheMiddleOfTheLongerSide() {
+        assertEquals(ArtSampling.Square(0, 0, 500), ArtSampling.centreSquare(500, 500))
+        assertEquals(ArtSampling.Square(100, 0, 300), ArtSampling.centreSquare(500, 300))
+        assertEquals(ArtSampling.Square(0, 150, 300), ArtSampling.centreSquare(300, 600))
+        // An odd rest: the square is one pixel nearer to the left or the top
+        assertEquals(ArtSampling.Square(1, 0, 300), ArtSampling.centreSquare(303, 300))
+    }
 }
