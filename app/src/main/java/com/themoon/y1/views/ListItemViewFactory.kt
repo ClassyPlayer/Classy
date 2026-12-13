@@ -163,6 +163,41 @@ object ListItemViewFactory {
     }
 
     /**
+     * A row with a title and a text at its right end, both in the text colour of the lists (a track and its time: the
+     * track panel of Cover Flow). The long title of the selected row scrolls. The caller sets the two texts (child 0
+     * and child 1) and the actions of the row.
+     */
+    fun createTextPairRow(context: Context, metrics: RowMetrics = RowMetrics.LIST): LinearLayout {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            isFocusable = true
+            isClickable = true
+            isSoundEffectsEnabled = false
+        }
+        val title = ClassyTextView(context).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1
+            isHorizontalFadingEdgeEnabled = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val end = ClassyTextView(context).apply {
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = ClassyLayout.px(ClassyMetrics.ROW_TEXT_GAP, context.resources.displayMetrics.density)
+            }
+        }
+        row.addView(title)
+        row.addView(end)
+        ClassyLists.styleRow(row, title, end, metrics)
+        val look = FocusLook.of(row).text(title).text(end)
+        look.marquee = title
+        look.refresh()
+        return row
+    }
+
+    /**
      * A Settings row: the title, the value on the right (blue, bold and smaller than the title, as on the iPod) and,
      * for a row that [opens] a page, the arrow on the selected row.
      */

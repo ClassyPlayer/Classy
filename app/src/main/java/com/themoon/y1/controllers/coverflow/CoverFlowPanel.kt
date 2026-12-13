@@ -1,6 +1,7 @@
 package com.themoon.y1.controllers.coverflow
 
 import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
@@ -8,8 +9,9 @@ import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AbsListView
+import android.widget.BaseAdapter
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.TextView
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.core.TimeFormat
@@ -18,7 +20,10 @@ import com.themoon.y1.navigation.RowFocus
 import com.themoon.y1.views.ClassyMetrics
 import com.themoon.y1.views.ClassyTextView
 import com.themoon.y1.views.CoverFlowLayout
+import com.themoon.y1.views.EdgeFadeListView
+import com.themoon.y1.views.FocusLook
 import com.themoon.y1.views.ListItemViewFactory
+import com.themoon.y1.views.RowMetrics
 import com.themoon.y1.views.TextMetrics
 
 /**
@@ -27,9 +32,9 @@ import com.themoon.y1.views.TextMetrics
  * covers stay in view. Back turns the panel into the cover again. The centre button on a track turns the panel
  * back into the cover, which moves to the place of the album art on Now Playing. Geometry and timing: [CoverFlowFlip].
  *
- * The panel is one view in the Cover Flow layout, made at the first use and kept. Its rows are fixed views: a wheel
- * step moves the highlight, or sets the row texts again when the tracks move one row. During the turn the panel is
- * a hardware layer, so each frame draws one texture.
+ * The panel is one view in the Cover Flow layout, made at the first use and kept. Its tracks are a list as all
+ * lists ([EdgeFadeListView], rows of [ListItemViewFactory], a step of [RowFocus]): Wheel Mode, List Glide, Wheel Loop
+ * Scroll and List Edges apply to it. During the turn the panel is a hardware layer, so each frame draws one texture.
  */
 internal class CoverFlowPanel(
     private val activity: Activity,
@@ -46,8 +51,6 @@ internal class CoverFlowPanel(
     /** Shows the album text below the centre cover at this opacity. */
     private val showAlbumText: (level: Float) -> Unit,
     private val click: () -> Unit,
-    /** Settings → Click Wheel → Wheel Loop Scroll, for the step now. */
-    private val isLoopOn: () -> Boolean,
     /** Shows the covers at the sides at [level] of their opacity (1 = as Cover Flow shows them, 0 = hidden). */
     private val fadeSideCovers: (level: Float) -> Unit,
     /** The place of the album art on Now Playing; null when the art does not show there. */
@@ -66,7 +69,8 @@ internal class CoverFlowPanel(
     private val showTrackArt: (song: SongItem?) -> Boolean,
     /** Plays [songs] from [index] and opens Now Playing. */
     private val onPlay: (songs: List<SongItem>, index: Int) -> Unit,
-    private val onHold: (song: SongItem) -> Unit,
+    /** The centre button held on track [index]. */
+    private val onHold: (song: SongItem, index: Int) -> Unit,
 ) {
     /**
      * The album art of Now Playing: [left] and [top] in the Cover Flow layout, [size] (px), its tilt (about its
@@ -84,8 +88,6 @@ internal class CoverFlowPanel(
 
     private enum class State { CLOSED, OPENING, OPEN, CLOSING, TO_PLAYER }
 
-    private class Row(val title: TextView, val time: TextView)
-
     private val d = activity.resources.displayMetrics.density
     private var state = State.CLOSED
 
@@ -93,13 +95,15 @@ internal class CoverFlowPanel(
     private var builtForHeight = 0
     private var headerTitle: TextView? = null
     private var headerArtist: TextView? = null
-    private var highlight: View? = null
+    private var list: EdgeFadeListView? = null
+    private val tracks = TrackAdapter()
     private var edges: Array<View> = emptyArray()
-    private var rowViews: Array<Row> = emptyArray()
-    private var rows = CoverFlowPanelRows(1)
-    private var timeWidth = -1
 
     private var songs: List<SongItem> = emptyList()
+    /** The selected track: the row that the wheel selected last (its view can still be on the way). */
+    private var selected = 0
+    /** The view that had the focus when the panel opened: it gets the focus back. */
+    private var focusBefore: View? = null
     /** The card that turns: the centre card when the panel opened. */
     private var card: View? = null
 
@@ -128,13 +132,13 @@ internal class CoverFlowPanel(
     private var reflectionChanged = false
     private var sideLevel = 1f
     /** Reads the art of the selected track when the selection is at rest. */
-    private val artRead = Runnable { songs.getOrNull(rows.selected)?.let(readTrackArt) }
+    private val artRead = Runnable { songs.getOrNull(selected)?.let(readTrackArt) }
 
     /** True while the panel shows or turns: it has the wheel and the buttons. */
     val isActive: Boolean get() = state != State.CLOSED
 
     /** The selected track of the panel, or -1 when the panel does not show. */
-    val selectedTrack: Int get() = if (state == State.CLOSED || songs.isEmpty()) -1 else rows.selected
+    val selectedTrack: Int get() = if (state == State.CLOSED || songs.isEmpty()) -1 else selected
 
     /**
      * Turns the centre cover into the panel with [songs], the tracks of [album] in album order. False when it
@@ -143,12 +147,16 @@ internal class CoverFlowPanel(
     fun open(album: SongItem, songs: List<SongItem>): Boolean {
         val view = prepare(album, songs, 0) ?: return false
         state = State.OPENING
+        showMarquee(false)
         view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        // Draws the panel into its layer now, not in the frame where the panel starts to show.
+        // Draws the panel into its layer now, not in the frame where the panel starts to show. With the opacity of
+        // the open panel: the list draws its edge fade as it does there (ListEdges.solidColorBehind).
+        view.alpha = 1f
         try {
             view.buildLayer()
         } catch (_: IllegalStateException) {
         }
+        view.alpha = 0f
         start(1f)
         return true
     }
@@ -173,15 +181,42 @@ internal class CoverFlowPanel(
         val card = centreCard() ?: return null
         this.card = card
         this.songs = songs
+        this.selected = selected.coerceIn(0, songs.size - 1)
         val view = ensureView()
+        val list = list ?: return null
         applyTheme()
-        rows.reset(songs.size, selected)
         setTextIfChanged(headerTitle, album.album)
         setTextIfChanged(headerArtist, CoverFlowOrder.artistOf(album))
-        sizeTimes()
-        bindRows()
-        if (view.width == 0 || view.isLayoutRequested) layOut(view, card.top)
+        tracks.notifyDataSetChanged()
+        list.setSelectionFromTop(this.selected, 0)
+        layOut(view, card.top)
+        // The rows are there now: the selected row gets the focus (and its look)
+        val focus = activity.currentFocus
+        if (focus == null || !isInList(focus)) focusBefore = focus
+        list.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        RowFocus.showRow(list, this.selected)
+        // List Edges = Fade moves a row that is under a fade
+        if (view.isLayoutRequested) layOut(view, card.top)
         return view
+    }
+
+    private fun isInList(view: View): Boolean {
+        var v: View? = view
+        while (v != null) {
+            if (v === list) return true
+            v = v.parent as? View
+        }
+        return false
+    }
+
+    /** The rows of the panel that does not show cannot have the focus: it goes back to the view that had it. */
+    private fun releaseFocus() {
+        val list = list ?: return
+        val before = focusBefore
+        focusBefore = null
+        list.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        if (!list.hasFocus()) return
+        if (before == null || before.windowToken == null || !before.requestFocus()) list.clearFocus()
     }
 
     /** Back: turns the panel into the cover again. False when the panel does not show. */
@@ -215,6 +250,7 @@ internal class CoverFlowPanel(
         landed = false
         art = null
         showMarquee(false)
+        releaseFocus()
         restoreCard()
         panel?.let {
             it.alpha = 0f
@@ -222,21 +258,17 @@ internal class CoverFlowPanel(
             it.setLayerType(View.LAYER_TYPE_NONE, null)
         }
         showAlbumText(1f)
-        songs = emptyList()
+        // The list keeps its rows: an empty list needs a layout pass of the window, at the end of the turn
     }
 
     /** One wheel step. False when the panel does not show (the step is for the covers). */
     fun step(direction: Int): Boolean {
         if (state == State.CLOSED) return false
         if (state == State.CLOSING || state == State.TO_PLAYER) return true
-        if (rows.step(direction, isLoopOn())) {
-            bindRows()
-            click()
-            readArtSoon()
-        } else {
-            // For Wheel Mode Fine: no row to go to
-            RowFocus.atEnd = true
-        }
+        val list = list ?: return true
+        selected = RowFocus.step(list, direction, last = selected) ?: return true
+        click()
+        readArtSoon()
         return true
     }
 
@@ -247,18 +279,18 @@ internal class CoverFlowPanel(
      */
     fun select() {
         if (state == State.OPENING) selectWhenOpen = true
-        if (state != State.OPEN || rows.selected !in songs.indices) return
+        if (state != State.OPEN || selected !in songs.indices) return
         val view = panel
         val card = card
         val place = artPlace()
         if (view == null || card == null || place == null) {
-            onPlay(songs, rows.selected)
+            onPlay(songs, selected)
             return
         }
         // The cover that moves to Now Playing is the art of the track, as Now Playing shows it (not the smaller
         // cover of Cover Flow): the picture does not change when Now Playing shows. The cover is behind the panel now.
         layout.removeCallbacks(artRead)
-        songs[rows.selected].let { if (!showTrackArt(it)) readTrackArt(it) }
+        songs[selected].let { if (!showTrackArt(it)) readTrackArt(it) }
         renderCoverAt(Math.round(place.size))
         art = place
         state = State.TO_PLAYER
@@ -279,20 +311,12 @@ internal class CoverFlowPanel(
      * Playing (the read started at the push of the button). A cover in view at rest does not change.
      */
     fun onTrackArt() {
-        if (state == State.OPEN || (state == State.TO_PLAYER && !landed)) showTrackArt(songs.getOrNull(rows.selected))
+        if (state == State.OPEN || (state == State.TO_PLAYER && !landed)) showTrackArt(songs.getOrNull(selected))
     }
 
     private fun readArtSoon() {
         layout.removeCallbacks(artRead)
         layout.postDelayed(artRead, ART_READ_DELAY_MS)
-    }
-
-    /** The centre button held: the hold action of the selected track. */
-    fun hold(): Boolean {
-        if (state != State.OPEN) return false
-        val song = songs.getOrNull(rows.selected) ?: return false
-        onHold(song)
-        return true
     }
 
     // The turn
@@ -347,9 +371,7 @@ internal class CoverFlowPanel(
             // The frame with the cover at its place was drawn. The start of the track can take some time: the cover
             // waits there alone, as on the iPod. Not at the push of the button: the start keeps the main thread for
             // about 0.1 s, and its callbacks then take a third of the frames of the move (Y2).
-            val songs = songs
-            val index = rows.selected
-            onPlay(songs, index)
+            onPlay(songs, selected)
             return
         }
         elapsedMs += if (lastFrameMs == NO_TIME) FIRST_FRAME_MS else (nowMs - lastFrameMs).coerceIn(1L, MAX_FRAME_MS)
@@ -503,9 +525,6 @@ internal class CoverFlowPanel(
         panel?.let { if (builtForHeight == layout.height) return it else layout.removeView(it) }
         builtForHeight = layout.height
         val areaHeight = (layout.height / d).toInt()
-        val rowCount = CoverFlowFlip.rows(areaHeight)
-        rows = CoverFlowPanelRows(rowCount)
-        timeWidth = -1
 
         // The Cover Flow layout puts the top of each child at the cover top; [place] moves the panel from there.
         val view = FrameLayout(activity)
@@ -531,38 +550,23 @@ internal class CoverFlowPanel(
         })
         view.addView(header)
 
-        // One highlight for all rows: a step moves it, and no row changes its background.
-        highlight = View(activity).apply {
-            background = ListItemViewFactory.createFocusedButtonBackground()
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(CoverFlowFlip.ROW_HEIGHT)).apply {
+        // The tracks: a list as the song lists, below the header
+        list = EdgeFadeListView(activity).apply {
+            divider = ColorDrawable(0)
+            dividerHeight = 0
+            selector = ColorDrawable(0)
+            itemsCanFocus = true
+            isSoundEffectsEnabled = false
+            // Only the rows of the open panel take the focus. A list view that has the focus takes the centre button,
+            // and Cover Flow then gets no push to open the panel
+            isFocusable = false
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            adapter = tracks
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
                 topMargin = px(CoverFlowFlip.HEADER_HEIGHT)
             }
         }
-        view.addView(highlight)
-
-        rowViews = Array(rowCount) { i ->
-            val title = rowText().apply {
-                ellipsize = TextUtils.TruncateAt.MARQUEE
-                marqueeRepeatLimit = -1
-                isHorizontalFadingEdgeEnabled = true
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            val time = rowText().apply {
-                gravity = Gravity.RIGHT
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = px(TIME_GAP) }
-            }
-            view.addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(inset, 0, inset, 0)
-                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(CoverFlowFlip.ROW_HEIGHT)).apply {
-                    topMargin = px(CoverFlowFlip.HEADER_HEIGHT + i * CoverFlowFlip.ROW_HEIGHT)
-                }
-                addView(title)
-                addView(time)
-            })
-            Row(title, time)
-        }
+        view.addView(list)
 
         // A thin line at each side, as on the iPod
         edges = Array(2) { i ->
@@ -605,11 +609,6 @@ internal class CoverFlowPanel(
         }
     }
 
-    private fun rowText(): TextView = PanelText().apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, CoverFlowFlip.ROW_TEXT_SIZE * d)
-        typeface = ThemeManager.getCustomFontBold()
-    }
-
     /** The colours of the theme now (the panel is kept when the theme changes). The header is the same in each theme. */
     private fun applyTheme() {
         panel?.setBackgroundColor(ThemeManager.getOverlayBackgroundColor())
@@ -617,48 +616,52 @@ internal class CoverFlowPanel(
         for (edge in edges) edge.setBackgroundColor(line)
     }
 
-    /** One width for all times of the album: the widest. A row then keeps its text sizes when the tracks move. */
-    private fun sizeTimes() {
-        val paint = rowViews.firstOrNull()?.time?.paint ?: return
-        var widest = 0f
-        for (song in songs) if (song.durationMs > 0) widest = Math.max(widest, paint.measureText(TimeFormat.format(song.durationMs)))
-        val width = Math.ceil(widest.toDouble()).toInt()
-        if (width == timeWidth) return
-        timeWidth = width
-        for (row in rowViews) {
-            val lp = row.time.layoutParams
-            lp.width = width
-            row.time.layoutParams = lp
-        }
-    }
+    /**
+     * The rows of the tracks: the title and the time ([ListItemViewFactory.createTextPairRow]). A push plays the album
+     * from the track; a hold does the hold action of the track.
+     */
+    private inner class TrackAdapter : BaseAdapter() {
+        override fun getCount(): Int = songs.size
 
-    /** Shows the tracks in view and the highlight. A text that did not change is not set again. */
-    private fun bindRows() {
-        val normal = ThemeManager.getTextColorPrimary()
-        val focused = ThemeManager.getListButtonFocusedTextColor()
-        for (i in rowViews.indices) {
-            val row = rowViews[i]
-            val track = rows.trackAt(i)
-            val song = songs.getOrNull(track)
-            setTextIfChanged(row.title, song?.title ?: "")
-            setTextIfChanged(row.time, if (song != null && song.durationMs > 0) TimeFormat.format(song.durationMs) else "")
-            val color = if (song != null && track == rows.selected) focused else normal
-            if (row.title.currentTextColor != color) {
-                row.title.setTextColor(color)
-                row.time.setTextColor(color)
+        override fun getItem(position: Int): Any = songs[position]
+
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val row = convertView as? ViewGroup ?: newRow()
+            val song = songs[position]
+            row.tag = position
+            setTextIfChanged(row.getChildAt(0) as? TextView, song.title)
+            setTextIfChanged(row.getChildAt(1) as? TextView, if (song.durationMs > 0) TimeFormat.format(song.durationMs) else "")
+            // A kept row: the colours of the theme now
+            FocusLook.of(row).refresh()
+            return row
+        }
+
+        private fun newRow(): ViewGroup = ListItemViewFactory.createTextPairRow(activity, ROW).apply {
+            layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, px(ROW.height))
+            setOnClickListener { row ->
+                click()
+                selected = row.tag as? Int ?: selected
+                select()
+            }
+            setOnLongClickListener { row ->
+                val index = row.tag as? Int ?: selected
+                val song = songs.getOrNull(index)
+                if (state == State.OPEN && song != null) {
+                    click()
+                    selected = index
+                    onHold(song, index)
+                }
+                true
             }
         }
-        highlight?.translationY = (rows.selected - rows.first) * CoverFlowFlip.ROW_HEIGHT * d
-        if (state == State.OPEN) showMarquee(true)
     }
 
-    /** A long title of the selected track moves ([on]); the other titles stay. */
+    /** The long title of the selected track moves ([on]). The focus starts it; a turn stops it (the panel is one texture then). */
     private fun showMarquee(on: Boolean) {
-        for (i in rowViews.indices) {
-            val selected = on && rows.trackAt(i) == rows.selected
-            val title = rowViews[i].title
-            if (title.isSelected != selected) title.isSelected = selected
-        }
+        val title = (list?.focusedChild as? ViewGroup)?.getChildAt(0) ?: return
+        if (title.isSelected != on) title.isSelected = on
     }
 
     private fun setTextIfChanged(view: TextView?, text: String) {
@@ -686,8 +689,11 @@ internal class CoverFlowPanel(
         /** Opacity of the line at each side of the panel, in the primary text colour. */
         const val EDGE_ALPHA = 0x33000000
 
-        /** Least space (dp) between a title and its time. */
-        const val TIME_GAP = 8
+        /** The rows of the tracks: smaller than the rows of the lists, both texts in one size. */
+        val ROW = RowMetrics(
+            CoverFlowFlip.ROW_HEIGHT, CoverFlowFlip.ROW_TEXT_SIZE, CoverFlowFlip.ROW_TEXT_SIZE,
+            CoverFlowFlip.TEXT_INSET, CoverFlowFlip.TEXT_INSET
+        )
 
         /** The art of the selected track is read when the selection did not change for this time. */
         const val ART_READ_DELAY_MS = 150L

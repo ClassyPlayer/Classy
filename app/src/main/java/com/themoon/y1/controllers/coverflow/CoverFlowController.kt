@@ -104,8 +104,6 @@ class CoverFlowController(
     private var panelTextLevel = 1f
     /** The centre button came while the covers moved: the panel opens when they are at rest. */
     private var openWhenAtRest = false
-    /** The centre button went down while the panel had the buttons, and its hold did not act. */
-    private var panelPress = false
     /** The track whose hold opened another screen ([albumListState]), or -1: Back shows the panel at that track again. */
     private var heldTrack = -1
 
@@ -333,7 +331,6 @@ class CoverFlowController(
                     showCentreText()
                 },
                 click = clickFeedback,
-                isLoopOn = { RowFocus.isLoopOn(activity) },
                 fadeSideCovers = { level ->
                     // The panel shows only while the covers are at rest: card i is at slot i.
                     val views = cfViews
@@ -363,7 +360,14 @@ class CoverFlowController(
                         placeCards(motion.pos)
                     }
                 },
-                onHold = onHoldSong
+                onHold = { song, index ->
+                    onHoldSong(song)
+                    if (!isOpen()) {
+                        // The hold action opened a screen: Back from it shows this track of the panel again.
+                        albumListState = NavigationManager.getInstance().currentState
+                        heldTrack = index
+                    }
+                }
             )
         }
         cfViews = views
@@ -1148,29 +1152,11 @@ class CoverFlowController(
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            if (panel?.isActive == true && event.repeatCount == 0) {
-                // A track plays on release, so that a hold can act in its place (onKeyLongPress)
-                panelPress = true
-                event.startTracking()
-            }
-            // Open the album on release (onKeyUp); on press, the release went to the album list and played a song
+            // Open the album on release (onKeyUp); on press, the release went to the album list and played a song.
+            // On the track panel, the centre button goes to the selected row, as in all lists.
             return true
         }
         return false
-    }
-
-    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER) return false
-        if (!panelPress || panel?.isActive != true) return false
-        panelPress = false
-        clickFeedback()
-        val track = panel?.selectedTrack ?: -1
-        if (panel?.hold() == true && !isOpen()) {
-            // The hold action opened a screen: Back from it shows this track of the panel again.
-            albumListState = NavigationManager.getInstance().currentState
-            heldTrack = track
-        }
-        return true
     }
 
     /** Back on the track panel turns it into the cover again. */
@@ -1181,15 +1167,8 @@ class CoverFlowController(
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            if (panel?.isActive == true) {
-                // Only a press that started on the panel, and that was not a hold
-                if (panelPress && !event.isCanceled) {
-                    clickFeedback()
-                    panel?.select()
-                }
-                panelPress = false
-                return true
-            }
+            // The rows of the track panel take the centre button: one that comes here did not start on a row
+            if (panel?.isActive == true) return true
             if (currentCoverFlowIndex in uniqueAlbumList.indices) {
                 clickFeedback()
                 val chosen = uniqueAlbumList[currentCoverFlowIndex]
