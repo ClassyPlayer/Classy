@@ -45,15 +45,15 @@ class ChargeMonitorFormatTest {
 class ChargeAutoTest {
     @Test
     fun theStepGoesDownWithTheTemperatureAndBackOnlyWithTheHysteresis() {
-        assertEquals(0, ChargeAuto.stepFor(0, 250, 350))
-        assertEquals(1, ChargeAuto.stepFor(0, 300, 350))
-        assertEquals(3, ChargeAuto.stepFor(0, 450, 350))
+        assertEquals(0, ChargeAuto.stepFor(0, 250, 300))
+        assertEquals(1, ChargeAuto.stepFor(0, 300, 300))
+        assertEquals(3, ChargeAuto.stepFor(0, 450, 300))
         // 29 C: still step 1 (it came from 30 C); 27.9 C: back to 0
-        assertEquals(1, ChargeAuto.stepFor(1, 290, 350))
-        assertEquals(0, ChargeAuto.stepFor(1, 279, 350))
-        assertEquals(3, ChargeAuto.stepFor(3, 385, 350))
-        assertEquals(2, ChargeAuto.stepFor(3, 375, 350))
-        assertEquals(2, ChargeAuto.stepFor(0, null, 350))
+        assertEquals(1, ChargeAuto.stepFor(1, 290, 300))
+        assertEquals(0, ChargeAuto.stepFor(1, 279, 300))
+        assertEquals(3, ChargeAuto.stepFor(3, 385, 300))
+        assertEquals(2, ChargeAuto.stepFor(3, 375, 300))
+        assertEquals(2, ChargeAuto.stepFor(0, null, 300))
     }
 
     @Test
@@ -94,10 +94,14 @@ class ChargeTargetTest {
 
     @Test
     fun theStepsMoveWithTheTarget() {
-        // 45 C: 650 mA from 40 C, 400 from 45, 200 from 50
-        assertEquals(0, ChargeAuto.stepFor(0, 399, 450))
-        assertEquals(1, ChargeAuto.stepFor(0, 400, 450))
-        assertEquals(2, ChargeAuto.stepFor(0, 450, 450))
-        assertEquals(3, ChargeAuto.stepFor(0, 500, 450))
+        // 40 C: 650 mA from 40 C, 400 from 45, 200 from 50
+        assertEquals(0, ChargeAuto.stepFor(0, 399, 400))
+        assertEquals(1, ChargeAuto.stepFor(0, 400, 400))
+        assertEquals(2, ChargeAuto.stepFor(0, 450, 400))
+        assertEquals(3, ChargeAuto.stepFor(0, 500, 400))
+        // 55 C, the highest target: the first limit is at 55 C
+        assertEquals(0, ChargeAuto.stepFor(0, 549, 550))
+        assertEquals(1, ChargeAuto.stepFor(0, 550, 550))
+        assertEquals(40, ChargeTarget.DEFAULT)
     }
 }

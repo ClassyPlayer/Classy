@@ -7,8 +7,8 @@ import java.io.File
  * Lithium-ion ages about twice as fast for each 10 C more, and the current is the heat. The Y2 has no working battery
  * sensor (the kernel always says 25.0 C), so the temperature is the PMIC zone (the charger's chip, next to the battery;
  * the CPU zone is not used: it follows the load, and it is bad for a while after sleep), [pmic].
- * The steps are set by the target temperature ([ChargeTarget]: 35 to 55 C, Settings → Battery → Charge Target): 650 mA from
- * 5 C under it, 400 mA from it, 200 mA from 5 C over it. A step up needs the temperature [HYSTERESIS] under the step's
+ * The steps are set by the target temperature ([ChargeTarget]: 35 to 55 C, Settings → Battery → Charge Target, 40 C at
+ * first): 650 mA from it, 400 mA from 5 C over it, 200 mA from 10 C over it. A step up needs the temperature [HYSTERESIS] under the step's
  * threshold, so the limit does not flip back and forth.
  *
  * shortcut: the limits are first estimates, tune them from Charge Monitor logs of a charge.
@@ -16,8 +16,8 @@ import java.io.File
 object ChargeAuto {
     /** The limit (mA, -1 = none) of each step. */
     val LIMITS = intArrayOf(-1, 650, 400, 200)
-    /** Step 1, 2, 3 start this far (0.1 C) from the target. */
-    private val OFFSETS = intArrayOf(-50, 0, 50)
+    /** Step 1, 2, 3 start this far (0.1 C) over the target. */
+    private val OFFSETS = intArrayOf(0, 50, 100)
     private const val HYSTERESIS = 20
     /** The step when the temperature cannot be read: not full speed. */
     private const val UNKNOWN_STEP = 2
