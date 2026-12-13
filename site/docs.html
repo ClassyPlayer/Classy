@@ -211,6 +211,13 @@ footer p { margin: 6px 0; max-width: 62em; }
       <div class="side-head"><span>Docs</span><span class="bat" aria-hidden="true"></span></div>
       <ol id="toc">
         <li><a href="#top">Overview<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a href="#voice">Voice Search<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-setup">Set it up<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-use">Use it<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-results">Results<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-screen-off">Screen off<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-limits">Limits<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-dev">For developers<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a href="#webdav">WebDAV Sync<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#webdav-setup">Set it up<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#webdav-cert">Certificates<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
@@ -239,10 +246,99 @@ footer p { margin: 6px 0; max-width: 62em; }
       <h1>Documentation</h1>
       <p class="lead">Set-up and use of the features that need more than one screen.</p>
       <div class="cards">
+        <a class="card" href="#voice"><h3>Voice Search</h3><p>Hold Play/Pause and say a song. The speech model and how to use it.</p></a>
         <a class="card" href="#webdav"><h3>WebDAV Sync</h3><p>Copy music from a NAS to the player over Wi-Fi.</p></a>
         <a class="card" href="#audiobooks"><h3>Audiobook Series Cover Flow</h3><p>One cover for each audiobook series, made from your folders.</p></a>
       </div>
     </header>
+
+<section id="voice" class="prose">
+  <p class="kicker">Buttons</p>
+  <h2>Voice Search</h2>
+  <p class="sub">Hold Play/Pause, say an artist and a title, and release the button: the song plays. Classy recognises the speech on the player, with no network. The microphone records only while you hold the button.</p>
+  <p class="path">Setting: <em>Main menu → Settings → Buttons → Hold Play/Pause for Voice Search</em> (last row). It is Off by default: then a hold of Play/Pause stops the music.</p>
+
+  <h3 class="part" id="voice-setup">Set it up</h3>
+  <p>Voice Search needs a speech model: three files, 44 MB together. The model is not in the firmware and not in the app.</p>
+  <ol>
+    <li>On a computer, download <a href="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2"><code>sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2</code></a> (30 MB, from the sherpa-onnx project) and extract it.</li>
+    <li>Make a folder with the name <code>Voice</code> at the top of the internal storage or of the microSD card (the folder that holds <code>Music</code>).</li>
+    <li>Copy these three files into <code>Voice</code>: <code>encoder_model.ort</code>, <code>decoder_model_merged.ort</code> and <code>tokens.txt</code>.</li>
+    <li>On the player, go to <em>Main menu → Settings → Buttons → Hold Play/Pause for Voice Search</em> (last row). Push Center to set it to On.</li>
+    <li>Wait approximately 10 s while the model loads. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
+  </ol>
+  <ul class="points">
+    <li>To copy the files, see <a href="index.html#files">Copy files</a> on the main page.</li>
+    <li>Classy copies the model into its own data. After the first <em>Listening...</em>, you can delete the <code>Voice</code> folder.</li>
+    <li>While the setting is On, the model stays in the memory (approximately 70 MB). Off makes this memory free.</li>
+    <li>After a start of the player, the model loads again in the background. During this time, a hold shows <em>Voice Search is getting ready...</em></li>
+  </ul>
+
+  <h3 class="part" id="voice-use">Use it</h3>
+  <ol>
+    <li>Hold <strong>Play/Pause</strong>. The click comes and <em>Listening...</em> shows. The music or the radio pauses.</li>
+    <li>Say the artist and the title, for example “Arctic Monkeys, 505”.</li>
+    <li>Release the button. <em>Searching...</em> shows. On a Y2, the answer to a short phrase comes after approximately 1.5 s.</li>
+  </ol>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>You say</th><th>What plays</th></tr></thead>
+    <tbody>
+      <tr><td>The artist and the title</td><td>That song. The other songs of the artist are in the queue.</td></tr>
+      <tr><td>The title, “by”, the artist</td><td>The same: “505 by Arctic Monkeys”.</td></tr>
+      <tr><td>Only a title</td><td>That song. If two or more artists have a song with this title, a list shows.</td></tr>
+      <tr><td>Only an artist</td><td>All songs of the artist, from the first one.</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="points">
+    <li>The word “play” at the start does not count: “Play 505” is the same as “505”.</li>
+    <li>A recording stops after 12 s.</li>
+    <li>Capital letters, accents, punctuation, text in brackets and the part after “feat.” do not count.</li>
+    <li>The hold works on most screens. The setting takes the place of the stop: with Voice Search On, a hold of Play/Pause does not stop the music.</li>
+  </ul>
+
+  <h3 class="part" id="voice-results">Results</h3>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>The player shows</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td>Now Playing</td><td>A clear match. It plays at once.</td></tr>
+      <tr><td>A list, with the heard text as its title</td><td>Close matches, 5 at most. Select a row to play it. Push Back to go out: the music that played before plays again.</td></tr>
+      <tr><td>No match. “…”</td><td>No song or artist is near the heard text, which shows between the quotation marks. The music that played before plays again.</td></tr>
+      <tr><td>Nothing heard.</td><td>The recording has no speech. Speak immediately after the click, near the player.</td></tr>
+      <tr><td>Voice Search is getting ready...</td><td>The model loads (approximately 8 s on a Y2). Hold Play/Pause again after some seconds.</td></tr>
+      <tr><td>Voice Search files not found.</td><td>The three model files are not in a <code>Voice</code> folder. Do the steps in <a href="#voice-setup">Set it up</a>.</td></tr>
+      <tr><td>No microphone.</td><td>Classy cannot open the microphone of the player.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="part" id="voice-screen-off">With the screen off</h3>
+  <p>Voice Search also works with the screen off when <em>Main menu → Settings → Buttons → Screen-Off Control</em> is On (<a href="tips.html#screen-off-control">Tips</a>).</p>
+  <ul class="points">
+    <li>Hold Play/Pause until the click comes, speak, and release the button.</li>
+    <li>No list can show. A clear match plays. From the close matches, the best one plays only when it is good. If not, nothing plays.</li>
+    <li>With Voice Search On, a short push of Play/Pause with the screen off plays or pauses when you release the button.</li>
+    <li>With the screen off, only the Play/Pause button of the player starts Voice Search. The button of a headset does not.</li>
+  </ul>
+
+  <h3 class="part" id="voice-limits">Limits</h3>
+  <ul class="points">
+    <li>The model is for English. Names in other languages frequently do not match.</li>
+    <li>A name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
+    <li>Voice Search finds songs and artists. It does not find albums, playlists, audiobooks or podcasts.</li>
+    <li>During a USB drive connection to a computer, nothing plays.</li>
+    <li>Voice Search was tested on a Y2. It is not tested on a Y1.</li>
+  </ul>
+
+  <div class="card dev">
+    <h3 class="part" id="voice-dev">For developers</h3>
+    <ul>
+      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process) and <code>VoiceMatcher</code> (the heard text against the library).</li>
+      <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx with the Moonshine tiny English model. It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
+      <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off).</li>
+      <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>
+      <li><strong>Tests:</strong> <code>app/src/test/java/com/themoon/y1/voice/</code>.</li>
+    </ul>
+  </div>
+</section>
 
 <section id="webdav" class="prose">
   <p class="kicker">Wi-Fi</p>
