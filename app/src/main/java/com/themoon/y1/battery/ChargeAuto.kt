@@ -5,8 +5,8 @@ import java.io.File
 /**
  * Charge Speed Auto: the limit steps down as the player warms (Y2 battery 1300 mAh: 650 mA is 0.5 C, 400 mA 0.3 C).
  * Lithium-ion ages about twice as fast for each 10 C more, and the current is the heat. The Y2 has no working battery
- * sensor (the kernel always says 25.0 C), so the temperature is the hotter of the CPU and the PMIC (the charger's chip)
- * zones, [board]. A step up needs it [HYSTERESIS] cooler than the step's threshold, so the limit does not flip back and forth.
+ * sensor (the kernel always says 25.0 C), so the temperature is the PMIC zone (the charger's chip, next to the battery;
+ * the CPU zone is not used: it follows the load, and it is bad for a while after sleep), [pmic]. A step up needs it [HYSTERESIS] cooler than the step's threshold, so the limit does not flip back and forth.
  *
  * shortcut: the temperatures and limits are first estimates (30 C is the first step), tune them from Charge Monitor logs of a charge.
  */
@@ -37,14 +37,13 @@ object ChargeAuto {
         return null
     }
 
-    /** A reading under this (0.1 C) is a bad one: the CPU zone gives 0 to 20 C for a while after sleep, the Y2 is never that cool. */
+    /** A reading under this (0.1 C) is a bad one: a zone can give 0 to 20 C for a while after sleep, the Y2 is never that cool. */
     private const val PLAUSIBLE = 200
 
-    /** The hotter of the CPU and the PMIC (0.1 C); null when neither can be read. */
-    fun board(): Int? = pick(zone("mtktscpu"), zone("mtktspmic"))
+    /** The PMIC temperature (0.1 C); null when it cannot be read or is not plausible (the step is then [UNKNOWN_STEP]). */
+    fun pmic(): Int? = plausible(zone("mtktspmic"))
 
-    /** The hotter of the readings that are plausible; null when none is (the step is then [UNKNOWN_STEP]). */
-    fun pick(vararg temps: Int?): Int? = temps.filterNotNull().filter { it >= PLAUSIBLE }.maxOrNull()
+    fun plausible(temp: Int?): Int? = temp?.takeIf { it >= PLAUSIBLE }
 
     /** The limit for the temperature now ([temp] in 0.1 C, null = unknown); keeps the step it is in. */
     fun next(temp: Int?): Int {
