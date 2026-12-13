@@ -966,9 +966,14 @@ class CoverFlowController(
 
     /**
      * A card text. Its alpha is a display-list property, as for other views: a TextView with no background otherwise
-     * draws the alpha itself, so each alpha change (each frame while it fades) records its text again.
+     * draws the alpha itself, so each alpha change (each frame while it fades) records its text again. Its text
+     * changes at each step, so it has its own bitmap from the layout of the card ([prepareCard]), not from the first pass.
      */
     private inner class CardText : ClassyTextView(activity) {
+        init {
+            ownBitmapOnly = true
+        }
+
         override fun onSetAlpha(alpha: Int): Boolean = false
     }
 
