@@ -2,6 +2,7 @@ package com.themoon.y1.views
 
 import android.content.Context
 import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
@@ -24,11 +25,8 @@ object ListItemViewFactory {
 
     fun createButtonBackground(color: Int): GradientDrawable = GradientDrawable().apply { setColor(color) }
 
-    /** The blue gradient of the selected row. */
-    fun createFocusedButtonBackground(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(0xFF62B7F5.toInt(), 0xFF2588DC.toInt(), 0xFF0865C4.toInt())
-    )
+    /** The background of the selected row: the blue gradient of the iPod ([SelectionBarDrawable]). */
+    fun createFocusedButtonBackground(): Drawable = SelectionBarDrawable()
 
     fun createListButtonWithIcon(
         context: Context,
