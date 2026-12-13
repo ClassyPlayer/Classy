@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -123,6 +124,34 @@ class MediaLibraryCacheTest {
         )
         val music = mlm.parseLibraryCache(json) { _, _ -> true }.music
         assertEquals(listOf(1729000000000L, 1729000000000L), music.map { it.dateModified })
+    }
+
+    @Test
+    fun tracksWithEqualTextsShareOneString() {
+        val tags = """"artist":"X","album":"Al","year":"1999","genre":"Rock","albumArtist":"X","composer":"C","releaseType":"album","mood":"calm""""
+        val json = JSONObject(
+            """{"v":${MediaLibraryManager.CACHE_VERSION},"music":[
+              {"path":"/music/1.mp3","title":"One",$tags},
+              {"path":"/music/2.mp3","title":"Two",$tags}
+            ],"books":[{"path":"/books/b.m4b","title":"B","artist":"X","album":"Book"}]}"""
+        )
+        val cache = mlm.parseLibraryCache(json) { _, _ -> true }
+        val (a, b) = cache.music
+
+        assertEquals(listOf("One", "Two"), cache.music.map { it.title })
+        assertEquals(listOf("X", "Al", "1999", "Rock", "X", "C", "album", "calm"),
+            listOf(b.artist, b.album, b.year, b.genre, b.albumArtist, b.composer, b.releaseType, b.mood))
+        assertSame(a.artist, b.artist)
+        assertSame(a.album, b.album)
+        assertSame(a.year, b.year)
+        assertSame(a.genre, b.genre)
+        assertSame(a.albumArtist, b.albumArtist)
+        assertSame(a.composer, b.composer)
+        assertSame(a.releaseType, b.releaseType)
+        assertSame(a.mood, b.mood)
+        // also across fields and across the two lists
+        assertSame(a.artist, a.albumArtist)
+        assertSame(a.artist, cache.books[0].artist)
     }
 
     @Test
