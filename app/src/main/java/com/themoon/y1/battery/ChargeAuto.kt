@@ -6,15 +6,18 @@ import java.io.File
  * Charge Speed Auto: the limit steps down as the player warms (Y2 battery 1300 mAh: 650 mA is 0.5 C, 400 mA 0.3 C).
  * Lithium-ion ages about twice as fast for each 10 C more, and the current is the heat. The Y2 has no working battery
  * sensor (the kernel always says 25.0 C), so the temperature is the PMIC zone (the charger's chip, next to the battery;
- * the CPU zone is not used: it follows the load, and it is bad for a while after sleep), [pmic]. A step up needs it [HYSTERESIS] cooler than the step's threshold, so the limit does not flip back and forth.
+ * the CPU zone is not used: it follows the load, and it is bad for a while after sleep), [pmic].
+ * The steps are set by the target temperature ([ChargeTarget]: 35 to 55 C, Settings → Battery → Charge Target): 650 mA from
+ * 5 C under it, 400 mA from it, 200 mA from 5 C over it. A step up needs the temperature [HYSTERESIS] under the step's
+ * threshold, so the limit does not flip back and forth.
  *
- * shortcut: the temperatures and limits are first estimates (30 C is the first step), tune them from Charge Monitor logs of a charge.
+ * shortcut: the limits are first estimates, tune them from Charge Monitor logs of a charge.
  */
 object ChargeAuto {
     /** The limit (mA, -1 = none) of each step. */
     val LIMITS = intArrayOf(-1, 650, 400, 200)
-    /** From this battery temperature (0.1 C) up: step 1, 2, 3. */
-    private val UP = intArrayOf(300, 350, 400)
+    /** Step 1, 2, 3 start this far (0.1 C) from the target. */
+    private val OFFSETS = intArrayOf(-50, 0, 50)
     private const val HYSTERESIS = 20
     /** The step when the temperature cannot be read: not full speed. */
     private const val UNKNOWN_STEP = 2
@@ -45,17 +48,17 @@ object ChargeAuto {
 
     fun plausible(temp: Int?): Int? = temp?.takeIf { it >= PLAUSIBLE }
 
-    /** The limit for the temperature now ([temp] in 0.1 C, null = unknown); keeps the step it is in. */
-    fun next(temp: Int?): Int {
-        step = stepFor(step, temp)
+    /** The limit for the temperature now ([temp] in 0.1 C, null = unknown) and the [target] (0.1 C); keeps the step it is in. */
+    fun next(temp: Int?, target: Int): Int {
+        step = stepFor(step, temp, target)
         return LIMITS[step]
     }
 
-    fun stepFor(previous: Int, temp: Int?): Int {
+    fun stepFor(previous: Int, temp: Int?, target: Int): Int {
         if (temp == null) return UNKNOWN_STEP
         var s = previous
-        while (s < UP.size && temp >= UP[s]) s++
-        while (s > 0 && temp < UP[s - 1] - HYSTERESIS) s--
+        while (s < OFFSETS.size && temp >= target + OFFSETS[s]) s++
+        while (s > 0 && temp < target + OFFSETS[s - 1] - HYSTERESIS) s--
         return s
     }
 }

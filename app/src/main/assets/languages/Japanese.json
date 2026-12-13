@@ -943,5 +943,7 @@
   "Limit": "制限",
   "not set by the app": "アプリは未設定",
   "none": "なし",
-  "Auto (by temperature)": "自動（温度による）"
+  "Auto (by temperature)": "自動（温度による）",
+  "Charge Target": "充電温度",
+  "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.": "この PMIC 温度を超えると充電が遅くなります。PMIC は通常約 40 °Cです。45 °C は妥当、55 °C は高いです。"
 }

@@ -16,6 +16,8 @@ import com.themoon.y1.DeviceModel
 import com.themoon.y1.Prefs
 import com.themoon.y1.battery.BatteryUsageView
 import com.themoon.y1.battery.ChargeSpeed
+import com.themoon.y1.battery.ChargeTarget
+import com.themoon.y1.battery.ChargeTargetView
 import com.themoon.y1.MainActivity
 import com.themoon.y1.controllers.player.LyricsScript
 import com.themoon.y1.R
@@ -305,6 +307,9 @@ class SettingsController(
             // Y2 only (the Y1 is not tested): the wall charger's 1100 mA heats the player; the y2_chargelimit module limits it
             cycle("Charge Speed", Prefs.CHARGE_SPEED, ChargeSpeed.LABELS, visible = { ChargeSpeed.available() },
                 onChange = { ChargeSpeed.apply(activity) }),
+            // The PMIC temperature that Auto keeps; grey while Charge Speed is not Auto
+            action("Charge Target", { "${ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(prefs))} \u00B0C" }, opens = true,
+                enabled = { Prefs.CHARGE_SPEED.get(prefs) == ChargeSpeed.AUTO }, visible = { ChargeSpeed.available() }) { openPage("ChargeTarget") },
             action("Charge Monitor", visible = { DeviceModel.isY2(Build.MODEL) }) { openPage("ChargeMonitor") },
         // Other players keep the one row on the top level; the Y2 opens the group
         ), direct = !DeviceModel.isY2(Build.MODEL)),
@@ -408,6 +413,7 @@ class SettingsController(
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
+                "ChargeTarget" -> return chargeTargetSpec()
                 "ChargeMonitor" -> return ListSpec(localize("Charge Monitor"),
                     listOf(RowSpec("monitor", RowLook.CUSTOM, view = com.themoon.y1.battery.ChargeMonitorView(activity, localize))))
             }
@@ -471,6 +477,8 @@ class SettingsController(
             return true
         }
         if (screen.drop()) return true
+        // The target is saved at each step: Auto uses it now, not at its next check
+        if (page == SettingsSubMode.Page("ChargeTarget")) ChargeSpeed.apply(activity)
         onNavigateBack()
         return true
     }
@@ -479,6 +487,10 @@ class SettingsController(
         if (page == SettingsSubMode.Page(BATTERY_USAGE)) {
             // The wheel changes the range: down = Last 10 Days, up = Last 24 Hours
             if (batteryUsageView?.step(delta) == true) clickFeedback()
+            return true
+        }
+        if (page == SettingsSubMode.Page("ChargeTarget")) {
+            if (chargeTargetView?.step(delta) == true) clickFeedback()
             return true
         }
         return screen.wheel(delta, event.eventTime)
@@ -964,6 +976,19 @@ class SettingsController(
         }
         batteryUsageView = view
         return ListSpec(localize("Battery"), listOf(RowSpec(BATTERY_USAGE, RowLook.CUSTOM, view = view, onClick = { view.toggle() })))
+    }
+
+    private var chargeTargetView: ChargeTargetView? = null
+
+    /** Charge Target: the slider; the wheel moves it (onWheel), each value is saved at once. */
+    private fun chargeTargetSpec(): ListSpec {
+        val view = ChargeTargetView(activity, localize, ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(prefs))) {
+            Prefs.CHARGE_TARGET.set(prefs, it)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        chargeTargetView = view
+        return ListSpec(localize("Charge Target"), listOf(RowSpec("target", RowLook.CUSTOM, view = view)))
     }
 
     // --- Main Menu Items and Music Menu Items ---

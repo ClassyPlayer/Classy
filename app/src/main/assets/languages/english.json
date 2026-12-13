@@ -943,5 +943,7 @@
   "Limit": "Limit",
   "not set by the app": "not set by the app",
   "none": "none",
-  "Auto (by temperature)": "Auto (by temperature)"
+  "Auto (by temperature)": "Auto (by temperature)",
+  "Charge Target": "Charge Target",
+  "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.": "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high."
 }

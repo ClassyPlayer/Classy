@@ -45,15 +45,15 @@ class ChargeMonitorFormatTest {
 class ChargeAutoTest {
     @Test
     fun theStepGoesDownWithTheTemperatureAndBackOnlyWithTheHysteresis() {
-        assertEquals(0, ChargeAuto.stepFor(0, 250))
-        assertEquals(1, ChargeAuto.stepFor(0, 300))
-        assertEquals(3, ChargeAuto.stepFor(0, 450))
+        assertEquals(0, ChargeAuto.stepFor(0, 250, 350))
+        assertEquals(1, ChargeAuto.stepFor(0, 300, 350))
+        assertEquals(3, ChargeAuto.stepFor(0, 450, 350))
         // 29 C: still step 1 (it came from 30 C); 27.9 C: back to 0
-        assertEquals(1, ChargeAuto.stepFor(1, 290))
-        assertEquals(0, ChargeAuto.stepFor(1, 279))
-        assertEquals(3, ChargeAuto.stepFor(3, 385))
-        assertEquals(2, ChargeAuto.stepFor(3, 375))
-        assertEquals(2, ChargeAuto.stepFor(0, null))
+        assertEquals(1, ChargeAuto.stepFor(1, 290, 350))
+        assertEquals(0, ChargeAuto.stepFor(1, 279, 350))
+        assertEquals(3, ChargeAuto.stepFor(3, 385, 350))
+        assertEquals(2, ChargeAuto.stepFor(3, 375, 350))
+        assertEquals(2, ChargeAuto.stepFor(0, null, 350))
     }
 
     @Test
@@ -78,5 +78,26 @@ class ChargeAutoPickTest {
         assertEquals(null, ChargeAuto.plausible(0))
         assertEquals(null, ChargeAuto.plausible(84))
         assertEquals(null, ChargeAuto.plausible(null))
+    }
+}
+
+class ChargeTargetTest {
+    @Test
+    fun theTargetStaysInItsRangeAndMovesOneDegreeAStep() {
+        assertEquals(36, ChargeTarget.step(35, 1))
+        assertEquals(35, ChargeTarget.step(35, -1))
+        assertEquals(55, ChargeTarget.step(55, 3))
+        assertEquals(44, ChargeTarget.step(45, -2))
+        assertEquals(35, ChargeTarget.clamp(10))
+        assertEquals(55, ChargeTarget.clamp(90))
+    }
+
+    @Test
+    fun theStepsMoveWithTheTarget() {
+        // 45 C: 650 mA from 40 C, 400 from 45, 200 from 50
+        assertEquals(0, ChargeAuto.stepFor(0, 399, 450))
+        assertEquals(1, ChargeAuto.stepFor(0, 400, 450))
+        assertEquals(2, ChargeAuto.stepFor(0, 450, 450))
+        assertEquals(3, ChargeAuto.stepFor(0, 500, 450))
     }
 }

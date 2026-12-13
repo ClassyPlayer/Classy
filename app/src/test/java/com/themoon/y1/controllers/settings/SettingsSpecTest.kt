@@ -59,7 +59,7 @@ class SettingsSpecTest {
                     "Hold Back for Now Playing", "Hold Play/Pause for Voice Search"
                 ),
                 "Connectivity" to listOf("Bluetooth", "Wi-Fi", "Web Server", "Auto USB Drive", "Use as USB Drive"),
-                "Battery" to listOf("Battery", "Charge Speed", "Charge Monitor"),
+                "Battery" to listOf("Battery", "Charge Speed", "Charge Target", "Charge Monitor"),
                 "Library" to listOf("Jellyfin Sync", "WebDAV Sync", "No Playlist Duplicates", "Last.fm Account", "Scrobble to Last.fm", "Clear Album Art & Info"),
                 "Date & Time" to listOf("Date & Time"),
                 "General" to listOf(

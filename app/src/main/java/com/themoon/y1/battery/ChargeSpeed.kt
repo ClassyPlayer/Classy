@@ -72,7 +72,7 @@ object ChargeSpeed {
         worker.execute {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
-                val ma = if (value == AUTO) ChargeAuto.next(ChargeAuto.pmic()) else limit(value)
+                val ma = if (value == AUTO) ChargeAuto.next(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10) else limit(value)
                 if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)

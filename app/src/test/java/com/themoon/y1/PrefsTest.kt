@@ -59,7 +59,7 @@ class PrefsTest {
             // Settings → Playback → After Sleep Timer, and the last custom time of the Sleep Timer list
             "sleep_timer_end", "sleep_timer_custom_minutes",
             // Settings → Battery → Charge Speed (Y2)
-            "charge_speed")
+            "charge_speed", "charge_target")
         assertEquals(before + added, Prefs.RESETTABLE.map { it.key }.toSet())
     }
 
