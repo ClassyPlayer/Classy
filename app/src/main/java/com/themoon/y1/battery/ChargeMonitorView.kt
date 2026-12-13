@@ -36,7 +36,7 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
     /** One loop, and only while the view shows (Settings can stay attached but hidden, under Now Playing). */
     private fun sync() {
         removeCallbacks(tick)
-        if (isAttachedToWindow && isShown) post(tick)
+        if (windowToken != null && isShown) post(tick)
     }
 
     override fun onAttachedToWindow() {
