@@ -600,6 +600,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
         applyTheme()
         com.themoon.y1.managers.AutoThemeManager.start(this)
         Handler(Looper.getMainLooper()).postDelayed({ usbStateReceiverReady = true }, 2000)
+        com.themoon.y1.voice.VoiceSearch.onAppStart(this)
         Notice.takePending()?.let { Notice.show(this, it) }
     }
 
@@ -1682,6 +1683,18 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 pm?.isScreenOn ?: true
             }
 
+            // A Play/Pause press that started with the screen off (Voice Search) ends here also when the screen is on now
+            if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && com.themoon.y1.voice.VoiceSearch.hasScreenOffPress) {
+                instance?.let { com.themoon.y1.voice.VoiceSearch.onScreenOffPlayPause(it, event) }
+                return
+            }
+            // A hold that started on a screen ends here when the screen went off before the release
+            if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && event.action == KeyEvent.ACTION_UP &&
+                com.themoon.y1.voice.VoiceSearch.isHolding) {
+                instance?.let { com.themoon.y1.voice.VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn, canceled = event.isCanceled) }
+                return
+            }
+
             if (!isScreenOn) {
                 val isScreenOffCtrl = instance?.isScreenOffControlEnabled
                     ?: Prefs.SCREEN_OFF_CONTROL.get(AppPrefs.get(context))
@@ -1698,6 +1711,13 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 // The radio keeps its own Next/Previous (skip on the press), below
                 if (isSkip && !com.themoon.y1.managers.AudioSources.app.radioHasButtons) {
                     router.onScreenOffSkipKey(event)
+                    return
+                }
+                // Voice Search: a hold of the Y2's own Play/Pause records a phrase, so a short press acts on its release
+                val main = instance
+                if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && keys.isOwnButtonDevice(device) &&
+                    main != null && com.themoon.y1.voice.VoiceSearch.isEnabled(main)) {
+                    com.themoon.y1.voice.VoiceSearch.onScreenOffPlayPause(main, event)
                     return
                 }
             }
