@@ -180,7 +180,7 @@ class InputRouter private constructor() {
 
         // Voice Search records while Play/Pause is held: the release ends the recording (the release goes on below)
         if (action == KeyEvent.ACTION_UP && isPlayPauseKey(keyCode)) {
-            MainActivity.instance?.let { VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn && !isFakeScreenOff) }
+            MainActivity.instance?.let { VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn && !isFakeScreenOff, canceled = event.isCanceled) }
         }
 
         // Intercept while USB mass storage modal is active

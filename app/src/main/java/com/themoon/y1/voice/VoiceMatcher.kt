@@ -9,7 +9,8 @@ import java.text.Normalizer
  */
 class VoiceMatcher(tracks: List<Track>) {
 
-    class Track(val artist: String, val title: String)
+    /** [artists]: each artist of a tag with more than one ("A;B" is A and B). Each one also finds the track. */
+    class Track(val artist: String, val title: String, val artists: List<String> = emptyList())
 
     enum class Kind { TRACK, TITLE, ARTIST }
 
@@ -40,6 +41,17 @@ class VoiceMatcher(tracks: List<Track>) {
             val title = normalize(t.title)
             // A title with no plain text (other script) has no track or title entry, but its artist has one
             entry(Kind.ARTIST, artist, t.artist)?.tracks?.add(i)
+            // Each artist of a tag with more than one: its own artist entry and its own "artist title" entry
+            if (t.artists.size > 1) {
+                for (name in t.artists) {
+                    val one = plainArtists.getOrPut(name) { normalize(name) }
+                    if (one == artist) continue
+                    entry(Kind.ARTIST, one, name)?.tracks?.let { if (it.lastOrNull() != i) it.add(i) }
+                    if (title.isNotEmpty() && one.isNotEmpty()) {
+                        entry(Kind.TRACK, "$one $title", "$name – ${t.title}")?.let { if (it.tracks.isEmpty()) it.tracks.add(i) }
+                    }
+                }
+            }
             if (title.isEmpty()) continue
             // The same artist and title again (another album): the first one is enough
             entry(Kind.TRACK, if (artist.isEmpty()) title else "$artist $title", "${t.artist} – ${t.title}")?.let { if (it.tracks.isEmpty()) it.tracks.add(i) }

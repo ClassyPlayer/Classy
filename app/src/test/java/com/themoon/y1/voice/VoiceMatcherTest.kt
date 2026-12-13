@@ -130,6 +130,21 @@ class VoiceMatcherTest {
     }
 
     @Test
+    fun eachArtistOfATagWithMoreThanOneFindsTheTrack() {
+        val m = VoiceMatcher(listOf(
+            VoiceMatcher.Track("Muse; Radiohead", "Starlight", listOf("Muse", "Radiohead")),
+            VoiceMatcher.Track("Muse", "Hysteria", listOf("Muse"))
+        ))
+        val artist = m.search("muse", 5).first()
+        assertEquals(Kind.ARTIST, artist.kind)
+        assertEquals(listOf(0, 1), artist.tracks)
+        val track = m.search("radiohead starlight", 5).first()
+        assertEquals(Kind.TRACK, track.kind)
+        assertEquals(100, track.score)
+        assertEquals(listOf(0), track.tracks)
+    }
+
+    @Test
     fun aTrackAndAnArtistWithTheSameTextAreTwoEntries() {
         // "Queen" is a title of a track with no artist name, and an artist
         val m = VoiceMatcher(listOf(

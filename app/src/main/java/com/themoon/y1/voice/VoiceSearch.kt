@@ -36,6 +36,8 @@ object VoiceSearch {
     /** From the release until the result is shown or played: a new hold must wait, or two results mix. */
     private var searching = false
     private var holdScreenOn = true
+    /** Counts the times the setting went off: a search from before that time gives no result. */
+    private var session = 0
     private var wasPlaying = false
     private var radioWasOn = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -59,7 +61,19 @@ object VoiceSearch {
 
     /** The setting changed: load the model now, or free its memory. */
     fun onSettingChanged(main: MainActivity, on: Boolean) {
-        if (on) VoiceEngine.start(main) else VoiceEngine.stop()
+        if (on) {
+            VoiceEngine.start(main)
+            return
+        }
+        // Off: a recording ends with no search, and a search that runs gives no result (also when the setting goes On again before it ends)
+        session++
+        if (holding) {
+            holding = false
+            handler.removeCallbacks(holdTimeout)
+            recorder.stop()
+            resume()
+        }
+        VoiceEngine.stop()
     }
 
     /**
@@ -123,12 +137,14 @@ object VoiceSearch {
 
     /**
      * Play/Pause is released on a screen (the key came to the activity): ends the recording. Also ends a press
-     * that started with the screen off, when the screen came on before the release.
+     * that started with the screen off, when the screen came on before the release: a short one plays or pauses
+     * here, because the key handling of the screen did not see its start.
      */
-    fun onPlayPauseUp(main: MainActivity, screenOn: Boolean) {
+    fun onPlayPauseUp(main: MainActivity, screenOn: Boolean, canceled: Boolean = false) {
         if (screenOffDown) {
             screenOffDown = false
             handler.removeCallbacks(screenOffHold)
+            if (!screenOffHeld && !canceled) AudioSources.app.playPauseKey()
         }
         if (holding) holdEnd(main, screenOn)
     }
@@ -170,10 +186,11 @@ object VoiceSearch {
         val samples = recorder.stop()
         if (screenOn) Notice.show(main, main.t("Searching..."), long = true)
         val index = prepareIndex()
+        val mine = session
         Thread({
             val result = try { search(main, samples, index.get()) } catch (t: Throwable) { Log.w(TAG, "search: $t"); null }
             handler.post {
-                try { act(main, result, screenOn) } finally { searching = false; releaseWakeLock() }
+                try { act(main, result, screenOn, mine) } finally { searching = false; releaseWakeLock() }
             }
         }, "VoiceSearch").start()
     }
@@ -212,7 +229,7 @@ object VoiceSearch {
         }
         val task = FutureTask {
             val t0 = System.currentTimeMillis()
-            val made = Index(songs, VoiceMatcher(songs.map { VoiceMatcher.Track(it.artist, it.title) }))
+            val made = Index(songs, VoiceMatcher(songs.map { VoiceMatcher.Track(it.artist, it.title, it.getArtists()) }))
             Log.i(TAG, "index of ${songs.size} songs in ${System.currentTimeMillis() - t0} ms")
             made
         }
@@ -223,10 +240,17 @@ object VoiceSearch {
         return task
     }
 
-    private fun act(main: MainActivity, result: Result?, screenOn: Boolean) {
-        if (!isEnabled(main)) {
+    private fun act(main: MainActivity, result: Result?, screenOn: Boolean, mine: Int) {
+        if (mine != session || !isEnabled(main)) {
             // The setting went off during the search: no result, and the recogniser stays off
             resume()
+            return
+        }
+        val usb = main.usbStorageManager
+        if (usb.usbStorageBusy || usb.isStorageOverlayActive) {
+            // A USB share started during the search: the storage is with the computer, nothing must open a file on it
+            wasPlaying = false
+            radioWasOn = false
             return
         }
         if (result == null) {

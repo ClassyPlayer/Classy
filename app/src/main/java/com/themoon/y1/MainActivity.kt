@@ -1691,7 +1691,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
             // A hold that started on a screen ends here when the screen went off before the release
             if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && event.action == KeyEvent.ACTION_UP &&
                 com.themoon.y1.voice.VoiceSearch.isHolding) {
-                instance?.let { com.themoon.y1.voice.VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn) }
+                instance?.let { com.themoon.y1.voice.VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn, canceled = event.isCanceled) }
                 return
             }
 
