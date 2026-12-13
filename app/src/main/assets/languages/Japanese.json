@@ -942,5 +942,6 @@
   "Level": "残量",
   "Limit": "制限",
   "not set by the app": "アプリは未設定",
-  "none": "なし"
+  "none": "なし",
+  "Auto (by temperature)": "自動（温度による）"
 }

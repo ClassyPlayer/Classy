@@ -942,5 +942,6 @@
   "Level": "잔량",
   "Limit": "제한",
   "not set by the app": "앱에서 설정 안 함",
-  "none": "없음"
+  "none": "없음",
+  "Auto (by temperature)": "자동 (온도에 따라)"
 }

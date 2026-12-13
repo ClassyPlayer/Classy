@@ -942,5 +942,6 @@
   "Level": "电量",
   "Limit": "限制",
   "not set by the app": "应用未设置",
-  "none": "无"
+  "none": "无",
+  "Auto (by temperature)": "自动（按温度）"
 }

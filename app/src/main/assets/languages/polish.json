@@ -942,5 +942,6 @@
   "Level": "Poziom",
   "Limit": "Limit",
   "not set by the app": "nie ustawiony przez aplikację",
-  "none": "brak"
+  "none": "brak",
+  "Auto (by temperature)": "Auto (według temperatury)"
 }

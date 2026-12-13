@@ -8,7 +8,8 @@ import java.io.File
 class ChargeSpeedTest {
     @Test
     fun eachValueHasALimitAndAStrangeValueMeansNone() {
-        assertEquals(listOf(-1, 500, 300), ChargeSpeed.LABELS.indices.map(ChargeSpeed::limit))
+        // Auto (3) has no fixed limit: ChargeAuto gives it
+        assertEquals(listOf(-1, 500, 300, -1), ChargeSpeed.LABELS.indices.map(ChargeSpeed::limit))
         assertEquals(-1, ChargeSpeed.limit(7))
     }
 
@@ -37,5 +38,26 @@ class ChargeMonitorFormatTest {
         val lines = ChargeMonitorView.format(ChargeMonitorView.Values(null, null, null, null, null, null, -1), same).lines()
         assertTrue(lines[4].endsWith("?"))
         assertTrue(lines[7].endsWith("none"))
+    }
+}
+
+class ChargeAutoTest {
+    @Test
+    fun theStepGoesDownWithTheTemperatureAndBackOnlyWithTheHysteresis() {
+        assertEquals(0, ChargeAuto.stepFor(0, 250))
+        assertEquals(1, ChargeAuto.stepFor(0, 320))
+        assertEquals(3, ChargeAuto.stepFor(0, 450))
+        // 31 C: still step 1 (it came from 32 C); 29.9 C: back to 0
+        assertEquals(1, ChargeAuto.stepFor(1, 310))
+        assertEquals(0, ChargeAuto.stepFor(1, 299))
+        assertEquals(3, ChargeAuto.stepFor(3, 395))
+        assertEquals(2, ChargeAuto.stepFor(3, 385))
+        assertEquals(2, ChargeAuto.stepFor(0, null))
+    }
+
+    @Test
+    fun theLimitsAreNoneThenFallingAndAutoIsTheLastValue() {
+        assertEquals(listOf(-1, 650, 400, 200), ChargeAuto.LIMITS.toList())
+        assertEquals(ChargeSpeed.AUTO, ChargeSpeed.LABELS.size - 1)
     }
 }

@@ -942,5 +942,6 @@
   "Level": "Level",
   "Limit": "Limit",
   "not set by the app": "not set by the app",
-  "none": "none"
+  "none": "none",
+  "Auto (by temperature)": "Auto (by temperature)"
 }
