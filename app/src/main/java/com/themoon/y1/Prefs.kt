@@ -19,6 +19,7 @@ import com.themoon.y1.models.AlbumYear
 import com.themoon.y1.navigation.LetterJump
 import com.themoon.y1.views.CoverPane
 import com.themoon.y1.views.ListEdges
+import com.themoon.y1.views.SubpixelText
 import com.themoon.y1.views.ToggleStyle
 
 /**
@@ -181,6 +182,7 @@ object Prefs {
     val LIST_EDGES_FADE = add(BoolPref(ListEdges.PREF_KEY, ListEdges.DEFAULT_FADE, PrefGroup.APPEARANCE, resettable = true))
     val MENU_COVER_MOTION = add(BoolPref(CoverPane.PREF, CoverPane.DEFAULT_ON, PrefGroup.APPEARANCE, resettable = true))
     val VIDEO_FILL = add(BoolPref("video_stretch_fill", false, PrefGroup.APPEARANCE, resettable = true))
+    val SUBPIXEL_TEXT = add(BoolPref(SubpixelText.PREF_KEY, SubpixelText.DEFAULT, PrefGroup.APPEARANCE, resettable = true))
 
     // --- Menus ---
     /** Main Menu Items: the item ids in the saved order ([com.themoon.y1.controllers.menu.MenuItems]); "" = the default order. */

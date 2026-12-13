@@ -967,9 +967,12 @@ class CoverFlowController(
     /**
      * A card text. Its alpha is a display-list property, as for other views: a TextView with no background otherwise
      * draws the alpha itself, so each alpha change (each frame while it fades) records its text again.
+     * Grey text only: the card turns, scales and fades without drawing the text again, and subpixel text needs the
+     * pixels as they are on the screen.
      */
     private inner class CardText : ClassyTextView(activity) {
         override fun onSetAlpha(alpha: Int): Boolean = false
+        override val subpixelAllowed: Boolean get() = false
     }
 
     /**

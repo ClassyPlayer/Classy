@@ -54,6 +54,8 @@ internal object SettingsBackupUi {
             return
         }
         val prefs = activity.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        // Read in the process (ClassyApplication), not in onCreate: load the imported value before the recreate
+        com.themoon.y1.views.SubpixelText.load(activity)
         LanguageManager.getInstance(activity).applyLanguage(Prefs.LANGUAGE.get(prefs), reload = true)
         try {
             AudioEffectManager.getInstance().applySoundCheck()

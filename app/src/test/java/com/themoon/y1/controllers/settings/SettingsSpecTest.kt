@@ -51,7 +51,7 @@ class SettingsSpecTest {
                 "Photos" to listOf("Time Per Slide", "Repeat Slideshow", "Shuffle Photos", "Transitions"),
                 "Books" to listOf("Page Colors", "Font Size", "Line Spacing", "Font", "Wheel Scrolls", "Wheel Clicks per Page", "Keep Screen On"),
                 "Status Bar" to listOf("Clock", "Battery Icon", "Battery Percentage"),
-                "Display" to listOf("Brightness", "Backlight", "Theme", "Toggle Style", "List Edges", "Menu Cover Motion", "Fill Video Screen"),
+                "Display" to listOf("Brightness", "Backlight", "Theme", "Toggle Style", "List Edges", "Menu Cover Motion", "Subpixel Text", "Fill Video Screen"),
                 "Menus" to listOf("Main Menu Items", "Music Menu Items", "Group Albums", "Cover Flow", "Series Cover Flow"),
                 "Click Wheel" to listOf("Wheel Mode", "Wheel Loop Scroll", "List Glide", "Letter Jump", "Letter Jump Speed"),
                 "Buttons" to listOf(
