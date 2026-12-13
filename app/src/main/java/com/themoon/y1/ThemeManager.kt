@@ -35,6 +35,7 @@ object ThemeManager {
     private const val BUTTON_FOCUSED_BG = 0xFF2588DC.toInt()
     private const val BUTTON_FOCUSED_TEXT = Color.WHITE
     private const val VALUE_TEXT = 0xFF2588DC.toInt()
+    private const val SCROLL_THUMB_ALPHA = 0x59000000
 
     @Volatile
     private var current: ThemeData = CLASSIC_LIGHT
@@ -134,6 +135,12 @@ object ThemeManager {
     fun getListButtonFocusedBg(): Int = BUTTON_FOCUSED_BG
 
     fun getListButtonFocusedTextColor(): Int = BUTTON_FOCUSED_TEXT
+
+    /**
+     * The scroll thumb of a list ([com.themoon.y1.views.ScrollThumb]): the text colour at about a third, so that the
+     * selection bar shows through it, as on the iPod.
+     */
+    fun getScrollThumbColor(): Int = (current.textPrimary and 0x00FFFFFF) or SCROLL_THUMB_ALPHA
 
     /** The value at the right of a setting row that is not selected: the blue of the iPod (the selected row has the focused text colour). */
     fun getValueTextColor(): Int = VALUE_TEXT
