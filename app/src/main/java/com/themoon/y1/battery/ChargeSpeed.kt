@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 /**
  * Settings → Battery → Charge Speed (Y2): a wall charger charges the Y2 (1300 mAh) at 1100 mA (0.85 C), which heats it. The kernel module
  * y2_chargelimit (tools/y2_wheel) takes a limit in mA in [PARAM]; this writes it (with root) at each app start and
- * each time a charger comes, and when the setting changes (Auto: also every 30 s, by the battery temperature). The kernel keeps the limit until the next boot.
+ * each time a charger comes, and when the setting changes (Auto: also every 30 s, by the CPU and PMIC temperature). The kernel keeps the limit until the next boot.
  */
 object ChargeSpeed {
     private const val TAG = "ChargeSpeed"
@@ -72,18 +72,11 @@ object ChargeSpeed {
         worker.execute {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
-                val ma = if (value == AUTO) ChargeAuto.next(readTemp()) else limit(value)
+                val ma = if (value == AUTO) ChargeAuto.next(ChargeAuto.board()) else limit(value)
                 if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
         }
-    }
-
-    /** The battery temperature in 0.1 C; null when it cannot be read. */
-    private fun readTemp(): Int? = try {
-        File("/sys/class/power_supply/battery/batt_temp").readText().trim().toIntOrNull()
-    } catch (_: Exception) {
-        null
     }
 }

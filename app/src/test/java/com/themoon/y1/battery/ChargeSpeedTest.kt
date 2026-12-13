@@ -27,17 +27,18 @@ class ChargeMonitorFormatTest {
 
     @Test
     fun theLinesShowTheNumbersAndTheSenseDifference() {
-        val lines = ChargeMonitorView.format(ChargeMonitorView.Values("Charging", 4948, 4350, 4030, 250, 73, 300), same).lines()
+        val lines = ChargeMonitorView.format(ChargeMonitorView.Values("Charging", 4948, 4350, 4030, 425, 431, 73, 300), same).lines()
         assertTrue(lines[4].endsWith("320 mV"))
-        assertTrue(lines[5].endsWith("25.0 C"))
-        assertTrue(lines[7].endsWith("300 mA"))
+        assertTrue(lines[5].endsWith("42.5 C"))
+        assertTrue(lines[6].endsWith("43.1 C"))
+        assertTrue(lines[8].endsWith("300 mA"))
     }
 
     @Test
     fun anUnreadableValueIsAQuestionMark() {
-        val lines = ChargeMonitorView.format(ChargeMonitorView.Values(null, null, null, null, null, null, -1), same).lines()
+        val lines = ChargeMonitorView.format(ChargeMonitorView.Values(null, null, null, null, null, null, null, -1), same).lines()
         assertTrue(lines[4].endsWith("?"))
-        assertTrue(lines[7].endsWith("none"))
+        assertTrue(lines[8].endsWith("none"))
     }
 }
 
@@ -45,13 +46,13 @@ class ChargeAutoTest {
     @Test
     fun theStepGoesDownWithTheTemperatureAndBackOnlyWithTheHysteresis() {
         assertEquals(0, ChargeAuto.stepFor(0, 250))
-        assertEquals(1, ChargeAuto.stepFor(0, 320))
+        assertEquals(1, ChargeAuto.stepFor(0, 300))
         assertEquals(3, ChargeAuto.stepFor(0, 450))
-        // 31 C: still step 1 (it came from 32 C); 29.9 C: back to 0
-        assertEquals(1, ChargeAuto.stepFor(1, 310))
-        assertEquals(0, ChargeAuto.stepFor(1, 299))
-        assertEquals(3, ChargeAuto.stepFor(3, 395))
-        assertEquals(2, ChargeAuto.stepFor(3, 385))
+        // 29 C: still step 1 (it came from 30 C); 27.9 C: back to 0
+        assertEquals(1, ChargeAuto.stepFor(1, 290))
+        assertEquals(0, ChargeAuto.stepFor(1, 279))
+        assertEquals(3, ChargeAuto.stepFor(3, 385))
+        assertEquals(2, ChargeAuto.stepFor(3, 375))
         assertEquals(2, ChargeAuto.stepFor(0, null))
     }
 

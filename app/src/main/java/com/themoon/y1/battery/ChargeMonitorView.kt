@@ -61,13 +61,13 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
 
     /** The numbers of the charger; null = not readable. Temp in 0.1 C. */
     class Values(
-        val status: String?, val charger: Int?, val sense: Int?, val battery: Int?, val temp: Int?, val level: Int?,
-        val limit: Int?
+        val status: String?, val charger: Int?, val sense: Int?, val battery: Int?, val cpu: Int?, val pmic: Int?,
+        val level: Int?, val limit: Int?
     )
 
     private fun read(): Values = Values(
         try { File("$DIR/status").readText().trim() } catch (_: Exception) { null },
-        int("ChargerVoltage"), int("ISenseVoltage"), int("batt_vol"), int("batt_temp"), int("capacity"), ChargeSpeed.applied
+        int("ChargerVoltage"), int("ISenseVoltage"), int("batt_vol"), ChargeAuto.zone("mtktscpu"), ChargeAuto.zone("mtktspmic"), int("capacity"), ChargeSpeed.applied
     )
 
     private fun int(name: String): Int? = try {
@@ -79,6 +79,8 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
     companion object {
         private const val DIR = "/sys/class/power_supply/battery"
 
+        private fun temp(t: Int?): String = t?.let { String.format(Locale.US, "%.1f C", it / 10.0) } ?: "?"
+
         /** The lines of the page; [localize] gives the label words (the numbers and units stay). */
         fun format(v: Values, localize: (String) -> String): String {
             fun line(key: String, value: String) = localize(key).padEnd(10) + value
@@ -89,7 +91,9 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
                 line("Sense", v.sense?.let { "$it mV" } ?: "?"),
                 line("Battery", v.battery?.let { "$it mV" } ?: "?"),
                 line("Sense-Bat", diff),
-                line("Temp", v.temp?.let { String.format(Locale.US, "%.1f C", it / 10.0) } ?: "?"),
+                // The battery sensor of the Y2 always says 25.0 C: the CPU and the PMIC (charger chip) zones are the live ones
+                line("CPU", temp(v.cpu)),
+                line("PMIC", temp(v.pmic)),
                 line("Level", v.level?.let { "$it %" } ?: "?"),
                 line("Limit", when (v.limit) {
                     null -> localize("not set by the app")
