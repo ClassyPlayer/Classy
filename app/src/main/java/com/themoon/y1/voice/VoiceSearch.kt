@@ -139,15 +139,18 @@ object VoiceSearch {
     /**
      * Play/Pause is released on a screen (the key came to the activity): ends the recording. Also ends a press
      * that started with the screen off, when the screen came on before the release: a short one plays or pauses
-     * here, because the key handling of the screen did not see its start.
+     * here, because the key handling of the screen did not see its start. True for such a press: it is complete,
+     * and the screen must not get its release.
      */
-    fun onPlayPauseUp(main: MainActivity, screenOn: Boolean, canceled: Boolean = false) {
-        if (screenOffDown) {
+    fun onPlayPauseUp(main: MainActivity, screenOn: Boolean, canceled: Boolean = false): Boolean {
+        val fromScreenOff = screenOffDown
+        if (fromScreenOff) {
             screenOffDown = false
             handler.removeCallbacks(screenOffHold)
             if (!screenOffHeld && !canceled) AudioSources.app.playPauseKey()
         }
         if (holding) holdEnd(main, screenOn)
+        return fromScreenOff
     }
     private val screenOffHold = Runnable {
         val main = MainActivity.instance
@@ -247,13 +250,7 @@ object VoiceSearch {
             resume()
             return
         }
-        val usb = main.usbStorageManager
-        if (usb.usbStorageBusy || usb.isStorageOverlayActive) {
-            // A USB share started during the search: the storage is with the computer, nothing must open a file on it
-            wasPlaying = false
-            radioWasOn = false
-            return
-        }
+        if (usbShare(main)) return
         if (result == null) {
             Notice.show(main, main.t("Voice Search is getting ready..."))
             VoiceEngine.start(main)
@@ -304,6 +301,8 @@ object VoiceSearch {
      * track on, so the music continues after it.
      */
     private fun play(main: MainActivity, songs: List<SongItem>, hit: VoiceMatcher.Hit, track: Int) {
+        // Also for a row of the list: a share can start while the list shows
+        if (usbShare(main)) return
         val queue: List<Int> = if (hit.kind == VoiceMatcher.Kind.ARTIST) hit.tracks else {
             val artist = songs[track].artist
             songs.indices.filter { songs[it].artist == artist }
@@ -314,6 +313,18 @@ object VoiceSearch {
         radioWasOn = false
         AudioPlayerManager.getInstance().playTrackList(files, index)
         main.changeScreen(MainActivity.STATE_PLAYER)
+    }
+
+    /**
+     * True during a USB share (also while it starts or ends): the storage is with the computer, so nothing must
+     * open a file on it. Nothing plays, and the paused music stays paused.
+     */
+    private fun usbShare(main: MainActivity): Boolean {
+        val usb = main.usbStorageManager
+        if (!usb.usbStorageBusy && !usb.isStorageOverlayActive) return false
+        wasPlaying = false
+        radioWasOn = false
+        return true
     }
 
     /** Nothing was played: the music that the hold paused plays again. */

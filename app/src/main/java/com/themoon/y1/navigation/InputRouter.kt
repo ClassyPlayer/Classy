@@ -178,9 +178,14 @@ class InputRouter private constructor() {
             onResetBacklightTimer.run()
         }
 
-        // Voice Search records while Play/Pause is held: the release ends the recording (the release goes on below)
+        // Voice Search records while Play/Pause is held: the release ends the recording (the release goes on below).
+        // A press that started with the screen off is complete there: its release must not reach a screen, which
+        // did not see the start (Now Playing would play or pause a second time).
         if (action == KeyEvent.ACTION_UP && isPlayPauseKey(keyCode)) {
-            MainActivity.instance?.let { VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn && !isFakeScreenOff, canceled = event.isCanceled) }
+            val main = MainActivity.instance
+            if (main != null && VoiceSearch.onPlayPauseUp(main, screenOn = isScreenOn && !isFakeScreenOff, canceled = event.isCanceled)) {
+                return true
+            }
         }
 
         // Intercept while USB mass storage modal is active
