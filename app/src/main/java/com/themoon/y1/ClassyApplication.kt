@@ -29,6 +29,7 @@ class ClassyApplication : MultiDexApplication() {
         installConscrypt()
         com.themoon.y1.battery.BatteryGuard.start(this)
         com.themoon.y1.battery.BatteryHistory.start(this)
+        com.themoon.y1.battery.ChargeSpeed.start(this)
         stopStaleProcesses()
         com.themoon.y1.sync.webdav.WebDavAutoSyncReceiver.register(this)
     }

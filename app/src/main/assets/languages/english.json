@@ -928,5 +928,9 @@
   "A name cannot have these characters: / \\ : * ? \" < > |": "A name cannot have these characters: / \\ : * ? \" < > |",
   "A playlist with this name already exists.": "A playlist with this name already exists.",
   "Playlist renamed.": "Playlist renamed.",
-  "Failed to rename playlist.": "Failed to rename playlist."
+  "Failed to rename playlist.": "Failed to rename playlist.",
+  "Charge Speed": "Charge Speed",
+  "Fast": "Fast",
+  "Gentle (500 mA)": "Gentle (500 mA)",
+  "Slow (300 mA)": "Slow (300 mA)"
 }

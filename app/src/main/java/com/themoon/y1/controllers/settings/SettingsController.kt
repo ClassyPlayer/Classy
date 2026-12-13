@@ -13,6 +13,7 @@ import android.widget.TextView
 import com.themoon.y1.ClockSettings
 import com.themoon.y1.Prefs
 import com.themoon.y1.battery.BatteryUsageView
+import com.themoon.y1.battery.ChargeSpeed
 import com.themoon.y1.MainActivity
 import com.themoon.y1.controllers.player.LyricsScript
 import com.themoon.y1.R
@@ -299,7 +300,10 @@ class SettingsController(
         // on the top level, as Settings → Battery of iOS and macOS (macOS: after the connections)
         SettingsGroup("Battery", listOf(
             action("Battery") { openPage(BATTERY_USAGE) },
-        ), direct = true),
+            // Y2 with the y2_chargelimit module: the wall charger's 1100 mA heats the player
+            cycle("Charge Speed", Prefs.CHARGE_SPEED, ChargeSpeed.LABELS, visible = { ChargeSpeed.available() },
+                onChange = { ChargeSpeed.apply(activity) }),
+        )),
         SettingsGroup("Library", listOf(
             action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
             action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },
