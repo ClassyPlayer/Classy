@@ -174,7 +174,19 @@ internal fun MainActivity.initControllers() {
             if (com.themoon.y1.managers.FmRadioManager.getInstance()?.isPowerUp == true) null
             else currentPlaylist.getOrNull(currentIndex)?.let { file -> MainActivity.customLibrary.firstOrNull { it.file == file } }
         },
-        localize = { t(it) }
+        localize = { t(it) },
+        // The tracks of the album, as the album song list has them
+        albumSongs = { album ->
+            val artist = AlbumKey.artistOf(album)
+            libraryIndex().songs(com.themoon.y1.models.LibraryIndex.Field.ALBUM, album.album)
+                .filter { AlbumKey.matches(it, album.album, artist) }
+                .sortedWith(com.themoon.y1.models.AlbumTrackOrder.songs(MainActivity.trackNumberMap))
+        },
+        onPlaySong = { songs, index ->
+            AudioPlayerManager.getInstance().playTrackList(songs.map { it.file }, index)
+            changeScreen(ScreenState.Player)
+        },
+        onHoldSong = { song -> showAddToPlaylistDialog(song.file) }
     )
 
     val audiobookCoverItems = ArrayList<com.themoon.y1.models.SongItem>()

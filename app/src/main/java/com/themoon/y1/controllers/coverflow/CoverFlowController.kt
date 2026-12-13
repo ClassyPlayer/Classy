@@ -59,7 +59,17 @@ class CoverFlowController(
     private val isAdditionalOpenState: (ScreenState) -> Boolean = { false },
     private val emptyText: String? = null,
     /** Optional status bar title in place of "Cover Flow" (the audiobook Cover Flow shows the series name). */
-    private val titleProvider: (() -> String)? = null
+    private val titleProvider: (() -> String)? = null,
+    /**
+     * The tracks of an album, in album order. With it, the centre button turns the cover into the track panel
+     * ([CoverFlowPanel]), which plays with [onPlaySong]. Without it (or for an album with no track), the centre
+     * button calls [onAlbumSelected].
+     */
+    private val albumSongs: ((album: SongItem) -> List<SongItem>)? = null,
+    /** The centre button on a track of the panel: play [songs] from [index]. */
+    private val onPlaySong: (songs: List<SongItem>, index: Int) -> Unit = { _, _ -> },
+    /** The centre button held on a track of the panel. */
+    private val onHoldSong: (song: SongItem) -> Unit = {}
 ) : ScreenController {
 
     private val containerBrowserItems: LinearLayout = rootView.findViewById(R.id.container_browser_items)
@@ -77,6 +87,17 @@ class CoverFlowController(
 
     private var coverFlowContainer: CoverFlowLayout? = null
     private var cfViews: Array<View?>? = null
+
+    /** The track panel of the centre cover; null when the centre button opens another screen ([albumSongs]). */
+    private var panel: CoverFlowPanel? = null
+    /** Opacity of the text of the centre card from the panel: the text goes when the cover turns. */
+    private var panelTextLevel = 1f
+    /** The centre button came while the covers moved: the panel opens when they are at rest. */
+    private var openWhenAtRest = false
+    /** The centre button went down while the panel had the buttons, and its hold did not act. */
+    private var panelPress = false
+    /** The track whose hold opened another screen ([albumListState]), or -1: Back shows the panel at that track again. */
+    private var heldTrack = -1
 
     private var coverFlowActiveDirection = 0
     private var coverFlowDirectionChangeTime = 0L
@@ -116,11 +137,20 @@ class CoverFlowController(
     override fun onEnter(state: ScreenState) {
         prepareItems?.invoke(state)
         if (uniqueAlbumList.isEmpty()) onRebuildUniqueAlbumList?.invoke()
-        // Only Back from the song list of the album that Cover Flow opened keeps that album.
+        // Only Back from the screen that Cover Flow opened (the song list of an album, or the hold action of a track
+        // of the panel) keeps that album.
         val back = albumListState
+        val track = heldTrack
         albumListState = null
-        if (back == null || NavigationManager.getInstance().previousScreen != back) currentCoverFlowIndex = startIndex()
+        heldTrack = -1
+        val cameBack = back != null && NavigationManager.getInstance().previousScreen == back
+        if (!cameBack) currentCoverFlowIndex = startIndex()
         buildCoverFlowUI()
+        if (cameBack && track >= 0) {
+            val album = uniqueAlbumList.getOrNull(currentCoverFlowIndex) ?: return
+            val songs = albumSongs?.invoke(album) ?: return
+            panel?.show(album, songs, track)
+        }
     }
 
     /** The album of the Now Playing song; without one, a random album (the one that was prepared, if any). */
@@ -135,9 +165,24 @@ class CoverFlowController(
         }
     }
 
+    /** The centre button on [album]: the track panel, or the screen of [onAlbumSelected]. */
     private fun openAlbum(album: SongItem) {
-        onAlbumSelected(album)
-        albumListState = NavigationManager.getInstance().currentState
+        val panel = panel
+        val songs = if (panel != null) albumSongs?.invoke(album) else null
+        if (panel == null || songs.isNullOrEmpty()) {
+            onAlbumSelected(album)
+            albumListState = NavigationManager.getInstance().currentState
+            return
+        }
+        if (motion.isMoving) {
+            // The cover turns from its place at the centre: first let the covers come to rest there.
+            if (motion.isHeld) motion.release()
+            openWhenAtRest = true
+            requestFrame()
+            return
+        }
+        letterJump.reset()
+        panel.open(album, songs)
     }
 
     override fun onRefreshUI() {
@@ -163,6 +208,7 @@ class CoverFlowController(
     override fun onExit() {
         letterJump.reset()
         stopMotion()
+        panel?.reset()
         rootView.removeCallbacks(statusTitleTask)
         statusTitlePending = false
         // Keep the layout and its cards for the next entry (no new views and bitmaps).
@@ -172,6 +218,7 @@ class CoverFlowController(
     fun buildCoverFlowUI() {
         letterJump.reset()
         stopMotion()
+        panel?.reset()
         val statusBar = activity.findViewById<View>(R.id.layout_status_bar)
         statusBar?.setBackgroundColor(0x00000000)
 
@@ -253,6 +300,21 @@ class CoverFlowController(
             val card = createSingleCoverView()
             views[i] = card
             cfLayout.addView(card)
+        }
+        if (albumSongs != null) {
+            panel = CoverFlowPanel(
+                activity = activity,
+                layout = cfLayout,
+                centreCard = { cfViews?.get(visibleCoversCount / 2) },
+                showAlbumText = { level ->
+                    panelTextLevel = level
+                    showCentreText()
+                },
+                click = clickFeedback,
+                isLoopOn = { RowFocus.isLoopOn(activity) },
+                onPlay = onPlaySong,
+                onHold = onHoldSong
+            )
         }
         cfViews = views
         makeSlots()
@@ -642,13 +704,19 @@ class CoverFlowController(
     }
 
     override fun onWheel(delta: Int, event: KeyEvent): Boolean {
+        if (panel?.step(delta) == true) return true
         handleCoverFlowWheelInput(if (delta > 0) 22 else 21, event)
         return true
     }
 
-    override fun wheelKind(): WheelKind = if (letterJump.isActive) WheelKind.LETTERS else WheelKind.VALUE
+    /** The rows of the track panel are a list; the covers are a value. */
+    override fun wheelKind(): WheelKind = when {
+        panel?.isActive == true -> WheelKind.LIST
+        letterJump.isActive -> WheelKind.LETTERS
+        else -> WheelKind.VALUE
+    }
 
-    override fun fineWheel(): FineWheel = fine
+    override fun fineWheel(): FineWheel? = if (panel?.isActive == true) null else fine
 
     /** Wheel Mode Fine clicks when the covers land on the album ([FineWheel.land]). */
     private var clickOnLand = false
@@ -785,6 +853,7 @@ class CoverFlowController(
 
     /** The album index, the status title and the motion follow the new target. */
     private fun onTargetChanged() {
+        openWhenAtRest = false
         currentCoverFlowIndex = wrap(motion.target, uniqueAlbumList.size)
         showStatusTitleSoon()
         requestFrame()
@@ -820,6 +889,10 @@ class CoverFlowController(
             cardsBase -= laps
             placedCentre -= laps
         }
+        if (openWhenAtRest) {
+            openWhenAtRest = false
+            uniqueAlbumList.getOrNull(currentCoverFlowIndex)?.let { openAlbum(it) }
+        }
     }
 
     /** Stops the motion where it is; [initCoverFlowPositions] puts the cards at rest again. */
@@ -829,6 +902,7 @@ class CoverFlowController(
             Choreographer.getInstance().removeFrameCallback(motionFrame)
         }
         clickOnLand = false
+        openWhenAtRest = false
         motion.reset(motion.target)
     }
 
@@ -898,8 +972,16 @@ class CoverFlowController(
         card.scaleY = scale
         card.alpha = alpha
         val state = card.tag as? CardState ?: return
-        val textAlpha = CoverFlowMotion.textAlpha(offset, motion.textLevel)
+        val textAlpha = CoverFlowMotion.textAlpha(offset, motion.textLevel) * panelTextLevel
         if (textAlpha > 0f && state.textAlbum != state.album) bindText(state)
+        state.title.alpha = textAlpha
+        state.artist.alpha = textAlpha
+    }
+
+    /** Sets the opacity of the text of the centre card: the track panel changes it ([panelTextLevel]) while the cards stay in place. */
+    private fun showCentreText() {
+        val state = cfViews?.get(visibleCoversCount / 2)?.tag as? CardState ?: return
+        val textAlpha = CoverFlowMotion.textAlpha(0f, motion.textLevel) * panelTextLevel
         state.title.alpha = textAlpha
         state.artist.alpha = textAlpha
     }
@@ -920,6 +1002,12 @@ class CoverFlowController(
 
     private fun wrap(index: Int, total: Int): Int = ((index % total) + total) % total
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (panel?.isActive == true) {
+            // The wheel moves the highlight of the track panel; the buttons come to onKeyDown and onKeyUp.
+            val wheel = event.keyCode == 21 || event.keyCode == 22
+            if (wheel && event.action == KeyEvent.ACTION_DOWN) panel?.step(if (event.keyCode == 22) 1 else -1)
+            return wheel
+        }
         // Letter mode: a centre press only ends it; Back and Play/Pause end it, then work as usual.
         if (letterJump.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount)) return true
         if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode == 21 || event.keyCode == 22)) {
@@ -931,18 +1019,52 @@ class CoverFlowController(
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == 21 || keyCode == 22) {
-            handleCoverFlowWheelInput(keyCode, event)
+            if (panel?.step(if (keyCode == 22) 1 else -1) != true) handleCoverFlowWheelInput(keyCode, event)
             return true
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (panel?.isActive == true && event.repeatCount == 0) {
+                // A track plays on release, so that a hold can act in its place (onKeyLongPress)
+                panelPress = true
+                event.startTracking()
+            }
             // Open the album on release (onKeyUp); on press, the release went to the album list and played a song
             return true
         }
         return false
     }
 
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER) return false
+        if (!panelPress || panel?.isActive != true) return false
+        panelPress = false
+        clickFeedback()
+        val track = panel?.selectedTrack ?: -1
+        if (panel?.hold() == true && !isOpen()) {
+            // The hold action opened a screen: Back from it shows this track of the panel again.
+            albumListState = NavigationManager.getInstance().currentState
+            heldTrack = track
+        }
+        return true
+    }
+
+    /** Back on the track panel turns it into the cover again. */
+    override fun onBackPressed(): Boolean {
+        openWhenAtRest = false
+        return panel?.close() == true
+    }
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+            if (panel?.isActive == true) {
+                // Only a press that started on the panel, and that was not a hold
+                if (panelPress && !event.isCanceled) {
+                    clickFeedback()
+                    panel?.select()
+                }
+                panelPress = false
+                return true
+            }
             if (currentCoverFlowIndex in uniqueAlbumList.indices) {
                 clickFeedback()
                 val chosen = uniqueAlbumList[currentCoverFlowIndex]
