@@ -57,7 +57,9 @@ class PrefsTest {
             // Settings → Library → Audiobook Series Cover Flow
             "audiobook_series_cover_flow",
             // Settings → Playback → After Sleep Timer, and the last custom time of the Sleep Timer list
-            "sleep_timer_end", "sleep_timer_custom_minutes")
+            "sleep_timer_end", "sleep_timer_custom_minutes",
+            // Settings → Battery → Charge Speed (Y2)
+            "charge_speed")
         assertEquals(before + added, Prefs.RESETTABLE.map { it.key }.toSet())
     }
 
