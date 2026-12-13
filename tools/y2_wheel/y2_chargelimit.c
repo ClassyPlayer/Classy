@@ -24,7 +24,9 @@ static int ma_set(const char *val, const struct kernel_param *kp)
 		return err;
 	if (v < -1 || v == 0 || v > 2000)
 		return -EINVAL;
-	set_limit(v);
+	/* insmod ... ma=N parses the parameter before init has found the function */
+	if (set_limit)
+		set_limit(v);
 	ma = v;
 	return 0;
 }
@@ -43,6 +45,8 @@ static int __init y2_chargelimit_init(void)
 		printk(KERN_ERR "y2_chargelimit: set_bat_charging_current_limit not found\n");
 		return -ENOENT;
 	}
+	if (ma != -1)
+		set_limit(ma);
 	printk(KERN_INFO "y2_chargelimit: ready\n");
 	return 0;
 }

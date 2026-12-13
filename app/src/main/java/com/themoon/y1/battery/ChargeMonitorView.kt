@@ -3,6 +3,7 @@ package com.themoon.y1.battery
 import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.View
 import android.widget.TextView
 import com.themoon.y1.ThemeManager
 import java.io.File
@@ -32,14 +33,30 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
         setPadding(12, 8, 12, 8)
     }
 
+    /** One loop, and only while the view shows (Settings can stay attached but hidden, under Now Playing). */
+    private fun sync() {
+        removeCallbacks(tick)
+        if (isAttachedToWindow && isShown) post(tick)
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        post(tick)
+        sync()
     }
 
     override fun onDetachedFromWindow() {
         removeCallbacks(tick)
         super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        sync()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        sync()
     }
 
     /** The numbers of the charger; null = not readable. Temp in 0.1 C. */

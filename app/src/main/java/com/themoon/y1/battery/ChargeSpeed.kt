@@ -12,6 +12,7 @@ import com.themoon.y1.DeviceModel
 import com.themoon.y1.AppPrefs
 import com.themoon.y1.Prefs
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * Settings → Battery → Charge Speed (Y2): a wall charger charges the Y2 (1300 mAh) at 1100 mA (0.85 C), which heats it. The kernel module
@@ -20,6 +21,7 @@ import java.io.File
  */
 object ChargeSpeed {
     private const val TAG = "ChargeSpeed"
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "ChargeSpeed").apply { isDaemon = true } }
     private const val REAPPLY_MS = 3_000L
     private const val PARAM = "/sys/module/y2_chargelimit/parameters/ma"
 
@@ -66,15 +68,16 @@ object ChargeSpeed {
     /** Writes the chosen limit (on a thread, with root); nothing when the module is not loaded. */
     fun apply(context: Context) {
         if (!available()) return
-        val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
-        Thread {
+        // One worker, in order, and the setting is read when the job runs: an older request cannot write over a newer one
+        worker.execute {
             try {
+                val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
                 val ma = if (value == AUTO) ChargeAuto.next(readTemp()) else limit(value)
                 if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
-        }.start()
+        }
     }
 
     /** The battery temperature in 0.1 C; null when it cannot be read. */

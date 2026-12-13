@@ -47,7 +47,7 @@ tools/wheel_kmod/build.sh y2
 Needs Docker. As for the Y1 (the same script and image), but against Linux 3.4.67 (`vexpress_defconfig` +
 `y2_config`), into `app/src/y2/assets/wheel/` (with `boot.sh`, the boot block); it checks the vermagic (`3.4.67 SMP preempt mod_unload ARMv7 `) and the size of
 `struct module` (0x13c; the stock kernel calls `init` at 0xbc and `exit` at 0x134). After a change, update
-`Y2_WHEELANGLE_SHA256` and `Y2_WHEELFW_SHA256` in `scripts/build-rom.sh`.
+`Y2_WHEELANGLE_SHA256`, `Y2_WHEELFW_SHA256` and `Y2_CHARGELIMIT_SHA256` in `scripts/build-rom.sh`.
 
 ## Test on a Y2 (root)
 
