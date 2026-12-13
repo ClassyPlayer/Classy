@@ -56,6 +56,34 @@ class ReadBuffersTest {
         assertEquals(64, first!!.size)
     }
 
+    /** [file] as a reader sees it that got [length] before another thread wrote the file again. */
+    private fun withOldLength(file: File, length: Long): File = object : File(file.path) {
+        override fun length(): Long = length
+    }
+
+    @Test
+    fun aFileThatGrewAfterItsLengthWasReadIsReadWhole() {
+        val buffers = ReadBuffers(64, 1)
+        val kept = buffers.read(file("a", 20)) { data, _ -> data }
+        // it fits in the buffer: the same array
+        val grown = file("grown", 30)
+        assertSame(kept, buffers.read(withOldLength(grown, 10)) { data, _ -> data })
+        assertArrayEquals(grown.readBytes(), bytes(buffers, withOldLength(grown, 10)))
+        // it does not fit: a larger array for that read, and the buffer stays
+        val large = file("large", 200)
+        assertArrayEquals(large.readBytes(), bytes(buffers, withOldLength(large, 10)))
+        assertArrayEquals(large.readBytes(), bytes(buffers, withOldLength(large, 100)))
+        assertSame(kept, buffers.read(file("b", 20)) { data, _ -> data })
+    }
+
+    @Test
+    fun aFileThatBecameShorterHasOnlyItsOwnBytes() {
+        val buffers = ReadBuffers(64, 1)
+        val short = file("short", 10)
+        assertArrayEquals(short.readBytes(), bytes(buffers, withOldLength(short, 30)))
+        assertArrayEquals(short.readBytes(), bytes(buffers, withOldLength(short, 100)))
+    }
+
     @Test
     fun anEmptyOrMissingFileGivesNull() {
         val buffers = ReadBuffers(64, 1)
