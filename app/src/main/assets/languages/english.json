@@ -933,5 +933,14 @@
   "Fast": "Fast",
   "Gentle (500 mA)": "Gentle (500 mA)",
   "Slow (300 mA)": "Slow (300 mA)",
-  "Charge Monitor": "Charge Monitor"
+  "Charge Monitor": "Charge Monitor",
+  "Status": "Status",
+  "Charger": "Charger",
+  "Sense": "Sense",
+  "Sense-Bat": "Sense-Bat",
+  "Temp": "Temp",
+  "Level": "Level",
+  "Limit": "Limit",
+  "not set by the app": "not set by the app",
+  "none": "none"
 }

@@ -933,5 +933,14 @@
   "Fast": "快速",
   "Gentle (500 mA)": "温和 (500 mA)",
   "Slow (300 mA)": "慢速 (300 mA)",
-  "Charge Monitor": "充电监视"
+  "Charge Monitor": "充电监视",
+  "Status": "状态",
+  "Charger": "充电器",
+  "Sense": "检测",
+  "Sense-Bat": "检测-电池",
+  "Temp": "温度",
+  "Level": "电量",
+  "Limit": "限制",
+  "not set by the app": "应用未设置",
+  "none": "无"
 }

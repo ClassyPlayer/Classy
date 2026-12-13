@@ -10,13 +10,16 @@ import java.util.Locale
 
 /**
  * Settings → Battery → Charge Monitor (Y2): the charger's numbers from /sys/class/power_supply/battery, once a second
- * while it shows. Sense minus Battery is the voltage over the charger's sense resistor: it falls with the current, so
- * it shows what Charge Speed does (about 170 mV at 500 mA from a PC, less with a limit).
+ * while it shows (read on a thread). Sense-Bat is the voltage over the charger's sense resistor: it falls with the
+ * current, so it shows what Charge Speed does (about 300 mV at 1100 mA from the wall, about 50 mV at 300 mA).
  */
-class ChargeMonitorView(context: Context) : TextView(context) {
+class ChargeMonitorView(context: Context, private val localize: (String) -> String) : TextView(context) {
     private val tick = object : Runnable {
         override fun run() {
-            text = lines()
+            Thread {
+                val s = format(read(), localize)
+                post { text = s }
+            }.start()
             postDelayed(this, 1000)
         }
     }
@@ -27,7 +30,6 @@ class ChargeMonitorView(context: Context) : TextView(context) {
         setTextColor(ThemeManager.getTextColorPrimary())
         gravity = Gravity.CENTER_VERTICAL
         setPadding(12, 8, 12, 8)
-        text = lines()
     }
 
     override fun onAttachedToWindow() {
@@ -40,35 +42,44 @@ class ChargeMonitorView(context: Context) : TextView(context) {
         super.onDetachedFromWindow()
     }
 
-    private fun lines(): String {
-        val sense = read("ISenseVoltage")
-        val battery = read("batt_vol")
-        val temp = read("batt_temp")
-        return listOf(
-            "Status   ${File("$DIR/status").takeIf { it.canRead() }?.readText()?.trim() ?: "?"}",
-            "Charger  ${read("ChargerVoltage") ?: "?"} mV",
-            "Sense    ${sense ?: "?"} mV",
-            "Battery  ${battery ?: "?"} mV",
-            "Sense-Bat ${if (sense != null && battery != null) sense - battery else "?"} mV",
-            "Temp     ${temp?.let { String.format(Locale.US, "%.1f", it / 10.0) } ?: "?"} C",
-            "Level    ${read("capacity") ?: "?"} %",
-            "Limit    ${limitText()}",
-        ).joinToString("\n")
-    }
+    /** The numbers of the charger; null = not readable. Temp in 0.1 C. */
+    class Values(
+        val status: String?, val charger: Int?, val sense: Int?, val battery: Int?, val temp: Int?, val level: Int?,
+        val limit: Int?
+    )
 
-    private fun limitText(): String = when (val ma = ChargeSpeed.applied) {
-        null -> "not set by the app"
-        -1 -> "none"
-        else -> "$ma mA"
-    }
+    private fun read(): Values = Values(
+        try { File("$DIR/status").readText().trim() } catch (_: Exception) { null },
+        int("ChargerVoltage"), int("ISenseVoltage"), int("batt_vol"), int("batt_temp"), int("capacity"), ChargeSpeed.applied
+    )
 
-    private fun read(name: String): Int? = try {
+    private fun int(name: String): Int? = try {
         File("$DIR/$name").readText().trim().toIntOrNull()
     } catch (_: Exception) {
         null
     }
 
-    private companion object {
-        const val DIR = "/sys/class/power_supply/battery"
+    companion object {
+        private const val DIR = "/sys/class/power_supply/battery"
+
+        /** The lines of the page; [localize] gives the label words (the numbers and units stay). */
+        fun format(v: Values, localize: (String) -> String): String {
+            fun line(key: String, value: String) = localize(key).padEnd(10) + value
+            val diff = if (v.sense != null && v.battery != null) "${v.sense - v.battery} mV" else "?"
+            return listOf(
+                line("Status", v.status ?: "?"),
+                line("Charger", v.charger?.let { "$it mV" } ?: "?"),
+                line("Sense", v.sense?.let { "$it mV" } ?: "?"),
+                line("Battery", v.battery?.let { "$it mV" } ?: "?"),
+                line("Sense-Bat", diff),
+                line("Temp", v.temp?.let { String.format(Locale.US, "%.1f C", it / 10.0) } ?: "?"),
+                line("Level", v.level?.let { "$it %" } ?: "?"),
+                line("Limit", when (v.limit) {
+                    null -> localize("not set by the app")
+                    -1 -> localize("none")
+                    else -> "${v.limit} mA"
+                }),
+            ).joinToString("\n")
+        }
     }
 }

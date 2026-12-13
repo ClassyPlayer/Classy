@@ -20,3 +20,22 @@ class ChargeSpeedTest {
         assertTrue(File("../tools/y2_wheel/Makefile").readText().contains("y2_chargelimit.o"))
     }
 }
+
+class ChargeMonitorFormatTest {
+    private val same = { key: String -> key }
+
+    @Test
+    fun theLinesShowTheNumbersAndTheSenseDifference() {
+        val lines = ChargeMonitorView.format(ChargeMonitorView.Values("Charging", 4948, 4350, 4030, 250, 73, 300), same).lines()
+        assertTrue(lines[4].endsWith("320 mV"))
+        assertTrue(lines[5].endsWith("25.0 C"))
+        assertTrue(lines[7].endsWith("300 mA"))
+    }
+
+    @Test
+    fun anUnreadableValueIsAQuestionMark() {
+        val lines = ChargeMonitorView.format(ChargeMonitorView.Values(null, null, null, null, null, null, -1), same).lines()
+        assertTrue(lines[4].endsWith("?"))
+        assertTrue(lines[7].endsWith("none"))
+    }
+}

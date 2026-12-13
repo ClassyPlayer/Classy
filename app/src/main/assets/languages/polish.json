@@ -933,5 +933,14 @@
   "Fast": "Szybko",
   "Gentle (500 mA)": "Łagodnie (500 mA)",
   "Slow (300 mA)": "Wolno (300 mA)",
-  "Charge Monitor": "Monitor ładowania"
+  "Charge Monitor": "Monitor ładowania",
+  "Status": "Status",
+  "Charger": "Ładowarka",
+  "Sense": "Czujnik",
+  "Sense-Bat": "Czujnik-Bat",
+  "Temp": "Temp.",
+  "Level": "Poziom",
+  "Limit": "Limit",
+  "not set by the app": "nie ustawiony przez aplikację",
+  "none": "brak"
 }

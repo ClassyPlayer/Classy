@@ -408,7 +408,7 @@ class SettingsController(
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
                 "ChargeMonitor" -> return ListSpec(localize("Charge Monitor"),
-                    listOf(RowSpec("monitor", RowLook.CUSTOM, view = com.themoon.y1.battery.ChargeMonitorView(activity))))
+                    listOf(RowSpec("monitor", RowLook.CUSTOM, view = com.themoon.y1.battery.ChargeMonitorView(activity, localize))))
             }
         }
         return topLevelSpec()
@@ -1039,6 +1039,7 @@ class SettingsController(
         PowerBacklightManager.getInstance(activity).backlightTimerIndex = 3
         resetBacklightTimer()
         applyAlbumGrouping()
+        ChargeSpeed.apply(activity)
 
         // The player keeps its own repeat mode: set it back to Off too.
         AudioPlayerManager.getInstance().setRepeatMode(0)

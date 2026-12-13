@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.themoon.y1.DeviceModel
 import com.themoon.y1.AppPrefs
@@ -18,6 +20,7 @@ import java.io.File
  */
 object ChargeSpeed {
     private const val TAG = "ChargeSpeed"
+    private const val REAPPLY_MS = 3_000L
     private const val PARAM = "/sys/module/y2_chargelimit/parameters/ma"
 
     /** The limit the app wrote last (mA, -1 = none); null before the first write. */
@@ -41,7 +44,11 @@ object ChargeSpeed {
         if (!DeviceModel.isY2(Build.MODEL)) return
         val c = context.applicationContext
         c.registerReceiver(object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = apply(context)
+            override fun onReceive(context: Context, intent: Intent) {
+                apply(context)
+                // The kernel can set the current again while it identifies the charger
+                Handler(Looper.getMainLooper()).postDelayed({ apply(context) }, REAPPLY_MS)
+            }
         }, IntentFilter(Intent.ACTION_POWER_CONNECTED))
         apply(c)
     }

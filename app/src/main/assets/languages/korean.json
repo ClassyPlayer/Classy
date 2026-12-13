@@ -933,5 +933,14 @@
   "Fast": "빠르게",
   "Gentle (500 mA)": "보통 (500 mA)",
   "Slow (300 mA)": "느리게 (300 mA)",
-  "Charge Monitor": "충전 모니터"
+  "Charge Monitor": "충전 모니터",
+  "Status": "상태",
+  "Charger": "충전기",
+  "Sense": "센서",
+  "Sense-Bat": "센서-배터리",
+  "Temp": "온도",
+  "Level": "잔량",
+  "Limit": "제한",
+  "not set by the app": "앱에서 설정 안 함",
+  "none": "없음"
 }
