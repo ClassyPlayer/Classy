@@ -21,7 +21,8 @@ object ClassyLists {
     /**
      * The metrics of a list row, for all row builders ([ListItemViewFactory], [com.themoon.y1.lists.ArtRow]): the
      * height [heightDp], the side padding, and the [title] in the bold list text. In a one-line row the capitals of
-     * the [title] and of the [value] on the right are on the centre line of the row. A taller row (cover art, two
+     * the [title] and of the [value] on the right (bold too, but smaller: [ClassyMetrics.VALUE_TEXT_SP]) are on the
+     * centre line of the row. A taller row (cover art, two
      * lines of text) keeps its text block centred by the row gravity.
      */
     fun styleRow(row: LinearLayout, title: TextView, value: TextView? = null, heightDp: Int = ClassyMetrics.ROW_HEIGHT) {
@@ -41,7 +42,8 @@ object ClassyLists {
         if (heightDp != ClassyMetrics.ROW_HEIGHT) return
         centreInRow(title, height.toFloat())
         if (value != null) {
-            value.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
+            value.setTextSize(TypedValue.COMPLEX_UNIT_PX, ClassyMetrics.VALUE_TEXT_SP * d)
+            value.typeface = ThemeManager.getCustomFontBold()
             centreInRow(value, height.toFloat())
         }
     }

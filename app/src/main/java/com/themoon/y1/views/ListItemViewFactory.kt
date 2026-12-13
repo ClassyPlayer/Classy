@@ -164,7 +164,10 @@ object ListItemViewFactory {
         return btn
     }
 
-    /** A Settings row: the title, the value on the right and, for a row that [opens] a page, the arrow on the selected row. */
+    /**
+     * A Settings row: the title, the value on the right (blue, bold and smaller than the title, as on the iPod) and,
+     * for a row that [opens] a page, the arrow on the selected row.
+     */
     fun createSettingRow(context: Context, title: String, value: String, opens: Boolean = false): LinearLayout {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -185,11 +188,10 @@ object ListItemViewFactory {
         val tvVal = SettingValueView(context).apply {
             stateKey = title
             text = value
-            typeface = ThemeManager.getCustomFont()
         }
         row.addView(tvVal)
         // A row that opens a deeper screen: the arrow of the other lists, only on the selected row (the value keeps its place)
-        val look = FocusLook.of(row).text(tvTitle).text(tvVal) { ThemeManager.getTextColorSecondary() }
+        val look = FocusLook.of(row).text(tvTitle).text(tvVal) { ThemeManager.getValueTextColor() }
         if (opens) look.arrow = ClassyLists.arrow(context, ARROW_MARGIN_DP).also { row.addView(it) }
         look.refresh()
         ClassyLists.styleRow(row, tvTitle, tvVal)

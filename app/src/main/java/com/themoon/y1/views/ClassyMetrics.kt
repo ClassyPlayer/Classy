@@ -38,6 +38,8 @@ object ClassyMetrics {
     // Lists: 25 px rows, cap height 11, text at x = 7 base.
     const val ROW_HEIGHT = 38
     const val LIST_TEXT_SP = 23f
+    // The value at the right of a setting row: bold, cap height 9 to 10 (14 px here), in the value colour.
+    const val VALUE_TEXT_SP = 19f
     const val ROW_PADDING_LEFT = 10
     const val ROW_PADDING_RIGHT = 12
     const val CHEVRON_WIDTH = 10
