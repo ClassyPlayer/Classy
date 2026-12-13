@@ -249,9 +249,9 @@ footer p { margin: 6px 0; max-width: 62em; }
         </ul>
       </div>
       <div class="cards">
-        <a class="card" href="#anywhere"><h3>Most screens</h3><p>The Power screen, Hold Back, screen off and seek.</p></a>
+        <a class="card" href="#anywhere"><h3>Most screens</h3><p>The Power screen, Hold Back, screen off, seek and Voice Search.</p></a>
         <a class="card" href="#now-playing"><h3>Now Playing</h3><p>The bars under the song, favorites and the song menu.</p></a>
-        <a class="card" href="#wheel"><h3>The wheel</h3><p>Letter jump, Wheel Mode, List Glide and Wheel Loop Scroll.</p></a>
+        <a class="card" href="#wheel"><h3>The wheel</h3><p>Letter jump, Wheel Mode (with Fine), List Glide and Wheel Loop Scroll.</p></a>
         <a class="card" href="#rows"><h3>Hold a row</h3><p>The menus of songs, albums and playlists.</p></a>
       </div>
     </header>
@@ -274,7 +274,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <h3 class="part" id="back-hold">Hold Back: Now Playing</h3>
   <p>Hold <strong>Back</strong>. Now Playing opens.</p>
   <ul class="points">
-    <li>The setting is <em>Main menu → Settings → Buttons → Hold Back for Now Playing</em> (last row). It is On by default.</li>
+    <li>The setting is <em>Main menu → Settings → Buttons → Hold Back for Now Playing</em> (second-last row). It is On by default.</li>
     <li>In <em>Music → Folders</em> and in the folders of Photos and Books, a hold of Back goes out of all folders in one step.</li>
     <li>It does not open Now Playing in Music Quiz, FM Radio, the video player, games and the keyboard. On the keyboard, a hold of Back closes it.</li>
   </ul>
@@ -292,17 +292,27 @@ footer p { margin: 6px 0; max-width: 62em; }
     <tbody>
       <tr><td>Next</td><td>Seeks forward. The speed increases from 4× to 120× while you hold.</td></tr>
       <tr><td>Previous</td><td>Seeks back.</td></tr>
-      <tr><td>Play/Pause</td><td>Stops the music.</td></tr>
+      <tr><td>Play/Pause</td><td>Stops the music. With Voice Search On, it starts <a href="#voice">Voice Search</a> and does not stop the music.</td></tr>
     </tbody>
   </table></div>
   <p>On the FM Radio tuner, hold Next or Previous to find the next or previous station.</p>
   <p>In Videos, Photos, Books, the keyboard and games, these buttons do other things. For example, in a video, Next and Previous move 10 s for each push.</p>
+
+  <h3 class="part" id="voice">Hold Play/Pause: Voice Search</h3>
+  <p>Set <em>Main menu → Settings → Buttons → Hold Play/Pause for Voice Search</em> (last row) to On. Then hold <strong>Play/Pause</strong>, say the artist and the title of a song, and release the button. The song plays.</p>
+  <ul class="points">
+    <li>It is Off by default. It needs a speech model that you copy to the player one time: <a href="docs.html#voice-setup">Docs</a>.</li>
+    <li>The notice <em>Listening...</em> shows while the player records. The music pauses during this time.</li>
+    <li>A clear match plays at once. Close matches show in a list. Push Back on the list to go back to your music.</li>
+    <li>What you can say, and all the notices: <a href="docs.html#voice">Docs</a>.</li>
+  </ul>
 
   <h3 class="part" id="screen-off-control">Screen-Off Control</h3>
   <p>Set <em>Main menu → Settings → Buttons → Screen-Off Control</em> to On. Then Play/Pause, Next and Previous work while the screen is off. Their holds also work.</p>
   <ul class="points">
     <li>It is Off by default, so that the buttons do nothing in a pocket.</li>
     <li>The media buttons of Bluetooth headphones, a car or a wired headset always work, also with the setting Off.</li>
+    <li>With Voice Search On, a hold of Play/Pause with the screen off starts Voice Search. A short push then acts when you release the button.</li>
   </ul>
 </section>
 
@@ -318,7 +328,7 @@ footer p { margin: 6px 0; max-width: 62em; }
       <tr><td>Progress</td><td>Changes the volume.</td></tr>
       <tr><td>Lyrics</td><td>Scrolls the lyrics. Only for a song with lyrics.</td></tr>
       <tr><td>Scrub</td><td>Moves the time by 5 s for each step. Push Center: the song goes to that time, and the next bar shows. Push Back to cancel.</td></tr>
-      <tr><td>Shuffle and Repeat</td><td>Clockwise changes Repeat: Off, One, All. Counter-clockwise turns Shuffle On or Off. An audiobook has no Shuffle.</td></tr>
+      <tr><td>Shuffle and Repeat</td><td>Clockwise changes Repeat: Off, One, All. Counter-clockwise turns Shuffle On or Off. The queue changes at once: with Shuffle On, the song that plays is 1 of N and the other songs come after it in random order. An audiobook has no Shuffle.</td></tr>
       <tr><td>Rating</td><td>Sets 0 to 5 stars.</td></tr>
     </tbody>
   </table></div>
@@ -356,16 +366,26 @@ footer p { margin: 6px 0; max-width: 62em; }
       <tr><td>Classic</td><td>9, from the step keys of the wheel.</td></tr>
       <tr><td>Smooth</td><td>10, from the touch pads of the wheel. This is the default.</td></tr>
       <tr><td>Quick</td><td>15, from the touch pads.</td></tr>
+      <tr><td>Fine</td><td>10, from the angle of your thumb. The highlight moves with your thumb, also between two rows. Only on the Y2.</td></tr>
     </tbody>
   </table></div>
   <p>A fast turn does not move more rows. For a long list, use the letter jump.</p>
-  <p class="tip"><strong>Y1:</strong> Classic and Smooth give 8 rows for each turn, Quick gives 16. Smooth and Quick need the wheel firmware of the Classy ROM. Without it, the row shows Classic, and a push tells how to install the firmware.</p>
+  <h4>Fine</h4>
+  <ul class="points">
+    <li>The click comes when the highlight lines up with a row.</li>
+    <li>Lift your thumb: the highlight goes to the nearer row.</li>
+    <li>Push Center or a button between two rows: the highlight goes to the nearer row first. Then the button acts on that row.</li>
+    <li>In Cover Flow, the covers move with your thumb between two albums, and land on the nearer album. One turn is 10 albums.</li>
+    <li>In a very fast turn, the highlight goes row by row, as in Smooth.</li>
+    <li>The volume, the sliders and the letter jump do not change.</li>
+  </ul>
+  <p class="tip"><strong>Y1:</strong> Classic and Smooth give 8 rows for each turn, Quick gives 16. The Y1 has no Fine mode. Smooth and Quick need the wheel firmware of the Classy ROM. Without it, the row shows Classic, and a push tells how to install the firmware.</p>
 
   <h3 class="part" id="glide">List Glide and Wheel Loop Scroll</h3>
   <p>Both are in <em>Main menu → Settings → Click Wheel</em>. Both are On by default.</p>
   <ul class="points">
-    <li><strong>List Glide</strong>: the highlight glides to the next row. Off: it moves at once.</li>
-    <li><strong>Wheel Loop Scroll</strong>: after the last row, the wheel goes to the first row. In Smooth and Quick, a turn stops at the end of the list. Lift your thumb and turn again, or wait a moment.</li>
+    <li><strong>List Glide</strong>: the highlight glides to the next row. Off: it moves at once. Wheel Mode Fine always glides.</li>
+    <li><strong>Wheel Loop Scroll</strong>: after the last row, the wheel goes to the first row. In Smooth and Quick, a turn stops at the end of the list. Lift your thumb and turn again, or wait a moment. In Fine, a list does not go round its end, and the Wheel Loop Scroll row is grey.</li>
   </ul>
 </section>
 
