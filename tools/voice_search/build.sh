@@ -54,7 +54,9 @@ STRIP="$(find "$NDK/toolchains/llvm/prebuilt" -name llvm-strip | head -n 1)"
 "$STRIP" -o "$PROGRAM" "$BIN"
 
 if [ ! -f "$WORK/$MODEL.tar.bz2" ]; then
-  curl -fL -o "$WORK/$MODEL.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$MODEL.tar.bz2"
+  # To a temporary name first: a download that stops must not stay as the cached file
+  curl -fL -o "$WORK/$MODEL.tar.bz2.part" "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$MODEL.tar.bz2"
+  mv "$WORK/$MODEL.tar.bz2.part" "$WORK/$MODEL.tar.bz2"
 fi
 tar -xjf "$WORK/$MODEL.tar.bz2" -C "$WORK"
 MODEL_DIR="$(dirname "$(find "$WORK/$MODEL" -name encoder_model.ort | head -n 1)")"

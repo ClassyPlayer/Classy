@@ -14,8 +14,10 @@ import com.themoon.y1.managers.AudioPlayerManager
 import com.themoon.y1.managers.AudioSources
 import com.themoon.y1.managers.FmRadioManager
 import com.themoon.y1.models.SongItem
+import com.themoon.y1.navigation.NavigationManager
 import com.themoon.y1.views.Notice
 import java.io.File
+import java.util.concurrent.FutureTask
 
 /**
  * Voice Search: hold Play/Pause, say an artist and a title ("Arctic Monkeys 505"), release: the track plays.
@@ -39,8 +41,12 @@ object VoiceSearch {
     private var wakeLock: PowerManager.WakeLock? = null
 
     /** The matcher of one library version, with the list of songs that its track numbers are for. */
-    private class Index(val version: Int, val songs: List<SongItem>, val matcher: VoiceMatcher)
-    private var index: Index? = null
+    private class Index(val songs: List<SongItem>, val matcher: VoiceMatcher)
+    private var indexTask: FutureTask<Index>? = null
+    private var indexVersion = -1
+    private var indexSize = -1
+    /** The list of close results that shows, if one does: its Back plays the paused music again. */
+    private var chooserKey: Int? = null
 
     fun isEnabled(main: MainActivity): Boolean = Prefs.VOICE_SEARCH.get(main.prefs)
 
@@ -78,11 +84,18 @@ object VoiceSearch {
             }
         }
         // The music or the radio must not be in the recording (the speaker is next to the microphone)
+        // A hold on the list of the last search takes the place of that list, and keeps what it has to play again
+        val key = chooserKey
+        chooserKey = null
+        val overChooser = key != null && NavigationManager.getInstance().currentState == ActionScreens.route(key)
+        if (key != null && overChooser) ActionScreens.close(key)
         val player = AudioPlayerManager.getInstance()
-        wasPlaying = try { player.isPlaying() } catch (_: Throwable) { false }
-        if (wasPlaying) player.pauseMusic()
-        radioWasOn = try { FmRadioManager.getInstance()?.isPowerUp == true } catch (_: Throwable) { false }
-        if (radioWasOn) AudioSources.app.pauseRadio()
+        val playing = try { player.isPlaying() } catch (_: Throwable) { false }
+        if (playing) player.pauseMusic()
+        wasPlaying = playing || (overChooser && wasPlaying)
+        val radioOn = try { FmRadioManager.getInstance()?.isPowerUp == true } catch (_: Throwable) { false }
+        if (radioOn) AudioSources.app.pauseRadio()
+        radioWasOn = radioOn || (overChooser && radioWasOn)
         if (!recorder.start()) {
             Notice.show(main, main.t("No microphone."))
             resume()
@@ -94,7 +107,7 @@ object VoiceSearch {
         // A release that never comes (the key went to another screen or app) must not keep the microphone open
         handler.postDelayed(holdTimeout, VoiceRecorder.MAX_SAMPLES * 1000L / VoiceRecorder.RATE + 500L)
         // The index of the library is made while the user speaks (the first time, and after a library change)
-        Thread({ try { currentIndex() } catch (t: Throwable) { Log.w(TAG, "index: $t") } }, "VoiceIndex").start()
+        prepareIndex()
         main.clickFeedback()
         if (screenOn) Notice.show(main, main.t("Listening..."), long = true)
         return true
@@ -156,8 +169,9 @@ object VoiceSearch {
         handler.removeCallbacks(holdTimeout)
         val samples = recorder.stop()
         if (screenOn) Notice.show(main, main.t("Searching..."), long = true)
+        val index = prepareIndex()
         Thread({
-            val result = try { search(main, samples) } catch (t: Throwable) { Log.w(TAG, "search: $t"); null }
+            val result = try { search(main, samples, index.get()) } catch (t: Throwable) { Log.w(TAG, "search: $t"); null }
             handler.post {
                 try { act(main, result, screenOn) } finally { searching = false; releaseWakeLock() }
             }
@@ -166,7 +180,7 @@ object VoiceSearch {
 
     private class Result(val heard: String, val decision: VoiceMatcher.Decision, val songs: List<SongItem>)
 
-    private fun search(main: MainActivity, samples: ShortArray): Result? {
+    private fun search(main: MainActivity, samples: ShortArray, index: Index): Result? {
         val t0 = System.currentTimeMillis()
         val speech = VoiceRecorder.trim(samples)
         if (speech.isEmpty()) {
@@ -177,7 +191,6 @@ object VoiceSearch {
         VoiceRecorder.writeWav(wav, speech)
         val heard = VoiceEngine.recognize(wav) ?: return null
         val t1 = System.currentTimeMillis()
-        val index = currentIndex()
         val hits = index.matcher.search(heard, MAX_CHOICES)
         val decision = VoiceMatcher.decide(hits)
         Log.i(TAG, "heard \"$heard\" (${speech.size * 1000L / VoiceRecorder.RATE} ms of speech, model ${t1 - t0} ms, match ${System.currentTimeMillis() - t1} ms): " +
@@ -186,23 +199,36 @@ object VoiceSearch {
     }
 
     /**
-     * The index of the library as it is now. It is made again for each library version (a scan or a sync changes
-     * it). The track numbers of its results are positions in its own list of songs, not in the library of a later time.
+     * The index of the library as it is now, made on a background thread. Call it on the main thread: the library
+     * changes there (a scan empties and fills it in one step), so the copy that the index is made from is whole.
+     * A new index is made for each library version. The track numbers of its results are positions in its own
+     * list of songs, not in the library of a later time.
      */
-    @Synchronized
-    private fun currentIndex(): Index {
+    private fun prepareIndex(): FutureTask<Index> {
         val version = MainActivity.musicLibraryVersion
-        val size = synchronized(MainActivity.customLibrary) { MainActivity.customLibrary.size }
-        index?.let { if (it.version == version && it.songs.size == size) return it }
-        val t0 = System.currentTimeMillis()
-        val songs = synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
-        val made = Index(version, songs, VoiceMatcher(songs.map { VoiceMatcher.Track(it.artist, it.title) }))
-        index = made
-        Log.i(TAG, "index of ${songs.size} songs in ${System.currentTimeMillis() - t0} ms")
-        return made
+        val songs = synchronized(MainActivity.customLibrary) {
+            indexTask?.let { if (indexVersion == version && indexSize == MainActivity.customLibrary.size) return it }
+            ArrayList(MainActivity.customLibrary)
+        }
+        val task = FutureTask {
+            val t0 = System.currentTimeMillis()
+            val made = Index(songs, VoiceMatcher(songs.map { VoiceMatcher.Track(it.artist, it.title) }))
+            Log.i(TAG, "index of ${songs.size} songs in ${System.currentTimeMillis() - t0} ms")
+            made
+        }
+        indexTask = task
+        indexVersion = version
+        indexSize = songs.size
+        Thread(task, "VoiceIndex").start()
+        return task
     }
 
     private fun act(main: MainActivity, result: Result?, screenOn: Boolean) {
+        if (!isEnabled(main)) {
+            // The setting went off during the search: no result, and the recogniser stays off
+            resume()
+            return
+        }
         if (result == null) {
             Notice.show(main, main.t("Voice Search is getting ready..."))
             VoiceEngine.start(main)
@@ -245,7 +271,7 @@ object VoiceSearch {
                 rows.add(ActionScreens.Action("${song.artist} – ${song.title}", key = "track:$track") { play(main, result.songs, hit, track) })
             }
         }
-        ActionScreens.open(ActionScreens.Spec("\"${result.heard}\"", actions = rows, onCancel = { resume() }))
+        chooserKey = ActionScreens.open(ActionScreens.Spec("\"${result.heard}\"", actions = rows, onCancel = { resume() }))
     }
 
     /**

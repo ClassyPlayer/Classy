@@ -1688,6 +1688,12 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 instance?.let { com.themoon.y1.voice.VoiceSearch.onScreenOffPlayPause(it, event) }
                 return
             }
+            // A hold that started on a screen ends here when the screen went off before the release
+            if (event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && event.action == KeyEvent.ACTION_UP &&
+                com.themoon.y1.voice.VoiceSearch.isHolding) {
+                instance?.let { com.themoon.y1.voice.VoiceSearch.onPlayPauseUp(it, screenOn = isScreenOn) }
+                return
+            }
 
             if (!isScreenOn) {
                 val isScreenOffCtrl = instance?.isScreenOffControlEnabled

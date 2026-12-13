@@ -15,7 +15,8 @@ class VoiceRecorder {
     private var record: AudioRecord? = null
     private var thread: Thread? = null
     @Volatile private var running = false
-    private val chunks = ArrayList<ShortArray>()
+    /** The samples of the recording that runs. Each recording has its own list: a late reader of an old one cannot add to it. */
+    private var chunks = ArrayList<ShortArray>()
 
     /** False when the player has no microphone, or another app has it. */
     @SuppressLint("MissingPermission") // RECORD_AUDIO is in the manifest; the players have no run-time permissions (API 17, 19)
@@ -34,10 +35,11 @@ class VoiceRecorder {
                 r.release()
                 return false
             }
-            synchronized(chunks) { chunks.clear() }
+            val mine = ArrayList<ShortArray>()
+            chunks = mine
             record = r
             running = true
-            thread = Thread({ read(r) }, "VoiceRecorder").also { it.start() }
+            thread = Thread({ read(r, mine) }, "VoiceRecorder").also { it.start() }
             true
         } catch (t: Throwable) {
             Log.w(TAG, "start: $t")
@@ -45,13 +47,13 @@ class VoiceRecorder {
         }
     }
 
-    private fun read(r: AudioRecord) {
+    private fun read(r: AudioRecord, into: ArrayList<ShortArray>) {
         val buf = ShortArray(RATE / 10)
         var total = 0
         while (running && total < MAX_SAMPLES) {
             val n = try { r.read(buf, 0, buf.size) } catch (_: Throwable) { -1 }
             if (n <= 0) break
-            synchronized(chunks) { chunks.add(buf.copyOf(n)) }
+            synchronized(into) { into.add(buf.copyOf(n)) }
             total += n
         }
     }
@@ -65,14 +67,15 @@ class VoiceRecorder {
         record = null
         try { r?.stop() } catch (_: Throwable) {}
         try { r?.release() } catch (_: Throwable) {}
-        synchronized(chunks) {
-            val out = ShortArray(chunks.sumOf { it.size })
+        val mine = chunks
+        chunks = ArrayList()
+        synchronized(mine) {
+            val out = ShortArray(mine.sumOf { it.size })
             var at = 0
-            for (c in chunks) {
+            for (c in mine) {
                 System.arraycopy(c, 0, out, at, c.size)
                 at += c.size
             }
-            chunks.clear()
             return out
         }
     }

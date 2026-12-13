@@ -34,6 +34,8 @@ object VoiceEngine {
         private set
 
     private val lock = Any()
+    /** One load at a time copies the files: two loads (Off and On again) must not use the same temporary file. */
+    private val installLock = Any()
     /** Counts the starts and stops: a load that is not the last one must not change the state. */
     private var generation = 0
     /** The program of a load that is not ready yet, so that [stop] can end it. */
@@ -75,8 +77,9 @@ object VoiceEngine {
 
     private fun load(context: Context, mine: Int) {
         try {
-            val dir = installModel(context)
-            val program = if (dir == null) null else program(context, dir)
+            val files = synchronized(installLock) { installModel(context)?.let { it to program(context, it) } }
+            val dir = files?.first
+            val program = files?.second
             if (dir == null || program == null) {
                 finish(mine, State.MISSING)
                 Log.w(TAG, if (dir == null) "model files not found" else "no recogniser program in this build")
@@ -98,6 +101,8 @@ object VoiceEngine {
                 loading = p
             }
             val queue = LinkedBlockingQueue<String>()
+            // Set (with the lock) when the output of the program ends: a program that ended must not become READY
+            val ended = java.util.concurrent.atomic.AtomicBoolean(false)
             // The program writes its log to the error stream: read it, or the program stops when the pipe is full
             Thread({ try { p.errorStream.use { s -> val b = ByteArray(4096); while (s.read(b) >= 0) { /* drop */ } } } catch (_: Throwable) {} }, "VoiceEngineLog").start()
             Thread({
@@ -108,6 +113,7 @@ object VoiceEngine {
                 } catch (_: Throwable) {}
                 queue.offer(END)
                 synchronized(lock) {
+                    ended.set(true)
                     if (process === p) {
                         process = null
                         input = null
@@ -120,7 +126,7 @@ object VoiceEngine {
             val first = queue.poll(LOAD_TIMEOUT_S, TimeUnit.SECONDS)
             synchronized(lock) {
                 if (loading === p) loading = null
-                if (first == "READY" && mine == generation && state == State.LOADING) {
+                if (first == "READY" && !ended.get() && mine == generation && state == State.LOADING) {
                     process = p
                     input = p.outputStream
                     lines = queue
@@ -166,7 +172,9 @@ object VoiceEngine {
                 else -> ""
             }
         } catch (t: Throwable) {
+            // The program does not take the request (it ended): the next hold starts it again
             Log.w(TAG, "recognize: $t")
+            synchronized(lock) { if (lines === queue) { stop(); state = State.FAILED } }
             null
         }
     }

@@ -122,6 +122,14 @@ class VoiceMatcherTest {
     }
 
     @Test
+    fun anArtistIsFoundAlsoWhenItsTitlesHaveNoPlainText() {
+        val m = VoiceMatcher(listOf(VoiceMatcher.Track("Muse", "東京"), VoiceMatcher.Track("Muse", "大阪")))
+        val hit = m.search("muse", 5).first()
+        assertEquals(Kind.ARTIST, hit.kind)
+        assertEquals(listOf(0, 1), hit.tracks)
+    }
+
+    @Test
     fun aTrackAndAnArtistWithTheSameTextAreTwoEntries() {
         // "Queen" is a title of a track with no artist name, and an artist
         val m = VoiceMatcher(listOf(

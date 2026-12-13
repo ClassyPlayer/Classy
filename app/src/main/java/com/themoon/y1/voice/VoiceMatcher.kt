@@ -38,11 +38,12 @@ class VoiceMatcher(tracks: List<Track>) {
         for ((i, t) in tracks.withIndex()) {
             val artist = artistOf[i]
             val title = normalize(t.title)
+            // A title with no plain text (other script) has no track or title entry, but its artist has one
+            entry(Kind.ARTIST, artist, t.artist)?.tracks?.add(i)
             if (title.isEmpty()) continue
             // The same artist and title again (another album): the first one is enough
             entry(Kind.TRACK, if (artist.isEmpty()) title else "$artist $title", "${t.artist} – ${t.title}")?.let { if (it.tracks.isEmpty()) it.tracks.add(i) }
             entry(Kind.TITLE, title, t.title)?.tracks?.add(i)
-            entry(Kind.ARTIST, artist, t.artist)?.tracks?.add(i)
         }
         entries = list
     }
