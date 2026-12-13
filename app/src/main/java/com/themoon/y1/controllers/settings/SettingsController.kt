@@ -302,11 +302,12 @@ class SettingsController(
         // on the top level, as Settings → Battery of iOS and macOS (macOS: after the connections)
         SettingsGroup("Battery", listOf(
             action("Battery") { openPage(BATTERY_USAGE) },
-            // Y2 with the y2_chargelimit module: the wall charger's 1100 mA heats the player
+            // Y2 only (the Y1 is not tested): the wall charger's 1100 mA heats the player; the y2_chargelimit module limits it
             cycle("Charge Speed", Prefs.CHARGE_SPEED, ChargeSpeed.LABELS, visible = { ChargeSpeed.available() },
                 onChange = { ChargeSpeed.apply(activity) }),
             action("Charge Monitor", visible = { DeviceModel.isY2(Build.MODEL) }) { openPage("ChargeMonitor") },
-        )),
+        // Other players keep the one row on the top level; the Y2 opens the group
+        ), direct = !DeviceModel.isY2(Build.MODEL)),
         SettingsGroup("Library", listOf(
             action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
             action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },

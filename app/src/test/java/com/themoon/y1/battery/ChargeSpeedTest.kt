@@ -61,3 +61,11 @@ class ChargeAutoTest {
         assertEquals(ChargeSpeed.AUTO, ChargeSpeed.LABELS.size - 1)
     }
 }
+
+class ChargeSpeedY2OnlyTest {
+    @Test
+    fun itIsNotAvailableOffAY2() {
+        // Unit tests run on the JVM: Build.MODEL is not "Y2"
+        assertTrue(!ChargeSpeed.available())
+    }
+}
