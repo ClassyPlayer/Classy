@@ -1110,6 +1110,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 // Not a migration: a new module version must also arrive with a later app update
                 if (com.themoon.y1.managers.WheelModules.ensure(applicationContext)) {
                     runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                    // The charge module loads (or loads again, without its limit) only now
+                    com.themoon.y1.battery.ChargeSpeed.apply(applicationContext)
                 }
                 if (count > 0 && mgr.migrationContext?.isMediaRescanRequested == true) {
                     runOnUiThread {

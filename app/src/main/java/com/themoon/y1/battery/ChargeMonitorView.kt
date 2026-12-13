@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.widget.TextView
 import com.themoon.y1.ThemeManager
 import java.io.File
+import java.util.Locale
 
 /**
  * Settings → Battery → Charge Monitor (Y2): the charger's numbers from /sys/class/power_supply/battery, once a second
@@ -49,7 +50,7 @@ class ChargeMonitorView(context: Context) : TextView(context) {
             "Sense    ${sense ?: "?"} mV",
             "Battery  ${battery ?: "?"} mV",
             "Sense-Bat ${if (sense != null && battery != null) sense - battery else "?"} mV",
-            "Temp     ${temp?.let { "%.1f".format(it / 10.0) } ?: "?"} C",
+            "Temp     ${temp?.let { String.format(Locale.US, "%.1f", it / 10.0) } ?: "?"} C",
             "Level    ${read("capacity") ?: "?"} %",
             "Limit    ${limitText()}",
         ).joinToString("\n")

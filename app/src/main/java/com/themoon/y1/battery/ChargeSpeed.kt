@@ -46,7 +46,7 @@ object ChargeSpeed {
         apply(c)
     }
 
-    /** Writes the chosen limit; nothing when the module is not loaded or the limit is as it was written. */
+    /** Writes the chosen limit (on a thread, with root); nothing when the module is not loaded. */
     fun apply(context: Context) {
         if (!available()) return
         val ma = limit(Prefs.CHARGE_SPEED.get(AppPrefs.get(context)))
