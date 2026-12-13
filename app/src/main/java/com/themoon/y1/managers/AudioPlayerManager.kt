@@ -1184,6 +1184,36 @@ class AudioPlayerManager private constructor() {
 
         /** A cover to show; without one the cache keeps nothing (a cover file can come later). */
         val isFound: Boolean get() = embedded != null || podcastCover != null || fileCover != null
+
+        /** The cover that Now Playing shows for this art. */
+        val shown: Bitmap? get() = embedded ?: podcastCover ?: fileCover
+    }
+
+    /**
+     * Reads the cover of [track] as Now Playing shows it, for a screen that shows it before the track starts (the
+     * move of a Cover Flow cover to Now Playing). The read is on the prefetch thread; [done] gets the cover on the
+     * main thread. A cover with the same embedded picture as [same] has the bitmap of [same] (no second decode: the
+     * tracks of an album have the same picture).
+     */
+    internal fun readTrackArtAhead(track: File, same: TrackArt?, done: (TrackArt) -> Unit) {
+        val main = MainActivity.instance ?: return
+        val cached = neighbourCovers.get(track.absolutePath)
+        if (cached != null) {
+            done(cached)
+            return
+        }
+        coverPrefetch.execute {
+            val art = TrackArt()
+            try {
+                readTrackArt(main, art, track, same)
+            } catch (ignored: Throwable) {}
+            main.runOnUiThread { done(art) }
+        }
+    }
+
+    /** Main thread: [art] is the cover of [track], which starts now. Now Playing shows it with the track, with no read. */
+    internal fun offerTrackArt(track: File, art: TrackArt) {
+        if (art.isFound) neighbourCovers.put(track.absolutePath, art)
     }
 
     /**
@@ -1244,7 +1274,7 @@ class AudioPlayerManager private constructor() {
     }
 
     /** Any thread: the cover of [track], in the order that prepareMusicTrack shows it. */
-    private fun readTrackArt(main: MainActivity, art: TrackArt, track: File) {
+    private fun readTrackArt(main: MainActivity, art: TrackArt, track: File, same: TrackArt? = null) {
         // A stream has no file to read: its art is the cover that opening the show kept (PodcastCover)
         if (track.absolutePath.startsWith("/PODCAST_STREAM/")) {
             val show = track.parentFile?.name ?: return
@@ -1254,6 +1284,12 @@ class AudioPlayerManager private constructor() {
         art.bytes = try { readEmbeddedArt(track) } catch (ignored: Throwable) { null }
         val bytes = art.bytes
         if (bytes != null && bytes.isNotEmpty()) {
+            val decoded = same?.embedded
+            if (decoded != null && java.util.Arrays.equals(bytes, same.bytes)) {
+                art.bytes = same.bytes
+                art.embedded = decoded
+                return
+            }
             try {
                 art.embedded = ArtDecode.decode(bytes, 2)
             } catch (ignored: Throwable) {}

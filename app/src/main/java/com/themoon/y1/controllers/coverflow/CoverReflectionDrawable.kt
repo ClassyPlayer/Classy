@@ -38,6 +38,22 @@ class CoverReflectionDrawable(emptyCoverSize: Int) : Drawable() {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val shaderMatrix = Matrix()
     private val shaderBounds = Rect()
+    private var topAlpha = CoverFlowGeometry.REFLECTION_TOP_ALPHA
+    private var fadeRows = ALL_ROWS
+
+    /**
+     * The fade: [topAlpha] (0 to 255) at the top, and 0 from [rows] pixels below it ([ALL_ROWS]: at the bottom).
+     * The default is the Cover Flow fade. The move of a cover to Now Playing changes it to the fade of the
+     * reflection there. Returns false when it has this fade.
+     */
+    fun setFade(topAlpha: Int = CoverFlowGeometry.REFLECTION_TOP_ALPHA, rows: Float = ALL_ROWS): Boolean {
+        if (topAlpha == this.topAlpha && rows == fadeRows) return false
+        this.topAlpha = topAlpha
+        fadeRows = rows
+        fade = null
+        invalidateSelf()
+        return true
+    }
 
     /** Shows [bitmap] (null: draws nothing). Returns false when it already shows it. */
     fun setCover(bitmap: Bitmap?): Boolean {
@@ -54,11 +70,9 @@ class CoverReflectionDrawable(emptyCoverSize: Int) : Drawable() {
         val shader = coverShader ?: return
         val b = bounds
         if (b.isEmpty) return
-        if (b != shaderBounds) {
-            fade = LinearGradient(
-                0f, b.top.toFloat(), 0f, b.bottom.toFloat(),
-                CoverFlowGeometry.REFLECTION_TOP_ALPHA shl 24, 0, Shader.TileMode.CLAMP
-            )
+        if (b != shaderBounds || fade == null) {
+            val rows = if (fadeRows > 0f) fadeRows else b.height().toFloat()
+            fade = LinearGradient(0f, b.top.toFloat(), 0f, b.top + rows, topAlpha shl 24, 0, Shader.TileMode.CLAMP)
             shaderBounds.set(b)
             paint.shader = null
         }
@@ -93,4 +107,9 @@ class CoverReflectionDrawable(emptyCoverSize: Int) : Drawable() {
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    companion object {
+        /** For [setFade]: the fade ends at the bottom of the bounds. */
+        const val ALL_ROWS = 0f
+    }
 }

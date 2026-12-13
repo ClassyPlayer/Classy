@@ -63,6 +63,40 @@ object CoverFlowFlip {
     /** Opacity of the album text below the cover at [progress]. */
     fun textLevel(progress: Float): Float = (1f - progress / TEXT_GONE).coerceIn(0f, 1f)
 
+    // The centre button on a track: the panel turns back into the cover, and the cover moves to its place on Now
+    // Playing. 13 frames of the iPod video.
+    const val TO_PLAYER_MS = 430L
+
+    /** The panel turns back into the cover in this part of the time of the move. In the rest, the cover gets the tilt of Now Playing. */
+    const val TURN_BACK_PART = 0.6f
+
+    /** Part of the way of the move at the part [t] (0 to 1) of its time: slow at the start and at the end. */
+    fun move(t: Float): Float {
+        val u = t.coerceIn(0f, 1f)
+        return u * u * (3f - 2f * u)
+    }
+
+    /** Progress of the turn (1 = the panel, 0 = the cover) at the part [t] of the time of the move. */
+    fun turnBack(t: Float): Float = progress(1f, 0f, t / TURN_BACK_PART)
+
+    /** The covers at the sides fade out in this part of the time of the move (the iPod hides them at once). */
+    const val SIDES_GONE_PART = 0.5f
+
+    /** Opacity of the covers at the sides at the part [t] of the time of the move. */
+    fun sideLevel(t: Float): Float = (1f - t / SIDES_GONE_PART).coerceIn(0f, 1f)
+
+    /** Part of the tilt of the Now Playing art at the part [t] of the time of the move: 0 until the cover is flat. */
+    fun tilt(t: Float): Float = move((t - TURN_BACK_PART) / (1f - TURN_BACK_PART))
+
+    /**
+     * Width on the screen of a view [width] wide that is turned by [angleDeg] about its left edge, with the camera
+     * [cameraPx] in front of it (a positive angle moves the right edge away).
+     */
+    fun projectedWidth(width: Float, angleDeg: Float, cameraPx: Float): Float {
+        val a = Math.toRadians(angleDeg.toDouble())
+        return (width * Math.cos(a) * cameraPx / (cameraPx + width * Math.sin(a))).toFloat()
+    }
+
     /** The value between [a] (progress 0) and [b] (progress 1). */
     fun between(a: Float, b: Float, progress: Float): Float = a + (b - a) * progress
 }

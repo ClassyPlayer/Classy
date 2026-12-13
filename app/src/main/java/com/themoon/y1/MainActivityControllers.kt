@@ -182,10 +182,17 @@ internal fun MainActivity.initControllers() {
                 .filter { AlbumKey.matches(it, album.album, artist) }
                 .sortedWith(com.themoon.y1.models.AlbumTrackOrder.songs(MainActivity.trackNumberMap))
         },
-        onPlaySong = { songs, index ->
-            AudioPlayerManager.getInstance().playTrackList(songs.map { it.file }, index)
+        onPlaySong = { songs, index, cover ->
+            val player = AudioPlayerManager.getInstance()
+            player.playTrackList(songs.map { it.file }, index)
+            // The art of the track comes from its own thread: until then, Now Playing shows the cover that moved
+            // to its place, not the default picture.
+            if (cover != null && player.isArtLoading()) ivAlbumArt.setImageBitmap(cover)
             changeScreen(ScreenState.Player)
+            // The cover of Cover Flow is at the place of the album art: the rest shows around it
+            if (isPlayerControllerInitialized()) playerController.fadeInAroundArt()
         },
+        nowPlayingShowsArt = { !isVisualizerShowing },
         onHoldSong = { song -> showAddToPlaylistDialog(song.file) }
     )
 

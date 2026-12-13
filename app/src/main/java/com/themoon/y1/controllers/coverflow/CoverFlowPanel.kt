@@ -15,6 +15,7 @@ import com.themoon.y1.ThemeManager
 import com.themoon.y1.core.TimeFormat
 import com.themoon.y1.models.SongItem
 import com.themoon.y1.navigation.RowFocus
+import com.themoon.y1.views.ClassyMetrics
 import com.themoon.y1.views.ClassyTextView
 import com.themoon.y1.views.CoverFlowLayout
 import com.themoon.y1.views.ListItemViewFactory
@@ -23,7 +24,8 @@ import com.themoon.y1.views.TextMetrics
 /**
  * The track panel of Cover Flow, as on the iPod classic: the centre button turns the centre cover about its
  * vertical axis, and its back is a panel with the album, the artist and the tracks with their times. The side
- * covers stay in view. Back turns the panel into the cover again. Geometry and timing: [CoverFlowFlip].
+ * covers stay in view. Back turns the panel into the cover again. The centre button on a track turns the panel
+ * back into the cover, which moves to the place of the album art on Now Playing. Geometry and timing: [CoverFlowFlip].
  *
  * The panel is one view in the Cover Flow layout, made at the first use and kept. Its rows are fixed views: a wheel
  * step moves the highlight, or sets the row texts again when the tracks move one row. During the turn the panel is
@@ -34,15 +36,53 @@ internal class CoverFlowPanel(
     private val layout: CoverFlowLayout,
     /** The card of the centre cover. */
     private val centreCard: () -> View?,
+    /**
+     * Sets the fade of the reflection under the centre cover: [topAlpha] (0 to 255) at its top, and clear from
+     * [rows] px below it, in the pixels of the card ([CoverReflectionDrawable.setFade]). It starts as the Cover Flow
+     * fade, over [reflectionHeight] px.
+     */
+    private val fadeReflection: (topAlpha: Int, rows: Float) -> Unit,
+    private val reflectionHeight: Float,
     /** Shows the album text below the centre cover at this opacity. */
     private val showAlbumText: (level: Float) -> Unit,
     private val click: () -> Unit,
     /** Settings → Click Wheel → Wheel Loop Scroll, for the step now. */
     private val isLoopOn: () -> Boolean,
+    /** Shows the covers at the sides at [level] of their opacity (1 = as Cover Flow shows them, 0 = hidden). */
+    private val fadeSideCovers: (level: Float) -> Unit,
+    /** The place of the album art on Now Playing; null when the art does not show there. */
+    private val artPlace: () -> ArtPlace?,
+    /**
+     * The centre cover draws its picture at [size] px, for the move that shows it at that size (0: at its own size).
+     * Its pixels at the end of the move are then those of the Now Playing art.
+     */
+    private val renderCoverAt: (size: Int) -> Unit,
+    /** Reads the art of [song] as Now Playing shows it, not on the main thread. [onTrackArt] tells when it is read. */
+    private val readTrackArt: (song: SongItem) -> Unit,
+    /**
+     * Shows on the centre card the art that was read for [song], and gives true. With no such art (or no song),
+     * the card shows the cover of Cover Flow.
+     */
+    private val showTrackArt: (song: SongItem?) -> Boolean,
+    /** Plays [songs] from [index] and opens Now Playing. */
     private val onPlay: (songs: List<SongItem>, index: Int) -> Unit,
     private val onHold: (song: SongItem) -> Unit,
 ) {
-    private enum class State { CLOSED, OPENING, OPEN, CLOSING }
+    /**
+     * The album art of Now Playing: [left] and [top] in the Cover Flow layout, [size] (px), its tilt (about its
+     * left edge; null = flat), and the reflection under it: its height (px) and its opacity at the top (0 to 1;
+     * it is clear at the bottom).
+     */
+    class ArtPlace(
+        val left: Float,
+        val top: Float,
+        val size: Float,
+        val tilt: ClassyMetrics.ArtTilt?,
+        val reflectionHeight: Float,
+        val reflectionAlpha: Float
+    )
+
+    private enum class State { CLOSED, OPENING, OPEN, CLOSING, TO_PLAYER }
 
     private class Row(val title: TextView, val time: TextView)
 
@@ -72,6 +112,23 @@ internal class CoverFlowPanel(
     private var lastFrameMs = NO_TIME
     private var framePosted = false
     private val frame = Choreographer.FrameCallback { nanos -> onFrame(nanos / 1_000_000L) }
+
+    // The move to Now Playing
+    private var art: ArtPlace? = null
+    /** The centre button came during the turn: the track plays when the panel is open. */
+    private var selectWhenOpen = false
+    /** The card has the pivot and the camera of the Now Playing art; [cardPivotX], [cardPivotY] and [cardCamera] are its own. */
+    private var artPivot = false
+    private var cardPivotX = 0f
+    private var cardPivotY = 0f
+    private var cardCamera = 0f
+    /** The cover is at its place on Now Playing, and that frame was drawn. */
+    private var landed = false
+    /** The move changed the fade of the reflection of the card, or the opacity of the side covers. */
+    private var reflectionChanged = false
+    private var sideLevel = 1f
+    /** Reads the art of the selected track when the selection is at rest. */
+    private val artRead = Runnable { songs.getOrNull(rows.selected)?.let(readTrackArt) }
 
     /** True while the panel shows or turns: it has the wheel and the buttons. */
     val isActive: Boolean get() = state != State.CLOSED
@@ -106,6 +163,7 @@ internal class CoverFlowPanel(
         progress = 1f
         place(1f)
         showMarquee(true)
+        readArtSoon()
         return true
     }
 
@@ -128,7 +186,13 @@ internal class CoverFlowPanel(
 
     /** Back: turns the panel into the cover again. False when the panel does not show. */
     fun close(): Boolean {
+        // The move to Now Playing does not stop: Back is for Now Playing then.
+        if (state == State.TO_PLAYER) return true
         if (state != State.OPEN && state != State.OPENING) return false
+        selectWhenOpen = false
+        // The cover is behind the panel: it is the cover of Cover Flow when it comes into view.
+        layout.removeCallbacks(artRead)
+        showTrackArt(null)
         state = State.CLOSING
         showMarquee(false)
         panel?.setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -142,13 +206,19 @@ internal class CoverFlowPanel(
             framePosted = false
             Choreographer.getInstance().removeFrameCallback(frame)
         }
+        layout.removeCallbacks(artRead)
         if (state == State.CLOSED) return
         state = State.CLOSED
+        showTrackArt(null)
         progress = 0f
+        selectWhenOpen = false
+        landed = false
+        art = null
         showMarquee(false)
         restoreCard()
         panel?.let {
             it.alpha = 0f
+            it.translationX = 0f
             it.setLayerType(View.LAYER_TYPE_NONE, null)
         }
         showAlbumText(1f)
@@ -158,10 +228,11 @@ internal class CoverFlowPanel(
     /** One wheel step. False when the panel does not show (the step is for the covers). */
     fun step(direction: Int): Boolean {
         if (state == State.CLOSED) return false
-        if (state == State.CLOSING) return true
+        if (state == State.CLOSING || state == State.TO_PLAYER) return true
         if (rows.step(direction, isLoopOn())) {
             bindRows()
             click()
+            readArtSoon()
         } else {
             // For Wheel Mode Fine: no row to go to
             RowFocus.atEnd = true
@@ -169,10 +240,51 @@ internal class CoverFlowPanel(
         return true
     }
 
-    /** The centre button: plays the album from the selected track. */
+    /**
+     * The centre button: plays the album from the selected track. As on the iPod classic, the panel first turns
+     * back into the cover, which moves to the place of the album art on Now Playing ([CoverFlowFlip.TO_PLAYER_MS]);
+     * the covers at the sides go at once. Then the track starts and Now Playing shows.
+     */
     fun select() {
-        if (state != State.OPEN && state != State.OPENING) return
-        if (rows.selected in songs.indices) onPlay(songs, rows.selected)
+        if (state == State.OPENING) selectWhenOpen = true
+        if (state != State.OPEN || rows.selected !in songs.indices) return
+        val view = panel
+        val card = card
+        val place = artPlace()
+        if (view == null || card == null || place == null) {
+            onPlay(songs, rows.selected)
+            return
+        }
+        // The cover that moves to Now Playing is the art of the track, as Now Playing shows it (not the smaller
+        // cover of Cover Flow): the picture does not change when Now Playing shows. The cover is behind the panel now.
+        layout.removeCallbacks(artRead)
+        songs[rows.selected].let { if (!showTrackArt(it)) readTrackArt(it) }
+        renderCoverAt(Math.round(place.size))
+        art = place
+        state = State.TO_PLAYER
+        landed = false
+        showMarquee(false)
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        elapsedMs = 0L
+        durationMs = CoverFlowFlip.TO_PLAYER_MS
+        lastFrameMs = NO_TIME
+        if (!framePosted) {
+            framePosted = true
+            Choreographer.getInstance().postFrameCallback(frame)
+        }
+    }
+
+    /**
+     * The art of a track was read. The card shows it while the cover is behind the panel, or on its way to Now
+     * Playing (the read started at the push of the button). A cover in view at rest does not change.
+     */
+    fun onTrackArt() {
+        if (state == State.OPEN || (state == State.TO_PLAYER && !landed)) showTrackArt(songs.getOrNull(rows.selected))
+    }
+
+    private fun readArtSoon() {
+        layout.removeCallbacks(artRead)
+        layout.postDelayed(artRead, ART_READ_DELAY_MS)
     }
 
     /** The centre button held: the hold action of the selected track. */
@@ -199,6 +311,10 @@ internal class CoverFlowPanel(
 
     private fun onFrame(nowMs: Long) {
         framePosted = false
+        if (state == State.TO_PLAYER) {
+            onMoveFrame(nowMs)
+            return
+        }
         if (state != State.OPENING && state != State.CLOSING) return
         // A long frame does not make the turn jump: the turn takes that much longer.
         elapsedMs += if (lastFrameMs == NO_TIME) FIRST_FRAME_MS else (nowMs - lastFrameMs).coerceIn(1L, MAX_FRAME_MS)
@@ -216,9 +332,108 @@ internal class CoverFlowPanel(
             place(1f)
             panel?.setLayerType(View.LAYER_TYPE_NONE, null)
             showMarquee(true)
+            readArtSoon()
+            if (selectWhenOpen) {
+                selectWhenOpen = false
+                select()
+            }
         } else {
             reset()
         }
+    }
+
+    private fun onMoveFrame(nowMs: Long) {
+        if (landed) {
+            // The frame with the cover at its place was drawn. The start of the track can take some time: the cover
+            // waits there alone, as on the iPod. Not at the push of the button: the start keeps the main thread for
+            // about 0.1 s, and its callbacks then take a third of the frames of the move (Y2).
+            val songs = songs
+            val index = rows.selected
+            onPlay(songs, index)
+            return
+        }
+        elapsedMs += if (lastFrameMs == NO_TIME) FIRST_FRAME_MS else (nowMs - lastFrameMs).coerceIn(1L, MAX_FRAME_MS)
+        lastFrameMs = nowMs
+        landed = elapsedMs >= durationMs
+        placeMove(if (landed) 1f else elapsedMs.toFloat() / durationMs)
+        framePosted = true
+        Choreographer.getInstance().postFrameCallback(frame)
+    }
+
+    /**
+     * Puts the panel or the cover at the part [t] of the time of the move to Now Playing: the place and the size go
+     * from those of the panel to those of the Now Playing art. In the first part the panel turns back into the
+     * cover. Then the cover is flat: from there it has the pivot and the camera of the Now Playing art (no change
+     * on the screen for a flat view) and gets its tilt, so the last frame is the art of Now Playing.
+     */
+    private fun placeMove(t: Float) {
+        val panel = panel ?: return
+        val card = card ?: return
+        val art = art ?: return
+        val way = CoverFlowFlip.move(t)
+        val turn = CoverFlowFlip.turnBack(t)
+        val sides = CoverFlowFlip.sideLevel(t)
+        if (sides != sideLevel) {
+            sideLevel = sides
+            fadeSideCovers(sides)
+        }
+        val width = CoverFlowFlip.between(panel.width.toFloat(), art.size, way)
+        val height = CoverFlowFlip.between(panel.height.toFloat(), art.size, way)
+        val top = CoverFlowFlip.between(CoverFlowFlip.PANEL_TOP * d, art.top, way)
+        val centre = CoverFlowFlip.between(layout.width / 2f, art.left + art.size / 2f, way)
+
+        if (CoverFlowFlip.showsPanel(turn)) {
+            panel.scaleX = width / panel.width
+            panel.scaleY = height / panel.height
+            panel.translationX = centre - (panel.left + panel.width / 2f)
+            panel.translationY = top + height / 2f - (panel.top + panel.height / 2f)
+            panel.rotationY = CoverFlowFlip.panelAngle(turn)
+            panel.alpha = 1f
+            card.alpha = 0f
+            return
+        }
+        panel.alpha = 0f
+
+        val coverSize = CoverFlowGeometry.COVER_SIZE * d
+        // The cover is in the middle of the card, which is wider (the album text).
+        val coverLeft = (card.width - coverSize) / 2f
+        val tilt = art.tilt
+        if (turn <= 0f && !artPivot) {
+            artPivot = true
+            cardPivotX = card.pivotX
+            cardPivotY = card.pivotY
+            cardCamera = card.cameraDistance
+            card.pivotX = coverLeft
+            card.pivotY = coverSize / 2f
+            if (tilt != null) {
+                card.cameraDistance = ClassyMetrics.cameraDistanceSetting(tilt.cameraDistancePx, activity.resources.displayMetrics.densityDpi)
+            }
+        }
+        var scaleX = width / coverSize
+        val scaleY = height / coverSize
+        var angle = CoverFlowFlip.coverAngle(turn)
+        // The width on the screen: the cover turns about its centre, then tilts about its left edge.
+        var shown = width
+        if (artPivot && tilt != null) {
+            val part = CoverFlowFlip.tilt(t)
+            scaleX *= CoverFlowFlip.between(1f, tilt.scaleX, part)
+            angle = tilt.rotationY * part
+            shown = CoverFlowFlip.projectedWidth(coverSize * scaleX, angle, tilt.cameraDistancePx)
+        }
+        card.scaleX = scaleX
+        card.scaleY = scaleY
+        card.rotationY = angle
+        // The left edge of the cover on the screen: the card scales and turns about its pivot.
+        card.translationX = centre - shown / 2f - card.left - card.pivotX - (coverLeft - card.pivotX) * scaleX
+        card.translationY = top - card.top - card.pivotY * (1f - scaleY)
+        card.alpha = 1f
+        // The reflection is a part of the card: at the end it has the fade of the reflection on Now Playing
+        // (the same rows of the cover, not all rows made shorter).
+        reflectionChanged = true
+        fadeReflection(
+            Math.round(CoverFlowFlip.between(CoverFlowGeometry.REFLECTION_TOP_ALPHA.toFloat(), art.reflectionAlpha * 255f, way)),
+            CoverFlowFlip.between(reflectionHeight, art.reflectionHeight * coverSize / art.size, way)
+        )
     }
 
     /**
@@ -257,8 +472,24 @@ internal class CoverFlowPanel(
     private fun restoreCard() {
         val card = card ?: return
         this.card = null
+        renderCoverAt(0)
+        if (artPivot) {
+            artPivot = false
+            card.pivotX = cardPivotX
+            card.pivotY = cardPivotY
+            card.cameraDistance = cardCamera
+        }
+        if (reflectionChanged) {
+            reflectionChanged = false
+            fadeReflection(CoverFlowGeometry.REFLECTION_TOP_ALPHA, CoverReflectionDrawable.ALL_ROWS)
+        }
+        if (sideLevel != 1f) {
+            sideLevel = 1f
+            fadeSideCovers(1f)
+        }
         card.scaleX = 1f
         card.scaleY = 1f
+        card.translationX = 0f
         card.translationY = 0f
         card.rotationY = 0f
         card.alpha = 1f
@@ -457,6 +688,9 @@ internal class CoverFlowPanel(
 
         /** Least space (dp) between a title and its time. */
         const val TIME_GAP = 8
+
+        /** The art of the selected track is read when the selection did not change for this time. */
+        const val ART_READ_DELAY_MS = 150L
 
         const val FIRST_FRAME_MS = 16L
         const val MAX_FRAME_MS = 50L
