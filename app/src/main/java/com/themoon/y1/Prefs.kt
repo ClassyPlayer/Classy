@@ -198,6 +198,8 @@ object Prefs {
     /** Cover Flow: show the albums with the release type Single, and EP ([com.themoon.y1.controllers.coverflow.CoverFlowAlbums]). */
     val COVER_FLOW_SINGLES = add(BoolPref("coverflow_show_singles", true, PrefGroup.MENUS, resettable = true))
     val COVER_FLOW_EPS = add(BoolPref("coverflow_show_eps", true, PrefGroup.MENUS, resettable = true))
+    /** Cover Flow → Album Count: the status bar title has the place of the album and the number of albums, "(12 / 584)". */
+    val COVER_FLOW_COUNT = add(BoolPref("coverflow_title_count", true, PrefGroup.MENUS, resettable = true))
     /** Cover Flow → Untagged Singles: the step of CoverFlowAlbums.UNTAGGED_SINGLE_TRACKS (0 = Off). */
     val COVER_FLOW_UNTAGGED_SINGLES = add(IntPref("coverflow_untagged_single_step", 0, PrefGroup.MENUS, resettable = true))
     /** Show the folder-based audiobook series Cover Flow entry in Audiobooks. */

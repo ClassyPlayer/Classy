@@ -1326,7 +1326,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 } else {
                     val total = uniqueAlbumList.size
                     if (total > 0 && ::coverFlowController.isInitialized) {
-                        com.themoon.y1.controllers.coverflow.CoverFlowTitle.format(t("Cover Flow"), coverFlowController.currentCoverFlowIndex + 1, total)
+                        com.themoon.y1.controllers.coverflow.CoverFlowTitle.format(t("Cover Flow"), coverFlowController.currentCoverFlowIndex + 1, total,
+                            setting(Prefs.COVER_FLOW_COUNT))
                     } else t("Cover Flow")
                 }
             }

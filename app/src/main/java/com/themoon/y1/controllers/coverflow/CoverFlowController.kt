@@ -19,7 +19,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.themoon.y1.AppPrefs
 import com.themoon.y1.MainActivity
+import com.themoon.y1.Prefs
 import com.themoon.y1.R
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.controllers.ScreenController
@@ -577,11 +579,12 @@ class CoverFlowController(
         showStatusTitle()
     }
 
-    /** "Cover Flow (n / total)" in the status bar. */
+    /** "Cover Flow (n / total)" in the status bar; only the name when Cover Flow → Album Count is Off. */
     private fun showStatusTitle() {
         val total = uniqueAlbumList.size
         if (total == 0) return
-        tvStatusTitle?.text = CoverFlowTitle.format(titleProvider?.invoke() ?: localize("Cover Flow"), currentCoverFlowIndex + 1, total)
+        tvStatusTitle?.text = CoverFlowTitle.format(titleProvider?.invoke() ?: localize("Cover Flow"), currentCoverFlowIndex + 1, total,
+            Prefs.COVER_FLOW_COUNT.get(AppPrefs.get(activity)))
     }
 
     /** Sets the status title at the next frame, one time for all the steps before it. */

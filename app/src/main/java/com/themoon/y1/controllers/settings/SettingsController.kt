@@ -992,6 +992,8 @@ class SettingsController(
         cycle("Untagged Singles", Prefs.COVER_FLOW_UNTAGGED_SINGLES, CoverFlowAlbums.UNTAGGED_SINGLE_LABELS, CoverFlowAlbums::validUntaggedStep,
             enabled = { !Prefs.COVER_FLOW_SINGLES.get(prefs) }) { mainActivity?.rebuildUniqueAlbumList() },
         toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
+        // "(12 / 584)" after the status bar title of Cover Flow (the iPod has no count)
+        toggle("Album Count", Prefs.COVER_FLOW_COUNT),
     ) } }
 
     /** Playback → Sound Effects: the effects of the platform bundle and the Crossfeed of the app, each Off to Strong. */
