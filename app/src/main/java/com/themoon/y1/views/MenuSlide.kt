@@ -118,6 +118,9 @@ class MenuSlide private constructor(
         coverFlowNew = isCoverFlow(to)
         nowPlayingOld = from is ScreenState.Player
         nowPlayingNew = to is ScreenState.Player
+        // Cover Flow to Now Playing is a cut ([MenuSlideMotion.kindOf]): no snapshot of Cover Flow (a software draw
+        // of all its covers, 60 to 150 ms on the Y2) and no hold, so Now Playing shows in the next frame.
+        if (push && MenuSlideMotion.cutsToNowPlaying(coverFlowOld, nowPlayingNew)) return
         val shown = CoverPane.shownPane()
         paneOld = paneX(shown)
         artOld = if (coverFlowNew || nowPlayingNew) ((shown?.drawable as? BitmapDrawable)?.bitmap) else null
