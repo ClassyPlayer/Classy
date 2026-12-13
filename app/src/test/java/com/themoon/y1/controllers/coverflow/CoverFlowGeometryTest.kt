@@ -106,6 +106,24 @@ class CoverFlowGeometryTest {
     }
 
     @Test
+    fun reflectionTransform_showsTheMiddleSquareOfACoverThatIsNotSquare() {
+        // A wide cover, 400 x 200, in a 192 px cover view: the view shows the columns 100 to 300 at 0.96
+        val wide = CoverFlowGeometry.reflectionTransform(400, 200, 0f, 0f, 192f, 78f)
+        assertEquals(0.96f, wide.scaleX, 1e-4f)
+        assertEquals(0f, wide.scaleX * 100 + wide.translateX, 1e-3f)
+        assertEquals(192f, wide.scaleX * 300 + wide.translateX, 1e-3f)
+        // The bottom row of the cover is at the top of the box
+        assertEquals(0f, wide.scaleY * 200 + wide.translateY, 1e-3f)
+
+        // A tall cover, 200 x 400: the view shows the rows 100 to 300, and row 300 is at the top of the box
+        val tall = CoverFlowGeometry.reflectionTransform(200, 400, 0f, 0f, 192f, 78f)
+        assertEquals(0.96f, tall.scaleX, 1e-4f)
+        assertEquals(0f, tall.translateX, 1e-3f)
+        assertEquals(0f, tall.scaleY * 300 + tall.translateY, 1e-3f)
+        assertEquals(-tall.scaleX, tall.scaleY, 0.01f)
+    }
+
+    @Test
     fun reflectionTransform_followsScaledAndMovedBounds() {
         // SmoothEdgeImageView draws the drawable at its final size (192 x 78) inside a border.
         val t = CoverFlowGeometry.reflectionTransform(256, 256, 2f, 3f, 192f, 78f)

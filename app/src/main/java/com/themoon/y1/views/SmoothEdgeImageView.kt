@@ -41,6 +41,19 @@ class SmoothEdgeImageView @JvmOverloads constructor(
 
     private var isReflection = false
 
+    /**
+     * Draws the art into the bitmap at [size] x [size] px, not at the size of the view (0), and shows that bitmap at
+     * the size of the view. For a view that a view transform then shows at [size] px (the Cover Flow cover on its
+     * way to Now Playing): the pixels on the screen are then those of a view of that size, not a smaller picture
+     * made larger. Not for a reflection.
+     */
+    var renderSize = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     private var cache: Bitmap? = null
     private val cacheCanvas = Canvas()
     private var cacheDrawable: Drawable? = null
@@ -75,8 +88,12 @@ class SmoothEdgeImageView @JvmOverloads constructor(
 
     @SuppressLint("DrawAllocation")
     override fun onDraw(canvas: Canvas) {
-        val w = width
-        val h = height
+        val viewWidth = width
+        val viewHeight = height
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        val scaled = renderSize > 0 && !isReflection
+        val w = if (scaled) renderSize else viewWidth
+        val h = if (scaled) renderSize else viewHeight
         val strip = visibleStrip(w, h)
         if (strip == null) return
         val d = drawable
@@ -110,7 +127,14 @@ class SmoothEdgeImageView @JvmOverloads constructor(
             cacheTop = strip.top
             cacheBottom = strip.bottom
         }
+        if (!scaled) {
+            canvas.drawBitmap(bmp, -border.toFloat(), (strip.top - border).toFloat(), filterPaint)
+            return
+        }
+        canvas.save()
+        canvas.scale(viewWidth / w.toFloat(), viewHeight / h.toFloat())
         canvas.drawBitmap(bmp, -border.toFloat(), (strip.top - border).toFloat(), filterPaint)
+        canvas.restore()
     }
 
     private fun visibleStrip(w: Int, h: Int): SmoothEdges.Strip? {

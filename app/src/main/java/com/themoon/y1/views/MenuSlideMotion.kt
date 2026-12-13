@@ -168,4 +168,10 @@ object MenuSlideMotion {
         paneA != null && paneB == null -> Kind.SPLIT_TO_FULL
         else -> Kind.FULL
     }
+
+    /**
+     * True when the change from A to Now Playing is a cut for each pane value ([kindOf]): A is Cover Flow. The
+     * caller then needs no picture of A.
+     */
+    fun cutsToNowPlaying(coverFlowA: Boolean, nowPlayingB: Boolean): Boolean = coverFlowA && nowPlayingB
 }
