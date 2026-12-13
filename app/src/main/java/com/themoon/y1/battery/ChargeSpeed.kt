@@ -20,6 +20,10 @@ object ChargeSpeed {
     private const val TAG = "ChargeSpeed"
     private const val PARAM = "/sys/module/y2_chargelimit/parameters/ma"
 
+    /** The limit the app wrote last (mA, -1 = none); null before the first write. */
+    @Volatile var applied: Int? = null
+        private set
+
     /** The labels of the values (translation keys). */
     val LABELS = arrayOf("Fast", "Gentle (500 mA)", "Slow (300 mA)")
 
@@ -48,7 +52,7 @@ object ChargeSpeed {
         val ma = limit(Prefs.CHARGE_SPEED.get(AppPrefs.get(context)))
         Thread {
             try {
-                Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor()
+                if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
             }

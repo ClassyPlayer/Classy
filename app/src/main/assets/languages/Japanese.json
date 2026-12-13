@@ -932,5 +932,6 @@
   "Charge Speed": "充電速度",
   "Fast": "高速",
   "Gentle (500 mA)": "おだやか (500 mA)",
-  "Slow (300 mA)": "低速 (300 mA)"
+  "Slow (300 mA)": "低速 (300 mA)",
+  "Charge Monitor": "充電モニター"
 }

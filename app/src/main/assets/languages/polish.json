@@ -932,5 +932,6 @@
   "Charge Speed": "Szybkość ładowania",
   "Fast": "Szybko",
   "Gentle (500 mA)": "Łagodnie (500 mA)",
-  "Slow (300 mA)": "Wolno (300 mA)"
+  "Slow (300 mA)": "Wolno (300 mA)",
+  "Charge Monitor": "Monitor ładowania"
 }

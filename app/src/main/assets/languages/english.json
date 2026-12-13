@@ -932,5 +932,6 @@
   "Charge Speed": "Charge Speed",
   "Fast": "Fast",
   "Gentle (500 mA)": "Gentle (500 mA)",
-  "Slow (300 mA)": "Slow (300 mA)"
+  "Slow (300 mA)": "Slow (300 mA)",
+  "Charge Monitor": "Charge Monitor"
 }

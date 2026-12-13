@@ -9,8 +9,10 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.os.Build
 import android.widget.TextView
 import com.themoon.y1.ClockSettings
+import com.themoon.y1.DeviceModel
 import com.themoon.y1.Prefs
 import com.themoon.y1.battery.BatteryUsageView
 import com.themoon.y1.battery.ChargeSpeed
@@ -303,6 +305,7 @@ class SettingsController(
             // Y2 with the y2_chargelimit module: the wall charger's 1100 mA heats the player
             cycle("Charge Speed", Prefs.CHARGE_SPEED, ChargeSpeed.LABELS, visible = { ChargeSpeed.available() },
                 onChange = { ChargeSpeed.apply(activity) }),
+            action("Charge Monitor", visible = { DeviceModel.isY2(Build.MODEL) }) { openPage("ChargeMonitor") },
         )),
         SettingsGroup("Library", listOf(
             action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
@@ -404,6 +407,8 @@ class SettingsController(
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
+                "ChargeMonitor" -> return ListSpec(localize("Charge Monitor"),
+                    listOf(RowSpec("monitor", RowLook.CUSTOM, view = com.themoon.y1.battery.ChargeMonitorView(activity))))
             }
         }
         return topLevelSpec()

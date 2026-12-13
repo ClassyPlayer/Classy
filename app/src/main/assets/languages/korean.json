@@ -932,5 +932,6 @@
   "Charge Speed": "충전 속도",
   "Fast": "빠르게",
   "Gentle (500 mA)": "보통 (500 mA)",
-  "Slow (300 mA)": "느리게 (300 mA)"
+  "Slow (300 mA)": "느리게 (300 mA)",
+  "Charge Monitor": "충전 모니터"
 }
