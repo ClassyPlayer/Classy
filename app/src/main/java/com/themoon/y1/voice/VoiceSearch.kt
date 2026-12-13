@@ -71,6 +71,7 @@ object VoiceSearch {
             holding = false
             handler.removeCallbacks(holdTimeout)
             recorder.stop()
+            releaseWakeLock()
             resume()
         }
         VoiceEngine.stop()
