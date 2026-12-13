@@ -201,44 +201,20 @@ class AlbumCoverManager private constructor() {
         return memoryCache.get(albumKey)
     }
 
+    /** The cover of [albumKey] from the memory cache, else from its disk thumbnail; it does not make a thumbnail. */
     fun getThumbnailDirect(albumKey: String?): Bitmap? {
         if (albumKey == null) return null
-        val cached = memoryCache.get(albumKey)
-        if (cached != null) return cached
-
-        val diskFile = getDiskThumbFile(albumKey)
-        if (diskFile.exists() && diskFile.length() > 0) {
-            try {
-                val bmp = decodeDiskThumb(diskFile)
-                if (bmp != null) {
-                    memoryCache.put(albumKey, bmp)
-                    return bmp
-                }
-            } catch (ignored: Throwable) {}
-        }
-        return null
+        return memoryCache.get(albumKey) ?: cacheDiskThumb(albumKey, getDiskThumbFile(albumKey))
     }
 
-    /**
-     * Decodes a disk thumbnail (256 × 256 JPEG). Before Android 5 the bitmap is purgeable: its pixels are in ashmem,
-     * not in the Java heap. The Dalvik heap does not move objects, so after the library loads it has no free block of
-     * 128 KB (one cover) in one piece: each new cover in the heap was a full GC (~90 ms, measured on the Y2) that freed
-     * almost nothing, and Cover Flow froze while the cache filled. Only decodeByteArray and decodeFileDescriptor
-     * make a purgeable bitmap (decodeFile reads a stream). A purgeable bitmap decodes at its first use: [Bitmap.getPixel]
-     * decodes it now, on this thread, not at its first draw on the main thread.
-     */
-    @Suppress("DEPRECATION")
-    private fun decodeDiskThumb(file: File): Bitmap? {
-        val data = file.readBytes()
-        val opts = BitmapFactory.Options().apply {
-            inPreferredConfig = Bitmap.Config.RGB_565
-            if (android.os.Build.VERSION.SDK_INT < 21) {
-                inPurgeable = true
-                inInputShareable = false // a copy of the JPEG in native memory: the Java array can go
-            }
-        }
-        val bmp = BitmapFactory.decodeByteArray(data, 0, data.size, opts) ?: return null
-        bmp.getPixel(0, 0)
+    /** The disk thumbnail [file] of [albumKey], decoded and put in the memory cache; null when there is none. */
+    private fun cacheDiskThumb(albumKey: String, file: File): Bitmap? {
+        val bmp = try {
+            ArtDecode.decodeThumb(file)
+        } catch (t: Throwable) {
+            null
+        } ?: return null
+        memoryCache.put(albumKey, bmp)
         return bmp
     }
 
@@ -284,48 +260,29 @@ class AlbumCoverManager private constructor() {
 
     /** The cover of [albumKey] (disk thumbnail, else made from the song), put in the memory cache; worker thread. */
     private fun loadCover(song: SongItem, albumKey: String): Bitmap? {
-        var bmp: Bitmap? = null
         val diskThumb = getDiskThumbFile(albumKey)
+        cacheDiskThumb(albumKey, diskThumb)?.let { return it }
 
-        if (diskThumb.exists() && diskThumb.length() > 0) {
-            try {
-                bmp = decodeDiskThumb(diskThumb)
-            } catch (t: Throwable) {
-                bmp = null
-            }
+        val marker = getNoArtMarkerFile(albumKey)
+        if (marker.exists()) {
+            noArtKeys.add(albumKey)
+            return null
         }
-
-        if (bmp == null) {
-            val marker = getNoArtMarkerFile(albumKey)
-            if (marker.exists()) {
-                noArtKeys.add(albumKey)
-            } else {
-                val search = extractAndSaveThumbnail(song, diskThumb)
-                val made = search.cover ?: run {
-                    // After a failed read only this run skips the album: the next start searches it again
-                    if (search.recordsNoArt) markNoArt(albumKey, marker) else noArtKeys.add(albumKey)
-                    return null
-                }
-                if (android.os.Build.VERSION.SDK_INT >= 21) {
-                    bmp = made
-                } else {
-                    // A new thumbnail is in the Java heap: the 24 MB cache is only for purgeable bitmaps. Decode the
-                    // saved file again (purgeable); if that fails, show the new one without a place in the cache.
-                    bmp = try {
-                        decodeDiskThumb(diskThumb)
-                    } catch (t: Throwable) {
-                        null
-                    }
-                    if (bmp == null) return made
-                    made.recycle()
-                }
-            }
+        val search = extractAndSaveThumbnail(song, diskThumb)
+        val made = search.cover ?: run {
+            // After a failed read only this run skips the album: the next start searches it again
+            if (search.recordsNoArt) markNoArt(albumKey, marker) else noArtKeys.add(albumKey)
+            return null
         }
-
-        if (bmp != null) {
-            memoryCache.put(albumKey, bmp)
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            memoryCache.put(albumKey, made)
+            return made
         }
-        return bmp
+        // A new thumbnail is in the Java heap: the 24 MB cache is only for purgeable bitmaps. Decode the saved file
+        // again (purgeable); if that fails, show the new one without a place in the cache.
+        val purgeable = cacheDiskThumb(albumKey, diskThumb) ?: return made
+        made.recycle()
+        return purgeable
     }
 
     /**
