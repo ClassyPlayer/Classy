@@ -70,3 +70,14 @@ class ChargeSpeedY2OnlyTest {
         assertTrue(!ChargeSpeed.available())
     }
 }
+
+class ChargeAutoPickTest {
+    @Test
+    fun aBadReadingAfterSleepDoesNotLowerTheTemperature() {
+        assertEquals(418, ChargeAuto.pick(0, 418))
+        assertEquals(418, ChargeAuto.pick(84, 418))
+        assertEquals(418, ChargeAuto.pick(null, 418))
+        assertEquals(null, ChargeAuto.pick(0, 120))
+        assertEquals(null, ChargeAuto.pick(null, null))
+    }
+}

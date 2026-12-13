@@ -37,8 +37,14 @@ object ChargeAuto {
         return null
     }
 
+    /** A reading under this (0.1 C) is a bad one: the CPU zone gives 0 to 20 C for a while after sleep, the Y2 is never that cool. */
+    private const val PLAUSIBLE = 200
+
     /** The hotter of the CPU and the PMIC (0.1 C); null when neither can be read. */
-    fun board(): Int? = listOfNotNull(zone("mtktscpu"), zone("mtktspmic")).maxOrNull()
+    fun board(): Int? = pick(zone("mtktscpu"), zone("mtktspmic"))
+
+    /** The hotter of the readings that are plausible; null when none is (the step is then [UNKNOWN_STEP]). */
+    fun pick(vararg temps: Int?): Int? = temps.filterNotNull().filter { it >= PLAUSIBLE }.maxOrNull()
 
     /** The limit for the temperature now ([temp] in 0.1 C, null = unknown); keeps the step it is in. */
     fun next(temp: Int?): Int {
