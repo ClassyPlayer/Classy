@@ -49,6 +49,7 @@ object ChargeSpeed {
         val c = context.applicationContext
         c.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                ChargeAuto.reset()
                 apply(context)
                 // The kernel can set the current again while it identifies the charger
                 Handler(Looper.getMainLooper()).postDelayed({ apply(context) }, REAPPLY_MS)
@@ -59,24 +60,37 @@ object ChargeSpeed {
         val main = Handler(Looper.getMainLooper())
         main.postDelayed(object : Runnable {
             override fun run() {
-                if (Prefs.CHARGE_SPEED.get(AppPrefs.get(c)) == AUTO) apply(c)
+                if (Prefs.CHARGE_SPEED.get(AppPrefs.get(c)) == AUTO) apply(c, update = true)
                 main.postDelayed(this, AUTO_TICK_MS)
             }
         }, AUTO_TICK_MS)
     }
 
     /** Writes the chosen limit (on a thread, with root); nothing when the module is not loaded. */
-    fun apply(context: Context) {
+    fun apply(context: Context, update: Boolean = false) {
         if (!available()) return
         // One worker, in order, and the setting is read when the job runs: an older request cannot write over a newer one
         worker.execute {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
-                val ma = if (value == AUTO) ChargeAuto.next(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10) else limit(value)
+                val ma = when {
+                    value != AUTO -> limit(value)
+                    // Auto: the controller moves its limit only at an update, and only while a charger is in
+                    update && charging() -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10)
+                    else -> ChargeAuto.current()
+                }
                 if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
+        }
+    }
+
+    private fun charging(): Boolean = listOf("ac", "usb").any {
+        try {
+            File("/sys/class/power_supply/$it/online").readText().trim() == "1"
+        } catch (_: Exception) {
+            false
         }
     }
 }

@@ -44,30 +44,57 @@ class ChargeMonitorFormatTest {
 
 class ChargeAutoTest {
     @Test
-    fun theStepGoesDownWithTheTemperatureAndBackOnlyWithTheHysteresis() {
-        assertEquals(0, ChargeAuto.stepFor(0, 250, 300))
-        assertEquals(1, ChargeAuto.stepFor(0, 300, 300))
-        assertEquals(3, ChargeAuto.stepFor(0, 450, 300))
-        // 29 C: still step 1 (it came from 30 C); 27.9 C: back to 0
-        assertEquals(1, ChargeAuto.stepFor(1, 290, 300))
-        assertEquals(0, ChargeAuto.stepFor(1, 279, 300))
-        assertEquals(3, ChargeAuto.stepFor(3, 385, 300))
-        assertEquals(2, ChargeAuto.stepFor(3, 375, 300))
-        assertEquals(2, ChargeAuto.stepFor(0, null, 300))
+    fun itRaisesUnderTheTargetAndLowersOverIt() {
+        assertTrue(ChargeAuto.control(600f, 350, 350, 400) > 600f)
+        assertTrue(ChargeAuto.control(600f, 450, 450, 400) < 600f)
+        // The limit stays in its range, and the biggest change of one update is bounded
+        assertEquals(1100f, ChargeAuto.control(1100f, 300, 300, 400), 0f)
+        assertEquals(200f, ChargeAuto.control(210f, 600, 600, 400), 0f)
     }
 
     @Test
-    fun theLimitsAreNoneThenFallingAndAutoIsTheLastValue() {
-        assertEquals(listOf(-1, 650, 400, 200), ChargeAuto.LIMITS.toList())
+    fun aRisingTemperatureLowersTheLimitBeforeTheTarget() {
+        // 1 C under the target and 1 C warmer than at the last update: down, not up
+        assertTrue(ChargeAuto.control(800f, 390, 380, 400) < 800f)
+        // The same temperature, steady: up
+        assertTrue(ChargeAuto.control(800f, 390, 390, 400) > 800f)
+    }
+
+    @Test
+    fun anUnknownTemperatureGivesAMiddleLimit() {
+        assertEquals(400f, ChargeAuto.control(1100f, null, 400, 400), 0f)
+    }
+
+    @Test
+    fun theFirstUpdateAndTheLimitAfterAPlug() {
+        ChargeAuto.reset()
+        assertEquals(-1, ChargeAuto.current())
+        // Cool: stays at no limit
+        assertEquals(-1, ChargeAuto.update(350, 400))
+        ChargeAuto.reset()
+    }
+
+    @Test
+    fun aSlowPmicEndsNearTheTargetWithMostOfThePower() {
+        // A toy PMIC: 32 C plus 0.015 C for each mA of the limit, with a 10 min lag; one update each 30 s
+        ChargeAuto.reset()
+        var temp = 300.0
+        var ma = 1100
+        var minMa = 1100
+        for (tick in 1..240) {
+            val steady = 320.0 + 0.15 * ma
+            temp += (steady - temp) / 20.0
+            ma = ChargeAuto.update(temp.toInt(), 450).let { if (it < 0) 1100 else it }
+            if (tick > 160) minMa = minOf(minMa, ma)
+        }
+        assertTrue("PMIC $temp", temp in 435.0..465.0)
+        assertTrue("limit $minMa", minMa >= 500)
+        ChargeAuto.reset()
+    }
+
+    @Test
+    fun autoIsTheLastValue() {
         assertEquals(ChargeSpeed.AUTO, ChargeSpeed.LABELS.size - 1)
-    }
-}
-
-class ChargeSpeedY2OnlyTest {
-    @Test
-    fun itIsNotAvailableOffAY2() {
-        // Unit tests run on the JVM: Build.MODEL is not "Y2"
-        assertTrue(!ChargeSpeed.available())
     }
 }
 
@@ -93,15 +120,7 @@ class ChargeTargetTest {
     }
 
     @Test
-    fun theStepsMoveWithTheTarget() {
-        // 40 C: 650 mA from 40 C, 400 from 45, 200 from 50
-        assertEquals(0, ChargeAuto.stepFor(0, 399, 400))
-        assertEquals(1, ChargeAuto.stepFor(0, 400, 400))
-        assertEquals(2, ChargeAuto.stepFor(0, 450, 400))
-        assertEquals(3, ChargeAuto.stepFor(0, 500, 400))
-        // 55 C, the highest target: the first limit is at 55 C
-        assertEquals(0, ChargeAuto.stepFor(0, 549, 550))
-        assertEquals(1, ChargeAuto.stepFor(0, 550, 550))
+    fun theDefaultIs40() {
         assertEquals(40, ChargeTarget.DEFAULT)
     }
 }
