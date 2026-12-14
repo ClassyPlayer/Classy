@@ -84,7 +84,7 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
 
         /** The lines of the page; [localize] gives the label words (the numbers and units stay). */
         fun format(v: Values, localize: (String) -> String): String {
-            fun line(key: String, value: String) = localize(key).padEnd(10) + value
+            fun line(key: String, value: String) = localize(key).padEnd(12) + value
             val diff = if (v.sense != null && v.battery != null) "${v.sense - v.battery} mV" else "?"
             return listOf(
                 line("Status", v.status ?: "?"),
