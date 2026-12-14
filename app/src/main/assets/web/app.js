@@ -351,7 +351,8 @@ $('uploadForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const files = Array.from($('filePicker').files || []);
   if (!files.length || !currentDir) return;
-  clearPicker();   // now, not after the upload: the user may choose the next files while it runs
+  // Now, not after the upload: the user may choose the next files while it runs. If one runs already, these stay chosen.
+  if (!uploading) clearPicker();
   await uploadAll(files.map((file) => ({ file, sub: '' })), currentDir);
 });
 
@@ -469,10 +470,13 @@ $('playerClose').addEventListener('click', () => {
 // ---- Text editor ----
 
 let editingPath = null;
+let editorToken = 0;   // a file that loads late must not replace the text of the file opened after it
 
 async function openEditor(path, name) {
+  const token = ++editorToken;
   try {
     const text = await (await call('GET', 'file', { path })).text();
+    if (token !== editorToken) return;
     editingPath = path;
     $('editorName').textContent = name;
     $('editorText').value = text;
@@ -480,11 +484,12 @@ async function openEditor(path, name) {
     document.body.classList.add('editing');
     $('editorText').focus();
   } catch (error) {
-    showError('Could not open ' + name, error);
+    if (token === editorToken) showError('Could not open ' + name, error);
   }
 }
 
 function closeEditor() {
+  editorToken++;
   editingPath = null;
   $('editor').hidden = true;
   $('editorText').value = '';
