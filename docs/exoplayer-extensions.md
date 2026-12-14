@@ -13,11 +13,12 @@ Android 4.2 and 4.4 cannot decode these formats themselves. `AudioPlayerManager.
 ## Rebuilding
 
 ```bash
-JAVA_HOME=/usr/lib/jvm/java-17-openjdk ANDROID_HOME=~/Android/Sdk ./gradlew assembleY2Release
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk ANDROID_HOME=~/Android/Sdk
+./gradlew assembleY2Release
 tools/exoplayer_extensions/build.sh /tmp/exoplayer-extensions
 ```
 
-The first command fills the Gradle cache with the ExoPlayer 2.13.3 jars that the extension classes are compiled against. The script then:
+The first `./gradlew` run fills the Gradle cache with the ExoPlayer 2.13.3 jars that the extension classes are compiled against. The script then:
 
 1. clones ExoPlayer at tag `r2.13.3` and downloads the FFmpeg, FLAC and Opus release tarballs, checking each against the SHA-256 pinned at the top of the script;
 2. builds FFmpeg's static libraries with only the ALAC decoder, then `libffmpegJNI.so` with CMake;
@@ -32,4 +33,4 @@ It needs NDK r21e (`~/Android/android-ndk-r21e`, or set `NDK_PATH`): newer NDKs 
 - To add an FFmpeg decoder, add its name to `FFMPEG_DECODERS` in the script. The renderer only takes the formats that `FfmpegLibrary.getCodecName` maps from a MIME type to a decoder name (AAC, MP3, AC-3, E-AC-3, TrueHD, DTS, Vorbis, Opus, AMR, FLAC, ALAC, PCM A-law and µ-law in r2.13.3), so a decoder for any other format also needs that Java mapping changed. The script compiles the class from its ExoPlayer clone in the work directory, so do not only edit it there: add the change as a patch file in `tools/exoplayer_extensions/` and make the script apply it right after the clone. No patch is needed for the current decoders.
 - To move to a newer FLAC or Opus release, change the version and its SHA-256 in the script, then check that the source lists in `flac_sources.mk` and `libopus.mk` still match the release's own `Makefile.am` / `opus_sources.mk`.
 
-After a rebuild, play a FLAC, an Opus and an ALAC file on the player.
+After a rebuild, build the app again (the first build still has the old extensions), install it on the player, and play a FLAC, an Opus and an ALAC file.

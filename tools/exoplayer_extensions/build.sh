@@ -106,7 +106,10 @@ for name in ffmpeg flac opus; do
   : > "$out/R.txt"
   cp "$src/libs/armeabi-v7a/"*.so "$out/jni/armeabi-v7a/"
   "$TOOLS/arm-linux-androideabi-strip" --strip-unneeded "$out/jni/armeabi-v7a/"*.so
-  rm -f "$APP/libs/extension-$name-release.aar"
-  (cd "$out" && zip -qrX "$APP/libs/extension-$name-release.aar" AndroidManifest.xml R.txt proguard.txt classes.jar jni)
+  aar="$APP/libs/extension-$name-release.aar"   # replaced only when the new one is complete
+  rm -f "$aar.part"
+  (cd "$out" && zip -qrX "$aar.part" AndroidManifest.xml R.txt proguard.txt classes.jar jni) \
+    || { rm -f "$aar.part"; echo "could not write $aar"; exit 1; }
+  mv "$aar.part" "$aar"
   echo "wrote app/libs/extension-$name-release.aar"
 done

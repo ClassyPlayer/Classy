@@ -92,7 +92,12 @@ dependencies { // libraries; most versions in gradle/libs.versions.toml
     // Podcast streams use the app's OkHttp client (Conscrypt, TLS 1.2), not the HTTPS of Android 4.4
     implementation 'com.google.android.exoplayer:extension-okhttp:2.13.3'
     // ExoPlayer decoder extensions, built from the 2.13.3 sources (docs/exoplayer-extensions.md)
-    implementation fileTree(dir: 'libs', include: ['extension-*-release.aar'])
+    // Each one is checked: without it the app still builds, but cannot play the format
+    ['ffmpeg', 'flac', 'opus'].each { name ->
+        def aar = file("libs/extension-${name}-release.aar")
+        if (!aar.exists()) throw new GradleException("${aar} is missing: restore it from git or rebuild it (docs/exoplayer-extensions.md)")
+        implementation files(aar)
+    }
     // HTTPS with TLS 1.2 on Android 4.x: OkHttp 3.12 is the last line for API < 21, Conscrypt brings the TLS
     implementation libs.okhttp
     implementation libs.conscrypt.android
