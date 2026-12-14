@@ -1,71 +1,71 @@
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.SHUTDOWN" tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
-    <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Classy runs as the home screen of the Y1 / Y2 players (Android 4.2 / 4.4) and as a
+  system app, so it asks for some permissions that only system apps get.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Storage -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" /> <!-- music, books, photos, games -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" /> <!-- playlists, covers, downloads, uploads -->
+
+    <!-- Network -->
+    <uses-permission android:name="android.permission.INTERNET" /> <!-- podcasts, Last.fm, Jellyfin, updates, web server -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" /> <!-- online or not -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" /> <!-- Wi-Fi screen, server address -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" /> <!-- Wi-Fi on/off, connect -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" /> <!-- Wi-Fi and Bluetooth scans -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" /> <!-- Wi-Fi and Bluetooth scans -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /> <!-- System Update -->
+
+    <!-- Bluetooth -->
+    <uses-permission android:name="android.permission.BLUETOOTH" /> <!-- audio devices -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" /> <!-- scan, pair, power -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" /> <!-- same on newer Android -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" /> <!-- same on newer Android -->
     <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED" tools:ignore="ProtectedPermissions" />
+
+    <!-- Playback, FM radio and the buttons -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /> <!-- volume, routing, effects -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" /> <!-- the audio visualizer -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" /> <!-- playback and the web server with the screen off -->
+    <uses-permission android:name="android.permission.VIBRATE" /> <!-- button vibration -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" /> <!-- start with the player -->
+
+    <!-- The player as a whole: settings, clock, power, status bar, other apps -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" /> <!-- brightness, timeout -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" /> <!-- system settings -->
     <uses-permission android:name="android.permission.SET_TIME" tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.SHUTDOWN" tools:ignore="ProtectedPermissions" /> <!-- Power Off -->
+    <uses-permission android:name="android.permission.STATUS_BAR" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.STATUS_BAR_SERVICE" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES" tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.STATUS_BAR_SERVICE" tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.STATUS_BAR" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" tools:ignore="ProtectedPermissions" />
-    <application
-        android:name=".ClassyApplication"
-        android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
-        android:supportsRtl="true"
-        android:theme="@android:style/Theme.Holo.NoActionBar"
-        tools:targetApi="31"
-        tools:replace="android:allowBackup, android:theme, android:label">
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.themoon.y1.CastOptionsProvider" />
-        <activity
-            android:name=".MainActivity"
-            android:launchMode="singleTask"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-        <receiver android:name=".BootReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-        <receiver android:name=".MainActivity$MediaBtnReceiver" android:exported="true">
-            <intent-filter android:priority="999">
-                <action android:name="android.intent.action.MEDIA_BUTTON" />
-            </intent-filter>
-        </receiver>
+    <!-- The app -->
+    <application android:name=".ClassyApplication" android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@android:style/Theme.Holo.NoActionBar" android:supportsRtl="true"
+        android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:replace="android:allowBackup, android:theme, android:label"
+        tools:targetApi="31">
+        <!-- Not used by the code (no Cast library in the build); kept so the manifest stays the same -->
+        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="com.themoon.y1.CastOptionsProvider" />
+        <!-- The one activity, also the home screen -->
+        <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter> <!-- launcher and home -->
+                <action android:name="android.intent.action.MAIN" /> <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.HOME" /> <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter> <!-- launcher and home -->
+        </activity> <!-- MainActivity -->
+        <receiver android:exported="true" android:name=".BootReceiver">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver> <!-- BootReceiver -->
+        <!-- Headset and Bluetooth media keys, ahead of other players -->
+        <receiver android:exported="true" android:name=".MainActivity$MediaBtnReceiver">
+            <intent-filter android:priority="999"><action android:name="android.intent.action.MEDIA_BUTTON" /></intent-filter>
+        </receiver> <!-- MediaBtnReceiver -->
         <receiver android:name=".ShutdownReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.ACTION_SHUTDOWN" />
@@ -73,6 +73,5 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWEROFF" />
             </intent-filter>
         </receiver>
-    </application>
-
-</manifest>
+    </application> <!-- Classy -->
+</manifest> <!-- com.themoon.y1 -->

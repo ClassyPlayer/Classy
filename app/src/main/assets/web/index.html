@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classy · Files</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='1' width='20' height='30' rx='4' fill='%23d9dce1'/%3E%3Crect x='9' y='4' width='14' height='10' rx='1' fill='%232f78d6'/%3E%3Ccircle cx='16' cy='22' r='6' fill='%23fff'/%3E%3Ccircle cx='16' cy='22' r='2' fill='%23d9dce1'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <span class="brand-name">Classy</span>
+    <span class="brand-sub">Wireless PC Upload</span>
+  </div>
+  <a class="pill" href="/lastfm">Last.fm</a>
+</header>
+
+<main id="screen" class="screen">
+  <div class="titlebar">
+    <span id="path" class="path">/</span>
+  </div>
+
+  <section id="tools" class="tools" hidden>
+    <form id="folderForm" class="tool">
+      <input id="folderName" type="text" placeholder="New folder name" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" class="btn">New Folder</button>
+    </form>
+    <form id="uploadForm" class="tool">
+      <label class="btn file-pick">
+        <input id="filePicker" type="file" multiple>
+        <span id="pickLabel">Choose files</span>
+      </label>
+      <button type="submit" class="btn btn-blue">Upload</button>
+    </form>
+    <p class="drop-hint">or drop files and folders anywhere here</p>
+  </section>
+  <p id="topHint" class="hint">Open a storage to upload files or make folders.</p>
+
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+
+  <ul id="list" class="list"></ul>
+  <div id="dropOverlay" class="drop-overlay" aria-hidden="true"><span>Drop to upload here</span></div>
+</main>
+
+<div id="editor" class="editor" hidden>
+  <div class="editor-bar">
+    <span id="editorName" class="editor-name"></span>
+    <button id="editorCancel" type="button" class="btn">Cancel</button>
+    <button id="editorSave" type="button" class="btn btn-blue">Save</button>
+  </div>
+  <textarea id="editorText" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+</div>
+
+<footer id="player" class="player" hidden>
+  <div class="player-info">
+    <span class="player-label">Now Playing</span>
+    <span id="playerName" class="player-name"></span>
+  </div>
+  <audio id="audio" controls preload="none"></audio>
+  <button id="playerClose" type="button" class="btn btn-round" aria-label="Close player">&times;</button>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

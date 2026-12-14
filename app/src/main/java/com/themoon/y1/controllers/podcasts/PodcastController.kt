@@ -106,8 +106,8 @@ class PodcastController(
         val channels = repository.getSubscriptions()
         if (channels.isEmpty()) {
             rows += RowSpec("⚠️ " + localize("No subscriptions found.") + "\n\n" +
-                    localize("Create a 'subscriptions.txt' file in the Podcasts folder.") + "\n" +
-                    localize("Format: Channel Name|RSS_URL"), RowLook.INFO)
+                    localize("Add your podcasts to subscriptions.txt in the Podcasts folder.") + "\n" +
+                    localize("One podcast per line: Name|RSS URL"), RowLook.INFO)
         }
         for (ch in channels) {
             rows += RowSpec(ch.title, onClick = {
@@ -158,7 +158,7 @@ class PodcastController(
                     if (request != episodesRequest) return@runOnUiThread
                     stopEpisodesLoading()
                     if (downloaded.isNotEmpty()) {
-                        Notice.show(activity, localize("Offline Mode: Showing downloaded episodes only."), long = true)
+                        Notice.show(activity, localize("Offline: only downloaded episodes are shown."), long = true)
                         episodes = rssUrl to downloaded
                         if (shown == state) showEpisodes(title, downloaded)
                     } else {

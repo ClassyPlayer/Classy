@@ -67,7 +67,7 @@ internal fun MainActivity.startMediaLibraryScanInternal() {
     if (isCustomScanning) return
     isCustomScanning = true
     mediaLibraryScanCount++
-    showLoadingPopup(t("Preparing to scan...\nPlease wait."))
+    showLoadingPopup(t("Getting ready to scan...\nOne moment."))
     val mlm = MediaLibraryManager.getInstance()
     mlm.startMediaLibraryScan(this, blacklist, object : MediaLibraryManager.ScanProgressListener {
         override fun onProgress(scanned: Int, total: Int) {

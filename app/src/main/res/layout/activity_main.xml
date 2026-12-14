@@ -1,44 +1,21 @@
-<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:tools="http://schemas.android.com/tools"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#000000">
-
-    <LinearLayout
-        android:id="@+id/layout_main_menu"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:visibility="visible">
-
+<?xml version="1.0" encoding="UTF-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#000000">
+    <!-- Main menu: the menu rows and the cover pane (MainMenuController) -->
+    <LinearLayout android:id="@+id/layout_main_menu" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:visibility="visible">
         <!-- The list pane and the cover pane (MainMenuController, lists/Pane.kt) -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
             <com.themoon.y1.views.EdgeFadeScrollView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:fillViewport="true">
-
                 <LinearLayout
                     android:id="@+id/container_main_menu_items"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
             </com.themoon.y1.views.EdgeFadeScrollView>
-        </LinearLayout>
-
-        <FrameLayout
-            android:id="@+id/frame_main_menu_cover"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:visibility="gone">
-
+        </LinearLayout><!-- list pane -->
+        <FrameLayout android:id="@+id/frame_main_menu_cover" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:visibility="gone">
             <com.themoon.y1.views.CoverArtView
                 android:id="@+id/iv_main_menu_cover"
                 android:layout_width="match_parent"
@@ -46,41 +23,14 @@
                 android:scaleType="centerCrop"
                 android:src="@drawable/default_album" />
         </FrameLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/layout_browser_mode"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#66000000"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:paddingTop="26dp"
-            android:paddingLeft="0dp"
-            android:paddingRight="0dp"
-            android:paddingBottom="0dp">
-
-            <com.themoon.y1.views.EdgeFadeScrollView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:fillViewport="true">
-
-                <LinearLayout
-                    android:id="@+id/container_browser_items"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:clipChildren="false"
-                    android:clipToPadding="false" />
+    </LinearLayout><!-- layout_main_menu -->
+    <!-- Music browser (Music lists, playlists): the list pane and the cover pane (BrowserController) -->
+    <LinearLayout android:id="@+id/layout_browser_mode" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="#66000000" android:visibility="gone">
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:paddingTop="26dp" android:paddingBottom="0dp" android:paddingLeft="0dp" android:paddingRight="0dp">
+            <com.themoon.y1.views.EdgeFadeScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+                <LinearLayout android:id="@+id/container_browser_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false" />
             </com.themoon.y1.views.EdgeFadeScrollView>
-        </LinearLayout>
-
+        </LinearLayout><!-- list pane -->
         <FrameLayout
             android:id="@+id/frame_browser_cover"
             android:layout_width="0dp"
@@ -148,13 +98,7 @@
     </LinearLayout>
 
     <!-- Settings (also Equalizer, FM Radio, Jellyfin): the list pane, and the cover pane of the Settings top level (lists/Pane.kt) -->
-    <LinearLayout
-        android:id="@+id/layout_settings_mode"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:background="#66000000"
-        android:visibility="gone">
+    <LinearLayout android:id="@+id/layout_settings_mode" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:background="#66000000" android:visibility="gone">
 
         <LinearLayout
             android:id="@+id/layout_settings_list_pane"
@@ -164,10 +108,13 @@
             android:orientation="vertical"
             android:paddingTop="26dp">
             <com.themoon.y1.views.EdgeFadeScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-                <LinearLayout android:id="@+id/container_settings_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+                <LinearLayout
+                    android:id="@+id/container_settings_items"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
             </com.themoon.y1.views.EdgeFadeScrollView>
-        </LinearLayout>
-
+        </LinearLayout><!-- layout_settings_list_pane -->
         <FrameLayout
             android:id="@+id/frame_settings_cover"
             android:layout_width="0dp"
@@ -322,54 +269,24 @@
         android:background="#FFFFFFFF"
         android:visibility="gone" />
 
-    <LinearLayout
-        android:id="@+id/layout_bluetooth_mode"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingTop="26dp"
-        android:paddingBottom="0dp"
-        android:paddingLeft="0dp"
-        android:paddingRight="0dp"
-        android:background="#66000000"
-        android:visibility="gone">
+    <!-- Settings → Bluetooth: scan button and device list (BluetoothController) -->
+    <LinearLayout android:id="@+id/layout_bluetooth_mode" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="26dp" android:paddingBottom="0dp" android:paddingLeft="0dp" android:paddingRight="0dp" android:background="#66000000" android:visibility="gone">
         <com.themoon.y1.views.ClassyTextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="BLUETOOTH SCAN" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:visibility="gone"/>
         <Button android:id="@+id/btn_scan_bt" android:layout_width="match_parent" android:layout_height="33dp" android:text="🔍 Scan Devices" android:textColor="#FFFFFF" android:textSize="16sp" android:background="#15FFFFFF" android:focusable="true"/>
         <com.themoon.y1.views.EdgeFadeScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:layout_marginTop="5dp">
-            <LinearLayout android:id="@+id/container_bt_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            <LinearLayout android:id="@+id/container_bt_items" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" />
         </com.themoon.y1.views.EdgeFadeScrollView>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/layout_wifi_mode"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingTop="26dp"
-        android:paddingBottom="0dp"
-        android:paddingLeft="0dp"
-        android:paddingRight="0dp"
-        android:background="#66000000"
-        android:visibility="gone">
+    </LinearLayout><!-- layout_bluetooth_mode -->
+    <!-- Settings → Wi-Fi: scan button and network list (WifiController) -->
+    <LinearLayout android:id="@+id/layout_wifi_mode" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="26dp" android:paddingBottom="0dp" android:paddingLeft="0dp" android:paddingRight="0dp" android:background="#66000000" android:visibility="gone">
         <com.themoon.y1.views.ClassyTextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="WI-FI NETWORKS" android:textColor="#BBFFFFFF" android:textSize="16sp" android:textStyle="bold" android:visibility="gone"/>
         <Button android:id="@+id/btn_scan_wifi" android:layout_width="match_parent" android:layout_height="33dp" android:text="🔍 Scan Networks" android:textColor="#FFFFFF" android:textSize="16sp" android:background="#15FFFFFF" android:focusable="true"/>
         <com.themoon.y1.views.EdgeFadeScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:layout_marginTop="5dp">
-            <LinearLayout android:id="@+id/container_wifi_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+            <LinearLayout android:id="@+id/container_wifi_items" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content" />
         </com.themoon.y1.views.EdgeFadeScrollView>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/layout_wifi_keyboard"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center_horizontal|top"
-        android:paddingTop="28dp"
-        android:paddingLeft="10dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="6dp"
-        android:background="#F4111215"
-        android:visibility="gone">
+    </LinearLayout><!-- layout_wifi_mode -->
+    <!-- Wi-Fi password entry with the on-screen keyboard (WifiKeyboardController) -->
+    <LinearLayout android:id="@+id/layout_wifi_keyboard" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal|top" android:paddingTop="28dp" android:paddingBottom="6dp" android:paddingLeft="10dp" android:paddingRight="10dp" android:background="#F4111215" android:visibility="gone">
         <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_keyboard_ssid" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Target: My_Home_Wifi" android:textColor="#BBFFFFFF" android:textSize="15sp" android:textStyle="bold"/>
         <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_keyboard_input" android:layout_width="match_parent" android:layout_height="34dp" android:text="" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:gravity="center" android:background="#222222" android:layout_marginTop="4dp" android:layout_marginBottom="6dp"/>
 
@@ -379,8 +296,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="visible" />
-    </LinearLayout>
-
+    </LinearLayout><!-- layout_wifi_keyboard -->
     <LinearLayout
         android:id="@+id/layout_music_quiz_mode"
         android:layout_width="match_parent"
@@ -409,35 +325,15 @@
         <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_quiz_score" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="$0" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" android:gravity="center" android:layout_marginTop="4dp"/>
     </LinearLayout>
 
-    <FrameLayout
-        android:id="@+id/layout_player_mode"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#FFFFFFFF"
-        android:visibility="gone">
-
+    <!-- Now Playing: top icons, album art and track info, the bottom rows (PlayerController) -->
+    <FrameLayout android:id="@+id/layout_player_mode" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFFFFFFF" android:visibility="gone">
         <RelativeLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="top" android:paddingTop="6dp" android:paddingLeft="15dp" android:paddingRight="15dp">
             <com.themoon.y1.views.ClassyTextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerHorizontal="true" android:text="Now Playing" android:textColor="#3C3C43" android:textSize="14sp" android:textStyle="bold" android:visibility="gone" />
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_alignParentRight="true"
-                android:orientation="horizontal">
-                <ImageView
-                    android:id="@+id/iv_player_shuffle_status"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:visibility="gone"
-                    android:layout_marginEnd="8dp" />
-
-                <ImageView
-                    android:id="@+id/iv_player_repeat_status"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:visibility="gone" />
-            </LinearLayout>
-        </RelativeLayout>
-
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_alignParentRight="true" android:orientation="horizontal">
+                <ImageView android:id="@+id/iv_player_shuffle_status" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="8dp" android:visibility="gone" />
+                <ImageView android:id="@+id/iv_player_repeat_status" android:layout_width="20dp" android:layout_height="20dp" android:visibility="gone" />
+            </LinearLayout><!-- shuffle and repeat icons -->
+        </RelativeLayout><!-- top bar -->
         <!-- Center album art and metadata vertically in available space -->
         <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingTop="16dp" android:paddingBottom="46dp" android:paddingLeft="14dp" android:paddingRight="14dp">
 
@@ -462,8 +358,8 @@
                     <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_rating" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="#6194D1" android:textSize="15sp" android:gravity="left" android:layout_marginTop="4dp" android:visibility="gone"/>
                     <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_track_count" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="1 of 1" android:textColor="#8E8E93" android:textSize="15sp" android:textStyle="bold" android:gravity="left" android:layout_marginTop="4dp"/>
                     <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_player_play_on" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="#8E8E93" android:textSize="15sp" android:textStyle="bold" android:gravity="left" android:layout_marginTop="4dp" android:singleLine="true" android:ellipsize="end" android:drawablePadding="5dp" android:visibility="gone"/>
-                </LinearLayout>
-            </LinearLayout>
+                </LinearLayout><!-- track info -->
+            </LinearLayout><!-- art and track info row -->
         </LinearLayout>
 
         <!-- Bottom progress bar and track elapsed/remaining time -->
@@ -507,8 +403,7 @@
             <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_star_4" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
             <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_scrub_star_5" android:layout_width="32dp" android:gravity="center" android:layout_height="wrap_content" android:text="•" android:textColor="#6194D1" android:textSize="30sp" android:layout_marginLeft="4dp" android:layout_marginRight="4dp"/>
         </LinearLayout>
-    </FrameLayout>
-
+    </FrameLayout><!-- layout_player_mode -->
     <!-- Power → Sleep Timer → Custom…: the time (big) and when it ends; under the status bar (drawn after it); SleepTimerController sets the top inset and colours -->
     <LinearLayout
         android:id="@+id/layout_sleep_timer_mode"
@@ -521,36 +416,10 @@
         <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_sleep_timer_ends" android:layout_width="wrap_content" android:layout_height="wrap_content" android:singleLine="true" android:textSize="16sp" android:layout_marginTop="8dp"/>
     </LinearLayout>
 
-    <RelativeLayout
-        android:id="@+id/layout_status_bar"
-        android:layout_width="match_parent"
-        android:layout_height="26dp"
-        android:paddingLeft="8dp"
-        android:paddingRight="8dp"
-        android:background="#00000000">
-
-        <com.themoon.y1.views.ClassyTextView
-            android:id="@+id/tv_status_clock"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_alignParentLeft="true"
-            android:layout_toLeftOf="@+id/layout_status_right_group"
-            android:layout_centerVertical="true"
-            android:singleLine="true"
-            android:ellipsize="end"
-            android:text="12:00 AM"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:id="@+id/layout_status_right_group"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_alignParentRight="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
+    <!-- Status bar: clock on the left, status icons and battery on the right (MainActivity, MainActivityArt.kt) -->
+    <RelativeLayout android:id="@+id/layout_status_bar" android:layout_width="match_parent" android:layout_height="26dp" android:paddingLeft="8dp" android:paddingRight="8dp" android:background="#00000000">
+        <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_status_clock" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_alignParentLeft="true" android:layout_centerVertical="true" android:layout_toLeftOf="@+id/layout_status_right_group" android:ellipsize="end" android:singleLine="true" android:text="12:00 AM" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+        <LinearLayout android:id="@+id/layout_status_right_group" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_alignParentRight="true" android:orientation="horizontal" android:gravity="center_vertical">
             <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_status_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginRight="8dp" android:singleLine="true" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:visibility="gone" />
             <ImageView android:id="@+id/iv_status_sleep" android:layout_width="wrap_content" android:layout_height="16dp" android:visibility="gone" android:layout_marginRight="6dp" android:contentDescription="@null" tools:ignore="RtlHardcoded"/>
             <ImageView android:id="@+id/iv_status_headphone" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_headphone" android:visibility="gone" android:layout_marginRight="6dp"/>
@@ -558,36 +427,16 @@
             <ImageView android:id="@+id/iv_status_wifi" android:layout_width="16dp" android:layout_height="16dp" android:visibility="gone" android:layout_marginRight="6dp"/>
             <ImageView android:id="@+id/iv_status_bluetooth" android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_bluetooth" android:visibility="gone" android:layout_marginRight="8dp"/>
             <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_status_battery" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-        </LinearLayout>
-    </RelativeLayout>
-
-    <LinearLayout
-        android:id="@+id/layout_brightness_mode"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="30dp"
-        android:paddingTop="36dp"
-        android:background="#66000000"
-        android:visibility="gone"
-        android:gravity="center">
+        </LinearLayout><!-- layout_status_right_group -->
+    </RelativeLayout><!-- layout_status_bar -->
+    <!-- Brightness screen (BrightnessController) -->
+    <LinearLayout android:id="@+id/layout_brightness_mode" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="30dp" android:paddingTop="36dp" android:background="#66000000" android:visibility="gone">
         <com.themoon.y1.views.ClassyTextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DISPLAY BRIGHTNESS" android:textColor="#BBFFFFFF" android:textSize="20sp" android:textStyle="bold" android:layout_marginBottom="30dp"/>
         <ProgressBar android:id="@+id/pb_brightness" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="20dp" android:max="100" android:layout_marginBottom="15dp"/>
         <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_brightness_val" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="100%" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/layout_webserver_mode"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingLeft="20dp"
-        android:paddingRight="20dp"
-        android:paddingTop="36dp"
-        android:paddingBottom="20dp"
-        android:background="#66000000"
-        android:visibility="gone"
-        android:gravity="center">
+    </LinearLayout><!-- layout_brightness_mode -->
+    <!-- Settings → Wireless PC Upload: server status, address and toggle (WebServerController) -->
+    <LinearLayout android:id="@+id/layout_webserver_mode" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:paddingTop="36dp" android:paddingBottom="20dp" android:paddingLeft="20dp" android:paddingRight="20dp" android:background="#66000000" android:visibility="gone">
         <com.themoon.y1.views.ClassyTextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WIRELESS PC UPLOAD" android:textColor="#BBFFFFFF" android:textSize="22sp" android:textStyle="bold" android:layout_marginBottom="24dp"/>
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
             <!-- QR code of the address while the server runs (WebServerController) -->
@@ -599,7 +448,7 @@
             </LinearLayout>
         </LinearLayout>
         <com.themoon.y1.views.ClassyTextView android:id="@+id/tv_server_hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="Open this address in a browser on your computer or phone." android:textColor="#888888" android:textSize="16sp" android:gravity="center"/>
-    </LinearLayout>
+    </LinearLayout><!-- layout_webserver_mode -->
 
     <!-- Video playback overlay with title and progress -->
     <FrameLayout
@@ -649,4 +498,4 @@
         android:layout_height="match_parent"
         android:background="#FF000000"
         android:visibility="gone" />
-</FrameLayout>
+</FrameLayout><!-- root -->
