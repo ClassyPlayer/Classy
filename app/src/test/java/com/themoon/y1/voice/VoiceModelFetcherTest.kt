@@ -89,6 +89,42 @@ class VoiceModelFetcherTest {
         assertEquals(emptyList<String>(), names())
     }
 
+    @Test
+    fun aCancelAfterTheLastByteStopsTheInstall() {
+        var cancelled = false
+        val fetcher = fetcher({ cancelled }, server())
+        fetcher.fetch {}
+        cancelled = true
+        assertThrows(VoiceModelFetcher.CancelledException::class.java) { fetcher.install() }
+        assertEquals(emptyList<String>(), names())
+    }
+
+    /** A folder with the name of the second file makes its rename fail. */
+    private fun blockTheSecondFile() {
+        File(dir, "two.bin").mkdirs()
+        File(dir, "two.bin/x").writeText("x")
+    }
+
+    @Test
+    fun aFailedInstallRemovesTheFilesThatItAdded() {
+        blockTheSecondFile()
+        val fetcher = fetcher(server = server())
+        fetcher.fetch {}
+        assertThrows(IOException::class.java) { fetcher.install() }
+        assertEquals(listOf("two.bin"), names())
+    }
+
+    @Test
+    fun aFailedInstallDoesNotRemoveAFileThatWasThere() {
+        blockTheSecondFile()
+        File(dir, "one.bin").writeBytes(one)
+        val fetcher = fetcher(server = server())
+        fetcher.fetch {}
+        assertThrows(IOException::class.java) { fetcher.install() }
+        assertEquals(listOf("one.bin", "two.bin"), names())
+        assertArrayEquals(one, File(dir, "one.bin").readBytes())
+    }
+
     /** A failed download does not touch a model that is there. */
     @Test
     fun aFailedDownloadKeepsTheInstalledFiles() {

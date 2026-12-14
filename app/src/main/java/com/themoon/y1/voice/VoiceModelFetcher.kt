@@ -71,13 +71,23 @@ class VoiceModelFetcher(
         if (sha256 != file.sha256) throw WrongFileException("${file.name}: SHA-256 $sha256")
     }
 
-    /** Gives the files of a finished [fetch] their names. */
+    /**
+     * Gives the files of a finished [fetch] their names. A cancel counts until the first file has its name. After an
+     * error, the files that this install added are gone again: Settings cannot remove a part of a model.
+     */
     fun install() {
+        val added = ArrayList<File>()
         try {
+            if (isCancelled()) throw CancelledException()
             for (file in files) {
                 val to = File(dir, file.name)
+                val isNew = !to.exists()
                 if (!part(file).renameTo(to)) throw IOException("no rename to $to")
+                if (isNew) added += to
             }
+        } catch (t: Throwable) {
+            for (file in added) file.delete()
+            throw t
         } finally {
             deleteParts()
         }

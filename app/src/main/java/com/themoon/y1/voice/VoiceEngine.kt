@@ -76,7 +76,11 @@ object VoiceEngine {
 
     private fun load(context: Context, mine: Int) {
         try {
-            val files = synchronized(installLock) { installModel(context)?.let { it to program(context, it) } }
+            val files = synchronized(installLock) {
+                // Stopped while it waited for the lock: after a removal, a copy of the Voice folder would bring the model back
+                if (synchronized(lock) { mine != generation }) return
+                installModel(context)?.let { it to program(context, it) }
+            }
             val dir = files?.first
             val program = files?.second
             if (dir == null || program == null) {
