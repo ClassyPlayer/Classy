@@ -104,6 +104,56 @@ class VoiceMatcherTest {
     }
 
     @Test
+    fun anArtistIsFoundWithItsWordsInTheOtherOrder() {
+        assertEquals("Daft Punk", played("Punk Daft"))
+        assertEquals("Daft Punk – Get Lucky feat. Pharrell Williams", played("Punk Daft get lucky"))
+        assertEquals("Eilish Billie", VoiceMatcher.otherOrder("Billie Eilish"))
+        assertEquals("Guetta David J", VoiceMatcher.otherOrder("David J Guetta"))
+        for (name in listOf("Muse", "The Killers", "Simon & Garfunkel", "Panic at the Disco", "")) assertEquals(null, VoiceMatcher.otherOrder(name))
+    }
+
+    private val trojkat = VoiceMatcher.Item(Kind.ALBUM, "Trójkąt warszawski", "Taco Hemingway", "Taco Hemingway – Trójkąt warszawski")
+
+    @Test
+    fun anAlbumIsFoundByItsNameAndWithItsArtist() {
+        val songs = listOf(Track("Taco Hemingway", "Trójkąt"), Track("Taco Hemingway", "Marmur"), Track("Maria Koterbska", "Koncert warszawski"))
+        val words = VoiceMatcher(songs, items = listOf(trojkat))
+        assertEquals(Kind.ALBUM, words.search("trojkat warszawski").first().kind)
+        assertEquals(0, words.search("hemingway taco trojkat warszawski").first().item)
+        val sounds = VoiceMatcher(songs, bySound = true, items = listOf(trojkat))
+        for (heard in listOf("trujkɔntvarʃafski", "takoxɛminɡwɛjtrujkɔntvarʃafski")) {
+            val d = VoiceMatcher.decide(sounds.search(heard), bySound = true)
+            assertEquals(heard, Kind.ALBUM, (d as Decision.Play).hit.kind)
+        }
+        // The song alone is still the song
+        assertEquals("Taco Hemingway – Trójkąt", (VoiceMatcher.decide(sounds.search("takoxɛminɡwɛjtrujkɔnt"), true) as Decision.Play).hit.label)
+    }
+
+    @Test
+    fun aSongAndAnAlbumWithOneNameAreAChoiceAndTheAlbumPlaysWithTheScreenOff() {
+        for (bySound in listOf(false, true)) {
+            val m = VoiceMatcher(listOf(Track("Taco Hemingway", "Marmur"), Track("Muse", "Starlight")), bySound,
+                listOf(VoiceMatcher.Item(Kind.ALBUM, "Marmur", "Taco Hemingway")))
+            val hits = m.search(if (bySound) "marmur" else "Marmur")
+            assertTrue(VoiceMatcher.decide(hits, bySound) is Decision.Choose)
+            assertEquals(Kind.ALBUM, VoiceMatcher.blindChoice(hits, bySound)?.kind)
+        }
+    }
+
+    @Test
+    fun songsAndArtistsCanBeLeftOut() {
+        assertTrue(VoiceMatcher(tracks, songs = false).search("Starlight").none { it.kind.isSong })
+        assertTrue(VoiceMatcher(tracks, artists = false).search("Muse").none { it.kind == Kind.ARTIST })
+    }
+
+    @Test
+    fun aWeakMatchBySoundIsNoResult() {
+        fun hit(score: Int) = VoiceMatcher.Hit(Kind.TRACK, score, listOf(0), "x")
+        assertEquals(Decision.None, VoiceMatcher.decide(listOf(hit(63), hit(62)), bySound = true))
+        assertEquals(listOf(70), (VoiceMatcher.decide(listOf(hit(70), hit(60)), bySound = true) as Decision.Choose).hits.map { it.score })
+    }
+
+    @Test
     fun normalizeMakesSpokenAndWrittenFormsEqual() {
         assertEquals("five o five", VoiceMatcher.normalize("505"))
         assertEquals("five o five", VoiceMatcher.normalize("Five oh five,"))

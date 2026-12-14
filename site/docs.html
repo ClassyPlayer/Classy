@@ -214,6 +214,7 @@ footer p { margin: 6px 0; max-width: 62em; }
         <li><a href="#voice">Voice Search<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-setup">Set it up<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-use">Use it<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-in">What it finds<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-results">Results<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-screen-off">Screen off<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-limits">Limits<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
@@ -305,13 +306,23 @@ footer p { margin: 6px 0; max-width: 62em; }
     <li>The hold works on most screens. The setting takes the place of the stop: with Voice Search On, a hold of Play/Pause does not stop the music.</li>
   </ul>
 
+  <h3 class="part" id="voice-in">What it finds</h3>
+  <p class="path">Setting: <em>Main menu → Settings → Voice → Search In</em>.</p>
+  <ul class="points">
+    <li><em>Artists</em>, <em>Albums</em> and <em>Songs</em> are On by default. <em>Playlists</em>, <em>Audiobooks</em> and <em>Books</em> are Off: more names make more wrong matches.</li>
+    <li>Say an album, an audiobook or a book by its name, or together with its artist or author. An album or a playlist plays from its first song, an audiobook from the place where you stopped, and a book opens.</li>
+    <li>A song and an album with the same name show as a list, with <em>Album</em> at the right. With the screen off, the album plays.</li>
+    <li>The words of an artist name can be in the other order: “Yonezu Kenshi” is the same as “Kenshi Yonezu”. This is for names of two or three words.</li>
+    <li>After <em>Books</em> goes On, the player can need some seconds to read the books.</li>
+  </ul>
+
   <h3 class="part" id="voice-results">Results</h3>
   <div class="table-wrap"><table class="ref">
     <thead><tr><th>The player shows</th><th>What it means</th></tr></thead>
     <tbody>
       <tr><td>Now Playing</td><td>A clear match. It plays at once.</td></tr>
       <tr><td>A list, with the heard text as its title</td><td>Close matches, 5 at most. Select a row to play it. Push Back to go out: the music that played before plays again.</td></tr>
-      <tr><td>No match. “…”</td><td>No song or artist is near the heard text, which shows between the quotation marks. The music that played before plays again.</td></tr>
+      <tr><td>No match. “…”</td><td>Nothing in <em>Search In</em> is near the heard text, which shows between the quotation marks. The music that played before plays again.</td></tr>
       <tr><td>Nothing heard.</td><td>The recording has no speech. Speak when <em>Listening...</em> shows, near the player.</td></tr>
       <tr><td>Voice Search is getting ready...</td><td>The model loads (approximately 8 s on a Y2). Hold Play/Pause again after some seconds.</td></tr>
       <tr><td>Download the speech model in Settings &gt; Voice.</td><td>The speech model is not on the player. Do the steps in <a href="#voice-setup">Set it up</a>.</td></tr>
@@ -333,7 +344,7 @@ footer p { margin: 6px 0; max-width: 62em; }
     <li>The <em>English</em> model is for English. Names in other languages frequently do not match. <em>Any Language (Beta)</em> is for these names.</li>
     <li>With <em>Any Language (Beta)</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) cannot. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
     <li>With the <em>English</em> model, a name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
-    <li>Voice Search finds songs and artists. It does not find albums, playlists, audiobooks or podcasts.</li>
+    <li>Voice Search does not find podcasts, videos and the smart playlists (<em>Recently Played</em>, <em>Top 25 Most Played</em>).</li>
     <li>During a USB drive connection to a computer, nothing plays.</li>
     <li>Voice Search was tested on a Y2. It is not tested on a Y1.</li>
   </ul>
@@ -341,9 +352,9 @@ footer p { margin: 6px 0; max-width: 62em; }
   <div class="card dev">
     <h3 class="part" id="voice-dev">For developers</h3>
     <ul>
-      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceModel</code> (the models, their files and checksums) and <code>VoiceModelDownload</code>.</li>
+      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceNames</code> (the saved readings of the names, <code>voice-names.tsv</code>), <code>VoiceTargets</code> (albums, playlists, audiobooks), <code>VoiceModel</code> (the models, their files and checksums) and <code>VoiceModelDownload</code>.</li>
       <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx. The models are Moonshine tiny (English) and ZIPA small (any language, writes IPA). It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
-      <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off).</li>
+      <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off) and <code>Prefs.VOICE_IN_…</code> (<em>Search In</em>).</li>
       <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>
       <li><strong>Tests:</strong> <code>app/src/test/java/com/themoon/y1/voice/</code>.</li>
     </ul>
