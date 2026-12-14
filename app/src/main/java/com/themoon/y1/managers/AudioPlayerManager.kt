@@ -46,8 +46,7 @@ import com.themoon.y1.podcasts.PodcastCover
 import com.themoon.y1.podcasts.PodcastHttp
 import com.themoon.y1.podcasts.PodcastStreamError
 import com.themoon.y1.views.Notice
-import com.themoon.y1.models.AlbumKey
-import com.themoon.y1.models.AlbumTrackOrder
+import com.themoon.y1.models.AlbumPlaces
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -97,7 +96,10 @@ class AudioPlayerManager private constructor() {
         }, "y1-cover-prefetch")
     }
     private val coverPrefetchHandler = Handler(Looper.getMainLooper())
+    // A Shuffle change: the wait for the last change of a run, then the new order of the queue from its own thread
     private val shuffleApplyHandler = Handler(Looper.getMainLooper())
+    private val shuffleOrder = Executors.newSingleThreadExecutor { r -> Thread(r, "y1-shuffle-order") }
+    private var shuffleRun = 0
 
     /**
      * The delayed skip after a track that cannot play. A new track (Next, Previous, a jump, a list row) cancels it: the
@@ -279,7 +281,7 @@ class AudioPlayerManager private constructor() {
         if (StoragePaths.isUnderAudiobooks(path)) audiobookSpeed() else generalSpeed
 
     /**
-     * Shuffle changed (Now Playing or Settings): the queue that plays changes now, as on the iPod. On: the playing
+     * Shuffle changed (Now Playing or Settings): the queue that plays changes, as on the iPod. On: the playing
      * song becomes the first entry and the others follow in random order (Songs), or album by album (Albums,
      * [QueueShuffle.shuffledByAlbum]); a change from Songs to Albums comes here too. Off: the order the queue was
      * opened in, at the playing song. The song plays on (or stays paused). An audiobook never shuffles.
@@ -288,6 +290,7 @@ class AudioPlayerManager private constructor() {
      * selector of Now Playing) then reorders and saves a long queue one time, not at each step.
      */
     fun setShuffleMode(isShuffle: Boolean) {
+        shuffleRun++
         shuffleApplyHandler.removeCallbacksAndMessages(null)
         shuffleApplyHandler.postDelayed({ applyShuffleMode(isShuffle) }, SHUFFLE_APPLY_DELAY_MS)
     }
@@ -299,28 +302,50 @@ class AudioPlayerManager private constructor() {
         if (queue.size < 2 || StoragePaths.isUnderAudiobooks(playing.absolutePath)) return
         val stampBefore = queueStamp(queue, main.originalPlaylist)
 
-        if (isShuffle) {
-            // ExoPlayer keeps only the playing track: the next ones come from our shuffled queue
-            if (isGaplessQueueActive) leaveGaplessQueue(main.currentIndex)
-            // From the order the queue was opened in, when it is known: a queue that is shuffled by song already
-            // then gets its albums back in their track order
-            val originalIndex = if (main.originalPlaylist.size == queue.size) QueueShuffle.indexIn(main.originalPlaylist, playing) else -1
-            val shuffled = if (originalIndex >= 0) {
-                shuffledQueue(main, ArrayList(main.originalPlaylist), originalIndex)
-            } else {
-                shuffledQueue(main, ArrayList(queue), main.currentIndex)
-            }
-            queue.clear()
-            queue.addAll(shuffled)
-            main.currentIndex = 0
-        } else {
+        if (!isShuffle) {
             val index = QueueShuffle.indexIn(main.originalPlaylist, playing)
-            if (index < 0) return
-            queue.clear()
-            queue.addAll(main.originalPlaylist)
-            main.currentIndex = index
-            if (!isGaplessQueueActive && shouldUseGaplessQueue(queue)) enterGaplessQueue(index)
+            if (index >= 0) reorderQueue(main, main.originalPlaylist, index, shuffled = false, stampBefore = stampBefore)
+            return
         }
+        // From the order the queue was opened in, when it is known: a queue that is shuffled by song already
+        // then gets its albums back in their track order
+        val originalIndex = if (main.originalPlaylist.size == queue.size) QueueShuffle.indexIn(main.originalPlaylist, playing) else -1
+        // The order is made on another thread (a long queue took 20 to 140 ms), from a copy: the lists change on this one
+        val source = ArrayList(if (originalIndex >= 0) main.originalPlaylist else queue)
+        val index = if (originalIndex >= 0) originalIndex else main.currentIndex
+        val byAlbum = Prefs.SHUFFLE_ALBUMS.get(main.prefs)
+        val run = shuffleRun
+        shuffleOrder.execute {
+            val shuffled = try {
+                shuffledQueue(byAlbum, source, index)
+            } catch (e: Exception) {
+                android.util.Log.e("AudioPlayerManager", "Failed to shuffle the queue: ${e.message}")
+                return@execute
+            }
+            shuffleApplyHandler.post {
+                // Shuffle changed again: the order of that change comes
+                if (run != shuffleRun) return@post
+                val now = MainActivity.instance ?: return@post
+                val nowQueue = now.currentPlaylist
+                if (nowQueue.getOrNull(now.currentIndex) !== playing || queueStamp(nowQueue, now.originalPlaylist) != stampBefore) {
+                    // The song or the queue changed in this time: the order of the queue now
+                    applyShuffleMode(true)
+                } else {
+                    reorderQueue(now, shuffled, 0, shuffled = true, stampBefore = stampBefore)
+                }
+            }
+        }
+    }
+
+    /** The queue gets [order] with the playing song at [index]. [shuffled]: [order] is not the order it was opened in. */
+    private fun reorderQueue(main: MainActivity, order: List<File>, index: Int, shuffled: Boolean, stampBefore: List<Int>) {
+        val queue = main.currentPlaylist
+        // ExoPlayer keeps only the playing track: the next ones come from our shuffled queue
+        if (shuffled && isGaplessQueueActive) leaveGaplessQueue(main.currentIndex)
+        queue.clear()
+        queue.addAll(order)
+        main.currentIndex = index
+        if (!shuffled && !isGaplessQueueActive && shouldUseGaplessQueue(queue)) enterGaplessQueue(index)
         // A queue that the restore loaded without some of its files is still that queue in another order: the
         // queue files keep the full one
         incompleteQueueStamp = incompleteAfterReorder(incompleteQueueStamp, stampBefore, queueStamp(queue, main.originalPlaylist))
@@ -331,22 +356,19 @@ class AudioPlayerManager private constructor() {
         main.updatePlayerUI()
     }
 
-    /** [list] in the order of the Shuffle setting (Songs or Albums), with entry [index] first. */
-    private fun shuffledQueue(main: MainActivity, list: List<File>, index: Int): ArrayList<File> {
-        if (!Prefs.SHUFFLE_ALBUMS.get(main.prefs)) return QueueShuffle.shuffledFrom(list, index)
-        // The album of a file: that of its library entry (title and album artist), else its folder. The tracks of
-        // an album play in the order of the album screen
-        val albums = HashMap<String, String>()
-        val titles = HashMap<String, String>()
-        for (song in ArrayList(MainActivity.customLibrary)) {
-            val path = song.file.absolutePath
-            albums[path] = AlbumKey.of(song, byArtist = true)
-            titles[path] = song.title
-        }
-        return QueueShuffle.shuffledByAlbum(
-            list, index, { file -> albums[file.absolutePath] ?: file.parent },
-            albumOrder = AlbumTrackOrder.files(MainActivity.trackNumberMap) { titles[it.absolutePath] ?: it.name }
-        )
+    /** [list] in the order of Shuffle Songs or Shuffle Albums ([byAlbum]), with entry [index] first. */
+    private fun shuffledQueue(byAlbum: Boolean, list: List<File>, index: Int): ArrayList<File> {
+        if (!byAlbum) return QueueShuffle.shuffledFrom(list, index)
+        // The album of a file: its album of Music → Albums, else its folder. The tracks of an album play in the
+        // order of the album screen
+        val places = albumPlaces()
+        return QueueShuffle.shuffledByAlbum(list, index, { places.albumOf(it) ?: it.parent }, albumOrder = places.order)
+    }
+
+    /** The album and the track place of each song of the library now. Made one time for a library (to wait for). */
+    private fun albumPlaces(): AlbumPlaces {
+        val albums = com.themoon.y1.libraryIndex().albums
+        return synchronized(MainActivity.trackNumberMap) { AlbumPlaces.of(albums, MainActivity.trackNumberMap) }
     }
 
     /**
@@ -508,7 +530,7 @@ class AudioPlayerManager private constructor() {
         val isShuffle = Prefs.SHUFFLE.get(main.prefs) && !StoragePaths.isUnderAudiobooks(targetSong.absolutePath)
         val repeatPref = Prefs.REPEAT_MODE.get(main.prefs)
         if (isShuffle) {
-            val shuffled = shuffledQueue(main, newList, targetIndex)
+            val shuffled = shuffledQueue(Prefs.SHUFFLE_ALBUMS.get(main.prefs), newList, targetIndex)
             main.currentPlaylist.clear()
             main.currentPlaylist.addAll(shuffled)
             main.currentIndex = 0
