@@ -7,7 +7,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -175,12 +174,6 @@ class OtaUpdateManager(
         }
     }
 
-    private fun isNetworkConnected(): Boolean {
-        val cm = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
-        val net = cm.activeNetworkInfo ?: return false
-        return net.isConnected
-    }
-
     /** About → Check for Updates: a progress screen, then the result screen. Back cancels. */
     fun checkForUpdates() {
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -193,26 +186,7 @@ class OtaUpdateManager(
         Thread {
             var channel = UpdateChannel.STABLE
             try {
-                val wm = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                var connected = isNetworkConnected()
-
-                if (!connected) {
-                    if (wm != null && !wm.isWifiEnabled) {
-                        wm.isWifiEnabled = true
-                    }
-
-                    var waitCount = 0
-                    while (!connected && waitCount < 20) {
-                        if (cancelled.get()) return@Thread
-                        try {
-                            Thread.sleep(500)
-                        } catch (_: InterruptedException) {
-                            return@Thread
-                        }
-                        waitCount++
-                        connected = isNetworkConnected()
-                    }
-                }
+                val connected = WifiConnect.await(activity) { cancelled.get() }
 
                 if (cancelled.get()) return@Thread
 

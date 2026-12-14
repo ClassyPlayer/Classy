@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit
  * The speech recogniser: a separate program (`classy-asr`, a static build of sherpa-onnx with the Moonshine tiny
  * model) that stays loaded, because the model load takes about 8 s on the Y2 and one phrase about 1.5 s.
  * The program is in the APK, with the native libraries (`libclassy_asr.so`; source and build: `tools/voice_search`),
- * so nothing on the storage can take its place. The model (44 MB) is not in the APK: the user puts it in a `Voice`
- * folder of the storage, and [start] copies it to the app's own files (the storage can go away, for example in
- * USB storage mode).
+ * so nothing on the storage can take its place. The model ([VoiceModel], 44 MB) is not in the APK: Settings > Voice
+ * downloads it to the app's own files ([VoiceModelDownload]), or the user puts it in a `Voice` folder of the storage,
+ * and [start] copies it from there (the storage can go away, for example in USB storage mode).
  * A crash of the program cannot stop the app. The program ends by itself when the app ends (its input closes).
  */
 object VoiceEngine {
@@ -25,16 +25,15 @@ object VoiceEngine {
     private const val TAG = "VoiceSearch"
     private const val PROGRAM = "classy-asr"
     private const val PROGRAM_LIB = "libclassy_asr.so"
-    private const val ENCODER = "encoder_model.ort"
-    private const val DECODER = "decoder_model_merged.ort"
-    private const val TOKENS = "tokens.txt"
-    private val MODEL = listOf(ENCODER, DECODER, TOKENS)
 
     @Volatile var state: State = State.OFF
         private set
 
+    /** Runs after the model was copied from a `Voice` folder (not on the main thread). */
+    @Volatile var onCopied: (() -> Unit)? = null
+
     private val lock = Any()
-    /** One load at a time copies the files: two loads (Off and On again) must not use the same temporary file. */
+    /** One load, download or removal at a time changes the files: two loads (Off and On again) must not use the same temporary file. */
     private val installLock = Any()
     /** Counts the starts and stops: a load that is not the last one must not change the state. */
     private var generation = 0
@@ -88,9 +87,9 @@ object VoiceEngine {
             val t0 = System.currentTimeMillis()
             val p = ProcessBuilder(
                 program.absolutePath, "--num-threads=2",
-                "--moonshine-encoder=${File(dir, ENCODER).absolutePath}",
-                "--moonshine-merged-decoder=${File(dir, DECODER).absolutePath}",
-                "--tokens=${File(dir, TOKENS).absolutePath}"
+                "--moonshine-encoder=${File(dir, VoiceModel.ENCODER).absolutePath}",
+                "--moonshine-merged-decoder=${File(dir, VoiceModel.DECODER).absolutePath}",
+                "--tokens=${File(dir, VoiceModel.TOKENS).absolutePath}"
             ).directory(dir).start()
             synchronized(lock) {
                 if (mine != generation) {
@@ -179,15 +178,34 @@ object VoiceEngine {
         }
     }
 
+    /** The folder of the model in the app's files. */
+    fun modelDir(context: Context): File = File(context.filesDir, "voice")
+
+    /** True when the model is in the app's files (a download, or a copy of a `Voice` folder). */
+    fun isInstalled(context: Context): Boolean = VoiceModel.isComplete(modelDir(context))
+
+    /** The `Voice` folder of the storage that has the model, or null. */
+    fun storageFolder(): File? = StoragePaths.getAllRoots().map { File(it, "Voice") }.firstOrNull { VoiceModel.isComplete(it) }
+
+    /** Runs [change] on the files of the model while no load reads or copies them. Can wait for a copy: not for the main thread. */
+    fun changeModel(change: () -> Unit) = synchronized(installLock) { change() }
+
+    /** Ends the program and deletes the model from the app's files; a `Voice` folder stays. Not for the main thread. */
+    fun removeModel(context: Context) {
+        stop()
+        changeModel { modelDir(context).deleteRecursively() }
+    }
+
     /** The folder with the model in the app's files, after a copy from a `Voice` folder of the storage when needed. */
     private fun installModel(context: Context): File? {
-        val dir = File(context.filesDir, "voice")
-        val source = StoragePaths.getAllRoots().map { File(it, "Voice") }.firstOrNull { s -> MODEL.all { File(s, it).isFile } }
+        val dir = modelDir(context)
+        val source = storageFolder()
         if (source != null) {
             dir.mkdirs()
-            for (name in MODEL) copyWhenNewer(File(source, name), File(dir, name))
+            for (file in VoiceModel.FILES) copyWhenNewer(File(source, file.name), File(dir, file.name))
+            onCopied?.invoke()
         }
-        return if (MODEL.all { File(dir, it).isFile }) dir else null
+        return if (VoiceModel.isComplete(dir)) dir else null
     }
 
     /**

@@ -22,7 +22,7 @@ import java.util.concurrent.FutureTask
 /**
  * Voice Search: hold Play/Pause, say an artist and a title ("Arctic Monkeys 505"), release: the track plays.
  * All of it runs on the player, with no network. The microphone is open only while the button is held.
- * Off by default (Settings > Buttons > Hold Play/Pause for Voice Search); then the hold is Stop, as before.
+ * Off by default (Settings > Voice > Voice Search); then the hold is Stop, as before.
  */
 object VoiceSearch {
     private const val TAG = "VoiceSearch"
@@ -94,7 +94,7 @@ object VoiceSearch {
                 // Not started yet, stopped by Android, or the files are new: try again. The state before the
                 // try tells what to show (the try sets it to "loading" at once).
                 VoiceEngine.start(main)
-                Notice.show(main, main.t(if (state == VoiceEngine.State.MISSING) "Voice Search files not found." else "Voice Search is getting ready..."))
+                Notice.show(main, main.t(if (state == VoiceEngine.State.MISSING) "Download the speech model in Settings > Voice." else "Voice Search is getting ready..."))
                 return true
             }
         }
