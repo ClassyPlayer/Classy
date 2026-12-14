@@ -41,6 +41,7 @@ import com.themoon.y1.managers.WirelessAdbManager
 import com.themoon.y1.managers.RadioSwitch
 import com.themoon.y1.managers.UpdateChannel
 import com.themoon.y1.managers.UsbDrive
+import com.themoon.y1.managers.ShuffleMode
 import com.themoon.y1.lists.Focus
 import com.themoon.y1.lists.ListSpec
 import com.themoon.y1.lists.Pane
@@ -83,7 +84,7 @@ class SettingsController(
     private val resetBacklightTimer: () -> Unit,
     private val applySoundSetting: () -> Unit,
     private val applyAlbumTiltSetting: () -> Unit,
-    private val setShuffle: (Boolean) -> Unit,
+    private val setShuffle: (Int) -> Unit,
     private val setRepeatMode: (Int) -> Unit,
     private val localize: (String) -> String,
     /** Puts the art into the cover pane of the top level (each time it shows). */
@@ -174,7 +175,7 @@ class SettingsController(
      */
     private val groups: List<SettingsGroup> by lazy { with(rows) { listOf(
         SettingsGroup("Playback", listOf(
-            toggle("Shuffle", { Prefs.SHUFFLE.get(prefs) }, setShuffle),
+            cycle("Shuffle", { ShuffleMode.get(prefs) }, setShuffle, ShuffleMode.LABELS),
             cycle("Repeat", { Prefs.REPEAT_MODE.get(prefs).let { if (it in 0..2) it else 0 } }, setRepeatMode, arrayOf("Off", "One", "All")),
             // Previous after a few seconds of a song goes back to its start (PreviousButton)
             toggle("Previous Restarts Song", Prefs.PREVIOUS_RESTARTS),

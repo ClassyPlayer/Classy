@@ -28,6 +28,7 @@ import com.themoon.y1.ThemeManager
 import com.themoon.y1.controllers.ScreenController
 import com.themoon.y1.core.TimeFormat
 import com.themoon.y1.managers.AudioPlayerManager
+import com.themoon.y1.managers.ShuffleMode
 import com.themoon.y1.models.SongItem
 import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.navigation.WheelKind
@@ -585,7 +586,7 @@ class PlayerController(
         val shuffleShown = if (isAudiobookOn()) View.GONE else View.VISIBLE
         tvScrubShuffleValue?.visibility = shuffleShown
         ivScrubShuffleIcon?.visibility = shuffleShown
-        tvScrubShuffleValue?.text = "${localize("Shuffle")}: ${if (isShuffle) localize("Songs") else localize("Off")}"
+        tvScrubShuffleValue?.text = "${localize("Shuffle")}: ${localize(ShuffleMode.LABELS[ShuffleMode.get(prefs)])}"
         tvScrubRepeatValue?.text = "${localize("Repeat")}: $repeatText"
         setScrubGlyph(ivScrubShuffleIcon, TablerIcons.SHUFFLE)
         setScrubGlyph(ivScrubRepeatIcon, if (repeatMode == 1) TablerIcons.REPEAT_ONCE else TablerIcons.REPEAT)

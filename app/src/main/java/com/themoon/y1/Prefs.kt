@@ -108,6 +108,8 @@ object Prefs {
 
     // --- Playback (and Equalizer & Audio Effects) ---
     val SHUFFLE = add(BoolPref("shuffle", false, PrefGroup.PLAYBACK))
+    /** With Shuffle on: by album ([com.themoon.y1.managers.ShuffleMode]). */
+    val SHUFFLE_ALBUMS = add(BoolPref("shuffle_albums", false, PrefGroup.PLAYBACK))
     /** 0 = Off, 1 = One, 2 = All. */
     val REPEAT_MODE = add(IntPref("repeat_mode", 0, PrefGroup.PLAYBACK, resettable = true))
     /** Previous goes back to the start of a song that played a few seconds ([com.themoon.y1.managers.PreviousButton]). */
