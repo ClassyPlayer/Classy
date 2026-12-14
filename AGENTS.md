@@ -36,6 +36,10 @@ The app has two flavors with the same `applicationId`: `y2` (Android 4.4, API 19
 - Keep logic without Android types in its own classes, with JVM tests in `app/src/test/` (see `books/`, `photos/`,
   `managers/Aiff.kt`). Android code then only wires them to views and files.
 - UI sizes are in iPod classic screen units (320×240). `ClassyMetrics` scales them to the screen of the player.
+- A screen with rows uses the shared list code: `ListScreen` (or an `EdgeFadeListView`), rows from
+  `ListItemViewFactory`, steps through `RowFocus.step`, and the focus look from `FocusLook`. The list then has List
+  Glide, Wheel Mode Fine, Wheel Loop Scroll, List Edges and the scroll thumb. If the shared code does not fit (row size,
+  speed), change the shared code. Do not write list code for one screen.
 - The main menu rows are in `controllers/menu/MainMenuItems.kt`. Users hide and order them in Settings
   (`Prefs.MAIN_MENU_HIDDEN`, `Prefs.MENU_ORDER`).
 - When the library scan reads something new, raise `CACHE_VERSION` in `MediaLibraryManager` and in

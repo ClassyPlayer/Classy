@@ -274,6 +274,10 @@ class SettingsController(
             toggle("Screen-Off Control", Prefs.SCREEN_OFF_CONTROL),
             toggle("Double-Click to Favorite", Prefs.DOUBLE_CLICK_FAVORITE),
             toggle("Hold Back for Now Playing", Prefs.BACK_HOLD_NOW_PLAYING),
+            // On: the model loads now (about 8 s); Off: its memory is free again
+            toggle("Hold Play/Pause for Voice Search", Prefs.VOICE_SEARCH) { on ->
+                MainActivity.instance?.let { com.themoon.y1.voice.VoiceSearch.onSettingChanged(it, on) }
+            },
         )),
         SettingsGroup("Connectivity", listOf(
             // On, Off or Wait..., as on the Power screen (onRadioStateChanged shows a change)
@@ -990,6 +994,8 @@ class SettingsController(
         cycle("Untagged Singles", Prefs.COVER_FLOW_UNTAGGED_SINGLES, CoverFlowAlbums.UNTAGGED_SINGLE_LABELS, CoverFlowAlbums::validUntaggedStep,
             enabled = { !Prefs.COVER_FLOW_SINGLES.get(prefs) }) { mainActivity?.rebuildUniqueAlbumList() },
         toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
+        // "(12 / 584)" after the status bar title of Cover Flow (the iPod has no count)
+        toggle("Album Count", Prefs.COVER_FLOW_COUNT),
     ) } }
 
     /** Playback → Sound Effects: the effects of the platform bundle and the Crossfeed of the app, each Off to Strong. */

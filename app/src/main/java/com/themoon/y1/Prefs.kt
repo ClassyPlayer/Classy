@@ -198,6 +198,8 @@ object Prefs {
     /** Cover Flow: show the albums with the release type Single, and EP ([com.themoon.y1.controllers.coverflow.CoverFlowAlbums]). */
     val COVER_FLOW_SINGLES = add(BoolPref("coverflow_show_singles", true, PrefGroup.MENUS, resettable = true))
     val COVER_FLOW_EPS = add(BoolPref("coverflow_show_eps", true, PrefGroup.MENUS, resettable = true))
+    /** Cover Flow → Album Count: the status bar title has the place of the album and the number of albums, "(12 / 584)". */
+    val COVER_FLOW_COUNT = add(BoolPref("coverflow_title_count", true, PrefGroup.MENUS, resettable = true))
     /** Cover Flow → Untagged Singles: the step of CoverFlowAlbums.UNTAGGED_SINGLE_TRACKS (0 = Off). */
     val COVER_FLOW_UNTAGGED_SINGLES = add(IntPref("coverflow_untagged_single_step", 0, PrefGroup.MENUS, resettable = true))
     /** Show the folder-based audiobook series Cover Flow entry in Audiobooks. */
@@ -222,6 +224,8 @@ object Prefs {
     val SCREEN_OFF_CONTROL = add(BoolPref("screen_off_control", false, PrefGroup.CONTROLS, resettable = true))
     val DOUBLE_CLICK_FAVORITE = add(BoolPref("double_click_favorite", true, PrefGroup.CONTROLS, resettable = true))
     val BACK_HOLD_NOW_PLAYING = add(BoolPref("back_hold_now_playing", true, PrefGroup.CONTROLS, resettable = true))
+    /** Voice Search: a hold of Play/Pause records a phrase and plays what it names ([com.themoon.y1.voice.VoiceSearch]). Off: the hold is Stop. */
+    val VOICE_SEARCH = add(BoolPref("voice_search", false, PrefGroup.CONTROLS, resettable = true))
 
     // --- Connectivity ---
     /** USB Drive: Ask, Always or Never ([UsbDrive]). */

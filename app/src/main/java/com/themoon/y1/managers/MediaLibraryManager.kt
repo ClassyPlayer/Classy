@@ -5,6 +5,7 @@ import android.util.Log
 import com.themoon.y1.StoragePaths
 import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.models.SongItem
+import com.themoon.y1.models.TextPool
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -676,8 +677,9 @@ class MediaLibraryManager private constructor() {
         isUsable: (File, Boolean) -> Boolean = ::isUsableCachedFile
     ): LibraryCache {
         val trackNumbers = HashMap<String, Int>()
-        val music = jsonToSongList(root.optJSONArray("music"), trackNumbers, isAudiobook = false, isUsable = isUsable)
-        val books = jsonToSongList(root.optJSONArray("books"), trackNumbers, isAudiobook = true, isUsable = isUsable)
+        val texts = TextPool()
+        val music = jsonToSongList(root.optJSONArray("music"), trackNumbers, texts, isAudiobook = false, isUsable = isUsable)
+        val books = jsonToSongList(root.optJSONArray("books"), trackNumbers, texts, isAudiobook = true, isUsable = isUsable)
         return LibraryCache(music, books, trackNumbers)
     }
 
@@ -702,6 +704,7 @@ class MediaLibraryManager private constructor() {
     private fun jsonToSongList(
         arr: JSONArray?,
         trackNumbers: MutableMap<String, Int>,
+        texts: TextPool,
         isAudiobook: Boolean,
         isUsable: (File, Boolean) -> Boolean
     ): List<SongItem> {
@@ -720,16 +723,16 @@ class MediaLibraryManager private constructor() {
                 val song = SongItem(
                     f,
                     o.optString("title", f.name),
-                    o.optString("artist", if (isAudiobook) "Unknown Author" else "Unknown Artist"),
-                    o.optString("album", if (isAudiobook) "Unknown Book" else "Unknown Album"),
-                    o.optString("year", "Unknown Year"),
-                    o.optString("genre", "Unknown Genre"),
-                    o.optString("albumArtist", ""),
-                    o.optString("composer", "")
+                    texts.of(o.optString("artist", if (isAudiobook) "Unknown Author" else "Unknown Artist")),
+                    texts.of(o.optString("album", if (isAudiobook) "Unknown Book" else "Unknown Album")),
+                    texts.of(o.optString("year", "Unknown Year")),
+                    texts.of(o.optString("genre", "Unknown Genre")),
+                    texts.of(o.optString("albumArtist", "")),
+                    texts.of(o.optString("composer", ""))
                 )
                 song.compilationTag = o.optBoolean("compilation", false)
-                song.releaseType = o.optString("releaseType", "")
-                song.mood = o.optString("mood", "")
+                song.releaseType = texts.of(o.optString("releaseType", ""))
+                song.mood = texts.of(o.optString("mood", ""))
                 song.dateModified = o.optLong("dateModified", o.optLong("modified", 0L))
                 song.fileSize = o.optLong("fileSize", o.optLong("size", 0L))
                 song.durationMs = o.optLong("durationMs", 0L)

@@ -174,7 +174,26 @@ internal fun MainActivity.initControllers() {
             if (com.themoon.y1.managers.FmRadioManager.getInstance()?.isPowerUp == true) null
             else currentPlaylist.getOrNull(currentIndex)?.let { file -> MainActivity.customLibrary.firstOrNull { it.file == file } }
         },
-        localize = { t(it) }
+        localize = { t(it) },
+        // The tracks of the album, as the album song list has them
+        albumSongs = { album ->
+            val artist = AlbumKey.artistOf(album)
+            libraryIndex().songs(com.themoon.y1.models.LibraryIndex.Field.ALBUM, album.album)
+                .filter { AlbumKey.matches(it, album.album, artist) }
+                .sortedWith(com.themoon.y1.models.AlbumTrackOrder.songs(MainActivity.trackNumberMap))
+        },
+        onPlaySong = { songs, index, cover ->
+            val player = AudioPlayerManager.getInstance()
+            player.playTrackList(songs.map { it.file }, index)
+            // The art of the track comes from its own thread: until then, Now Playing shows the cover that moved
+            // to its place, not the default picture.
+            if (cover != null && player.isArtLoading()) ivAlbumArt.setImageBitmap(cover)
+            changeScreen(ScreenState.Player)
+            // The cover of Cover Flow is at the place of the album art: the rest shows around it
+            if (isPlayerControllerInitialized()) playerController.fadeInAroundArt()
+        },
+        nowPlayingShowsArt = { !isVisualizerShowing },
+        onHoldSong = { song -> showAddToPlaylistDialog(song.file) }
     )
 
     val audiobookCoverItems = ArrayList<com.themoon.y1.models.SongItem>()

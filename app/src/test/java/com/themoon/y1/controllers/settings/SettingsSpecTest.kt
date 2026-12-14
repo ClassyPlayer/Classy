@@ -56,7 +56,7 @@ class SettingsSpecTest {
                 "Click Wheel" to listOf("Wheel Mode", "Wheel Loop Scroll", "List Glide", "Letter Jump", "Letter Jump Speed"),
                 "Buttons" to listOf(
                     "Button Sound", "Click Volume", "Button Vibration", "Vibration Strength", "Screen-Off Control", "Double-Click to Favorite",
-                    "Hold Back for Now Playing"
+                    "Hold Back for Now Playing", "Hold Play/Pause for Voice Search"
                 ),
                 "Connectivity" to listOf("Bluetooth", "Wi-Fi", "Web Server", "Auto USB Drive", "Use as USB Drive"),
                 "Battery" to listOf("Battery"),

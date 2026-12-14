@@ -49,6 +49,22 @@ open class ClassyTextView @JvmOverloads constructor(
     private var own: Bitmap? = null
     private var drewBefore = false
 
+    /**
+     * For a view whose text changes at each step (a Cover Flow card): it makes its own bitmap at its layout and draws
+     * each text into it. Then a text that shows one time gets no bitmap in the shared cache, and no bitmap is made
+     * while the user moves. A text bitmap is ~10 KB: the Dalvik heap of Android 4.4 does not move objects and often
+     * has no free block of that size, so each new one needed a blocking GC (~95 ms on the Y2), or two.
+     */
+    protected var ownBitmapOnly = false
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (ownBitmapOnly && w > 0 && h > 0 && w.toLong() * h <= MAX_PIXELS) ownBitmap(w, h)
+    }
+
+    private fun ownBitmap(w: Int, h: Int): Bitmap =
+        own?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8).also { own = it }
+
     init {
         paint.flags = paint.flags or Paint.SUBPIXEL_TEXT_FLAG
         paint.hinting = Paint.HINTING_OFF
@@ -92,9 +108,8 @@ open class ClassyTextView @JvmOverloads constructor(
             canvas.drawBitmap(hit.bitmap, sx + hit.x0, sy, tint)
             return
         }
-        if (drewBefore) {
-            val o = own?.takeIf { it.width == w && it.height == h }
-                ?: Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8).also { own = it }
+        if (drewBefore || ownBitmapOnly) {
+            val o = ownBitmap(w, h)
             render(o, sx, sy)
             canvas.drawBitmap(o, sx, sy, tint)
             return

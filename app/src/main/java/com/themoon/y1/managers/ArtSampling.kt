@@ -14,4 +14,16 @@ object ArtSampling {
     }
 
     private fun divUp(a: Int, b: Int): Int = a / b + if (a % b != 0) 1 else 0
+
+    /** A square part of a picture: its [left], its [top] and its [side] (px). */
+    data class Square(val left: Int, val top: Int, val side: Int)
+
+    /**
+     * The largest square in the middle of a [w] × [h] picture: the part that Now Playing shows of a cover that is
+     * not square (centerCrop). A thumbnail is made from this part, not from the full cover made square.
+     */
+    fun centreSquare(w: Int, h: Int): Square {
+        val side = minOf(w, h).coerceAtLeast(0)
+        return Square((w - side) / 2, (h - side) / 2, side)
+    }
 }

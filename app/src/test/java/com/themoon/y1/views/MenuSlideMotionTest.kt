@@ -153,4 +153,15 @@ class MenuSlideMotionTest {
         // A list that opens from Now Playing (A = Now Playing): the full-width slide
         assertEquals(Kind.FULL, MenuSlideMotion.kindOf(null, null, false, false))
     }
+
+    @Test
+    fun coverFlowToNowPlayingIsACutForEachPane() {
+        assertTrue(MenuSlideMotion.cutsToNowPlaying(coverFlowA = true, nowPlayingB = true))
+        for (paneA in arrayOf<Int?>(null, 0, 240)) for (paneB in arrayOf<Int?>(null, 0, 240)) {
+            assertNull(MenuSlideMotion.kindOf(paneA, paneB, coverFlowA = true, coverFlowB = false, nowPlayingB = true))
+        }
+        // Other screens to Now Playing slide, and Cover Flow to a list has its own picture rules
+        assertFalse(MenuSlideMotion.cutsToNowPlaying(coverFlowA = false, nowPlayingB = true))
+        assertFalse(MenuSlideMotion.cutsToNowPlaying(coverFlowA = true, nowPlayingB = false))
+    }
 }

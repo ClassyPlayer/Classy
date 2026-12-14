@@ -52,7 +52,6 @@ import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
-import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -276,8 +275,60 @@ class AudioPlayerManager private constructor() {
     private fun speedFor(path: String?): Float =
         if (StoragePaths.isUnderAudiobooks(path)) audiobookSpeed() else generalSpeed
 
+    /**
+     * Shuffle changed (Now Playing or Settings): the queue that plays changes now, as on the iPod. On: the playing
+     * song becomes the first entry and the others follow in random order. Off: the order the queue was opened in,
+     * at the playing song. The song plays on (or stays paused). An audiobook never shuffles.
+     */
     fun setShuffleMode(isShuffle: Boolean) {
-        exoPlayer?.shuffleModeEnabled = isShuffle && !StoragePaths.isUnderAudiobooks(currentlyPlayingFilePath)
+        val main = MainActivity.instance ?: return
+        val queue = main.currentPlaylist
+        val playing = queue.getOrNull(main.currentIndex) ?: return
+        if (queue.size < 2 || StoragePaths.isUnderAudiobooks(playing.absolutePath)) return
+        val stampBefore = queueStamp(queue, main.originalPlaylist)
+
+        if (isShuffle) {
+            // ExoPlayer keeps only the playing track: the next ones come from our shuffled queue
+            if (isGaplessQueueActive) leaveGaplessQueue(main.currentIndex)
+            val shuffled = QueueShuffle.shuffledFrom(queue, main.currentIndex)
+            queue.clear()
+            queue.addAll(shuffled)
+            main.currentIndex = 0
+        } else {
+            val index = QueueShuffle.indexIn(main.originalPlaylist, playing)
+            if (index < 0) return
+            queue.clear()
+            queue.addAll(main.originalPlaylist)
+            main.currentIndex = index
+            if (!isGaplessQueueActive && shouldUseGaplessQueue(queue)) enterGaplessQueue(index)
+        }
+        // A queue that the restore loaded without some of its files is still that queue in another order: the
+        // queue files keep the full one
+        incompleteQueueStamp = incompleteAfterReorder(incompleteQueueStamp, stampBefore, queueStamp(queue, main.originalPlaylist))
+
+        setRepeatMode(Prefs.REPEAT_MODE.get(main.prefs))
+        scheduleCoverPrefetch()
+        savePlaybackState()
+        main.updatePlayerUI()
+    }
+
+    /**
+     * ExoPlayer holds only the playing track [index]: put the rest of the queue around it, so the album plays
+     * gapless again. The playing track is not interrupted. When ExoPlayer holds something else (a track that did not
+     * play), the queue stays ours until the next queue is opened.
+     */
+    private fun enterGaplessQueue(index: Int) {
+        val main = MainActivity.instance ?: return
+        val exo = exoPlayer ?: return
+        val queue = main.currentPlaylist
+        val playing = queue.getOrNull(index) ?: return
+        if (exo.mediaItemCount != 1 || exo.currentMediaItem?.playbackProperties?.uri != Uri.fromFile(playing)) return
+        // Our queue is the play order: ExoPlayer never shuffles
+        exo.shuffleModeEnabled = false
+        val item = { f: File -> MediaItem.fromUri(Uri.fromFile(f)) }
+        if (index < queue.size - 1) exo.addMediaItems(queue.subList(index + 1, queue.size).map(item))
+        if (index > 0) exo.addMediaItems(0, queue.subList(0, index).map(item))
+        isGaplessQueueActive = true
     }
 
     fun setRepeatMode(mode: Int) {
@@ -420,14 +471,15 @@ class AudioPlayerManager private constructor() {
         val isShuffle = Prefs.SHUFFLE.get(main.prefs) && !StoragePaths.isUnderAudiobooks(targetSong.absolutePath)
         val repeatPref = Prefs.REPEAT_MODE.get(main.prefs)
         if (isShuffle) {
-            shuffleWithFirst(main.currentPlaylist, targetSong)
+            val shuffled = QueueShuffle.shuffledFrom(newList, targetIndex)
+            main.currentPlaylist.clear()
+            main.currentPlaylist.addAll(shuffled)
             main.currentIndex = 0
         } else {
             main.currentIndex = targetIndex
         }
 
         isGaplessQueueActive = !isShuffle && shouldUseGaplessQueue(main.currentPlaylist)
-        exoPlayer?.shuffleModeEnabled = isShuffle
         setRepeatMode(repeatPref)
         main.isPausedByHand = false
 
@@ -1001,9 +1053,6 @@ class AudioPlayerManager private constructor() {
                 // Only this track is in ExoPlayer: Repeat All goes to the next track in handleTrackCompletion.
                 exoPlayer?.repeatMode = exoRepeatMode(Prefs.REPEAT_MODE.get(main.prefs), gapless = false)
 
-                val isShuffle = Prefs.SHUFFLE.get(main.prefs) && !StoragePaths.isUnderAudiobooks(track.absolutePath)
-                exoPlayer?.shuffleModeEnabled = isShuffle
-
                 if (effectiveSeekMs > 0) {
                     exoPlayer?.seekTo(effectiveSeekMs)
                 }
@@ -1135,6 +1184,36 @@ class AudioPlayerManager private constructor() {
 
         /** A cover to show; without one the cache keeps nothing (a cover file can come later). */
         val isFound: Boolean get() = embedded != null || podcastCover != null || fileCover != null
+
+        /** The cover that Now Playing shows for this art. */
+        val shown: Bitmap? get() = embedded ?: podcastCover ?: fileCover
+    }
+
+    /**
+     * Reads the cover of [track] as Now Playing shows it, for a screen that shows it before the track starts (the
+     * move of a Cover Flow cover to Now Playing). The read is on the prefetch thread; [done] gets the cover on the
+     * main thread. A cover with the same embedded picture as [same] has the bitmap of [same] (no second decode: the
+     * tracks of an album have the same picture).
+     */
+    internal fun readTrackArtAhead(track: File, same: TrackArt?, done: (TrackArt) -> Unit) {
+        val main = MainActivity.instance ?: return
+        val cached = neighbourCovers.get(track.absolutePath)
+        if (cached != null) {
+            done(cached)
+            return
+        }
+        coverPrefetch.execute {
+            val art = TrackArt()
+            try {
+                readTrackArt(main, art, track, same)
+            } catch (ignored: Throwable) {}
+            main.runOnUiThread { done(art) }
+        }
+    }
+
+    /** Main thread: [art] is the cover of [track], which starts now. Now Playing shows it with the track, with no read. */
+    internal fun offerTrackArt(track: File, art: TrackArt) {
+        if (art.isFound) neighbourCovers.put(track.absolutePath, art)
     }
 
     /**
@@ -1195,7 +1274,7 @@ class AudioPlayerManager private constructor() {
     }
 
     /** Any thread: the cover of [track], in the order that prepareMusicTrack shows it. */
-    private fun readTrackArt(main: MainActivity, art: TrackArt, track: File) {
+    private fun readTrackArt(main: MainActivity, art: TrackArt, track: File, same: TrackArt? = null) {
         // A stream has no file to read: its art is the cover that opening the show kept (PodcastCover)
         if (track.absolutePath.startsWith("/PODCAST_STREAM/")) {
             val show = track.parentFile?.name ?: return
@@ -1205,6 +1284,12 @@ class AudioPlayerManager private constructor() {
         art.bytes = try { readEmbeddedArt(track) } catch (ignored: Throwable) { null }
         val bytes = art.bytes
         if (bytes != null && bytes.isNotEmpty()) {
+            val decoded = same?.embedded
+            if (decoded != null && java.util.Arrays.equals(bytes, same.bytes)) {
+                art.bytes = same.bytes
+                art.embedded = decoded
+                return
+            }
             try {
                 art.embedded = ArtDecode.decode(bytes, 2)
             } catch (ignored: Throwable) {}
@@ -2207,6 +2292,15 @@ class AudioPlayerManager private constructor() {
                 }
             }
 
+            val order = QueueShuffle.restoredOrder(Prefs.SHUFFLE.get(main.prefs), restoredPlaylist, restoredOriginal, targetFile)
+            if (order !== restoredPlaylist) {
+                // Not the queue in the files: the next save writes it
+                asInFiles = false
+                val original = ArrayList(order)
+                restoredPlaylist.clear()
+                restoredPlaylist.addAll(original)
+            }
+
             var savedIndex = main.prefs.getInt("last_played_song_index", 0)
             if (savedIndex !in restoredPlaylist.indices || restoredPlaylist[savedIndex].absolutePath != targetFile.absolutePath) {
                 savedIndex = restoredPlaylist.indexOfFirst { it.absolutePath == targetFile.absolutePath }
@@ -2227,7 +2321,6 @@ class AudioPlayerManager private constructor() {
             val isShuffle = Prefs.SHUFFLE.get(main.prefs) && !isAudiobook
             val repeatPref = Prefs.REPEAT_MODE.get(main.prefs)
             isGaplessQueueActive = !isShuffle && shouldUseGaplessQueue(main.currentPlaylist)
-            exoPlayer?.shuffleModeEnabled = isShuffle
             setRepeatMode(repeatPref)
 
             if (isGaplessQueueActive) {
@@ -2468,6 +2561,13 @@ class AudioPlayerManager private constructor() {
             stamp != saved && stamp != incomplete
 
         /**
+         * The [incomplete] stamp after Shuffle reordered the queue from [before] to [after]: an incomplete queue
+         * stays incomplete in its new order, so it is not written and the card's return still reloads it.
+         */
+        internal fun incompleteAfterReorder(incomplete: List<Int>?, before: List<Int>, after: List<Int>): List<Int>? =
+            if (incomplete != null && incomplete == before) after else incomplete
+
+        /**
          * ExoPlayer's repeat mode for the Repeat setting [pref] (0 Off, 1 One, 2 All). [gapless]: ExoPlayer holds the
          * whole play queue. Otherwise ExoPlayer holds only the current track, and Repeat All must let the track end
          * (STATE_ENDED), so that handleTrackCompletion starts the next track; REPEAT_MODE_ALL would repeat the one track.
@@ -2478,16 +2578,6 @@ class AudioPlayerManager private constructor() {
             else -> Player.REPEAT_MODE_OFF
         }
     }
-}
-
-/**
- * Shuffles [list] in place with [first] moved to the front, so a shuffled run that starts on
- * [first] reaches every other track before the list ends.
- */
-internal fun <T> shuffleWithFirst(list: MutableList<T>, first: T) {
-    list.remove(first)
-    Collections.shuffle(list)
-    list.add(0, first)
 }
 
 /**

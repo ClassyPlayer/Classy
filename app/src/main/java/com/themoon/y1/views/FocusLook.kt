@@ -1,5 +1,6 @@
 package com.themoon.y1.views
 
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.TextView
@@ -38,7 +39,7 @@ class FocusLook private constructor(private val row: View) : View.OnFocusChangeL
         }
 
     private var normalBg: GradientDrawable? = null
-    private var focusedBg: GradientDrawable? = null
+    private var focusedBg: Drawable? = null
     private var pickedBg: GradientDrawable? = null
     private var normalBgColor = 0
 
@@ -101,7 +102,7 @@ class FocusLook private constructor(private val row: View) : View.OnFocusChangeL
 
     private fun pickedBg(): GradientDrawable = pickedBg ?: GradientDrawable().apply { setColor(PICKED_COLOR) }.also { pickedBg = it }
 
-    private fun focusedBg(): GradientDrawable = focusedBg ?: ListItemViewFactory.createFocusedButtonBackground().also { focusedBg = it }
+    private fun focusedBg(): Drawable = focusedBg ?: ListItemViewFactory.createFocusedButtonBackground().also { focusedBg = it }
 
     companion object {
         /** The background of a [picked] row. */

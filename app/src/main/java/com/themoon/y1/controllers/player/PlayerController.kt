@@ -225,7 +225,41 @@ class PlayerController(
         startProgressUpdates()
     }
 
+    /** The views that [fadeInAroundArt] fades in. */
+    private val fadingIn = ArrayList<View>()
+
+    /**
+     * Fades in all of the screen but the album art (the texts, the icons, the bottom row): the cover of Cover Flow
+     * came to the place of the album art, as on the iPod classic. Call it after this screen opened.
+     */
+    fun fadeInAroundArt() {
+        endFadeIn()
+        val root = layoutPlayerMode as? ViewGroup ?: return
+        val artColumn = frameAlbumArt?.parent as? View ?: return
+        val artRow = artColumn.parent as? ViewGroup ?: return
+        val content = artRow.parent
+        for (i in 0 until root.childCount) root.getChildAt(i).let { if (it !== content) fadeIn(it) }
+        for (i in 0 until artRow.childCount) artRow.getChildAt(i).let { if (it !== artColumn) fadeIn(it) }
+    }
+
+    private fun fadeIn(view: View) {
+        if (view.visibility != View.VISIBLE) return
+        fadingIn.add(view)
+        view.alpha = 0f
+        view.animate().alpha(1f).setDuration(ART_FADE_IN_MS).withLayer().start()
+    }
+
+    /** Ends [fadeInAroundArt] at once: all views show. */
+    private fun endFadeIn() {
+        for (view in fadingIn) {
+            view.animate().cancel()
+            view.alpha = 1f
+        }
+        fadingIn.clear()
+    }
+
     override fun onExit() {
+        endFadeIn()
         progressHandler.removeCallbacks(updateProgressTask)
         layoutPlayerMode.visibility = View.GONE
         resetBottomState()
@@ -870,6 +904,9 @@ class PlayerController(
 
     companion object {
         const val LYRICS_STATE = 4
+
+        /** Time (ms) of [fadeInAroundArt]: 2 to 3 frames of the iPod video. */
+        private const val ART_FADE_IN_MS = 100L
 
         /** The blue of the shuffle/repeat toggle row (its labels in activity_main.xml). */
         private const val SCRUB_GLYPH_COLOR = 0xFF6194D1.toInt()

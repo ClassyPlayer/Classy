@@ -133,6 +133,23 @@ class TrackLookupTest {
     }
 
     @Test
+    fun shuffleKeepsAQueueThatTheRestoreLoadedIncomplete() {
+        val apm = AudioPlayerManager.getInstance()
+        val full = (1..5).map { java.io.File("/storage/sdcard1/$it.mp3") }
+        val fullStamp = apm.queueStamp(full, full)
+        val part = full.take(3)
+        val partStamp = apm.queueStamp(part, part)
+        // Shuffle reorders the 3 files that the restore found: still not written over the 5 in the files
+        val shuffledStamp = apm.queueStamp(listOf(part[1], part[2], part[0]), part)
+        val incomplete = AudioPlayerManager.incompleteAfterReorder(partStamp, partStamp, shuffledStamp)
+        assertEquals(shuffledStamp, incomplete)
+        assertFalse(AudioPlayerManager.shouldWriteQueue(shuffledStamp, fullStamp, incomplete))
+        // A complete queue has no marker, and another queue keeps the marker it had
+        assertNull(AudioPlayerManager.incompleteAfterReorder(null, fullStamp, shuffledStamp))
+        assertEquals(partStamp, AudioPlayerManager.incompleteAfterReorder(partStamp, fullStamp, shuffledStamp))
+    }
+
+    @Test
     fun theCoverWindowFollowsTheQueueOrderAndWraps() {
         assertEquals(listOf(5, 6, 4, 7, 3), NeighbourCovers.window(5, 10, 2))
         // Next after the last track is the first one, Previous before the first is the last
