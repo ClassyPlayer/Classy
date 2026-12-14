@@ -1,29 +1,37 @@
 package com.themoon.y1.controllers.player
 
+import com.themoon.y1.controllers.player.PlayerController.Companion.LYRICS_STATE
+import com.themoon.y1.controllers.player.PlayerController.Companion.PROGRESS_STATE
+import com.themoon.y1.controllers.player.PlayerController.Companion.RATING_STATE
+import com.themoon.y1.controllers.player.PlayerController.Companion.SEEK_STATE
+import com.themoon.y1.controllers.player.PlayerController.Companion.SHUFFLE_STATE
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PlayerBottomStateTest {
 
+    private fun cycle(hasLyrics: Boolean): List<Int> {
+        val states = ArrayList<Int>()
+        var state = PROGRESS_STATE
+        do {
+            state = PlayerController.nextBottomState(state, hasLyrics)
+            states.add(state)
+        } while (state != PROGRESS_STATE && states.size < 10)
+        return states
+    }
+
     @Test
-    fun cycleWithoutLyricsWrapsAfterRating() {
-        assertEquals(1, PlayerController.nextBottomState(0, hasLyrics = false))
-        assertEquals(2, PlayerController.nextBottomState(1, hasLyrics = false))
-        assertEquals(3, PlayerController.nextBottomState(2, hasLyrics = false))
-        assertEquals(0, PlayerController.nextBottomState(3, hasLyrics = false))
+    fun cycleWithoutLyricsHasTheOrderOfTheIpod() {
+        assertEquals(listOf(SEEK_STATE, RATING_STATE, SHUFFLE_STATE, PROGRESS_STATE), cycle(hasLyrics = false))
     }
 
     @Test
     fun cycleWithLyricsShowsLyricsAfterProgress() {
-        assertEquals(PlayerController.LYRICS_STATE, PlayerController.nextBottomState(0, hasLyrics = true))
-        assertEquals(1, PlayerController.nextBottomState(PlayerController.LYRICS_STATE, hasLyrics = true))
-        assertEquals(2, PlayerController.nextBottomState(1, hasLyrics = true))
-        assertEquals(3, PlayerController.nextBottomState(2, hasLyrics = true))
-        assertEquals(0, PlayerController.nextBottomState(3, hasLyrics = true))
+        assertEquals(listOf(LYRICS_STATE, SEEK_STATE, RATING_STATE, SHUFFLE_STATE, PROGRESS_STATE), cycle(hasLyrics = true))
     }
 
     @Test
     fun lyricsStateMovesOnWhenLyricsAreGone() {
-        assertEquals(1, PlayerController.nextBottomState(PlayerController.LYRICS_STATE, hasLyrics = false))
+        assertEquals(SEEK_STATE, PlayerController.nextBottomState(LYRICS_STATE, hasLyrics = false))
     }
 }

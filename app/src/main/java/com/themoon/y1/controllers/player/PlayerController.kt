@@ -275,7 +275,7 @@ class PlayerController(
     /** Now Playing always opens in the default state (Progress); a pending seek is discarded. */
     private fun resetBottomState() {
         pendingSeekChanged = false
-        nowPlayingBottomState = 0
+        nowPlayingBottomState = PROGRESS_STATE
         lyricsOverlayController.hide()
         updateNowPlayingBottomBarState(animate = false)
     }
@@ -329,7 +329,7 @@ class PlayerController(
                 lyricsOverlayController.loadLyrics(file) { onLyricsLoaded() }
                 updateRatingDisplay()
                 pendingSeekChanged = false
-                nowPlayingBottomState = if (wasShowingLyrics) LYRICS_STATE else 0
+                nowPlayingBottomState = if (wasShowingLyrics) LYRICS_STATE else PROGRESS_STATE
                 // A new track: the row changes with the rest of the screen, with no push
                 updateNowPlayingBottomBarState(animate = false)
             }
@@ -408,7 +408,7 @@ class PlayerController(
         if (lyricsOverlayController.hasLyrics) {
             setLyricsShowing(true)
         } else {
-            nowPlayingBottomState = 0
+            nowPlayingBottomState = PROGRESS_STATE
             setLyricsShowing(false)
             updateNowPlayingBottomBarState()
         }
@@ -424,11 +424,11 @@ class PlayerController(
         val pos = am.getCurrentPosition()
         val dur = am.getDuration()
 
-        if (nowPlayingBottomState == 1 && !pendingSeekChanged) {
+        if (nowPlayingBottomState == SEEK_STATE && !pendingSeekChanged) {
             tvPlayerSeekCurrent?.text = formatTime(pos)
             tvPlayerSeekTotal?.text = rightTimeText(pos, dur)
             seekPlayerScrub?.progress = pos
-        } else if (nowPlayingBottomState == 0 || nowPlayingBottomState == LYRICS_STATE) {
+        } else if (nowPlayingBottomState == PROGRESS_STATE || nowPlayingBottomState == LYRICS_STATE) {
             tvPlayerTimeCurrent.text = formatTime(pos)
             tvPlayerTimeTotal.text = rightTimeText(pos, dur)
             if (dur > 0) {
@@ -475,16 +475,16 @@ class PlayerController(
         val state = if (volumeShowing) VOLUME_STATE else nowPlayingBottomState
         val row = when (state) {
             VOLUME_STATE -> rowPlayerVolume
-            1 -> rowPlayerSeek
-            2 -> rowPlayerShuffleRepeat
-            3 -> rowPlayerRatingScrub
+            SEEK_STATE -> rowPlayerSeek
+            SHUFFLE_STATE -> rowPlayerShuffleRepeat
+            RATING_STATE -> rowPlayerRatingScrub
             else -> rowPlayerProgress
         }
         row?.let { bottomRows.show(it, animate) }
 
         val am = AudioPlayerManager.getInstance()
         when (nowPlayingBottomState) {
-            1 -> {
+            SEEK_STATE -> {
                 val current = if (pendingSeekChanged) pendingSeekPosition else am.getCurrentPosition()
                 val duration = am.getDuration()
                 tvPlayerSeekCurrent?.text = formatTime(current)
@@ -492,8 +492,8 @@ class PlayerController(
                 seekPlayerScrub?.max = if (duration > 0) duration else 1000
                 seekPlayerScrub?.progress = current
             }
-            2 -> updateShuffleRepeatScrubLabels()
-            3 -> updateRatingScrubStars()
+            SHUFFLE_STATE -> updateShuffleRepeatScrubLabels()
+            RATING_STATE -> updateRatingScrubStars()
         }
         // A bottom state may have shown or hidden the lyrics overlay in the album art slot
         refreshVisualizerState()
@@ -501,7 +501,7 @@ class PlayerController(
 
     fun handleNowPlayingWheelInput(up: Boolean): Boolean {
         when (nowPlayingBottomState) {
-            1 -> {
+            SEEK_STATE -> {
                 val am = AudioPlayerManager.getInstance()
                 if (!pendingSeekChanged) pendingSeekPosition = am.getCurrentPosition()
                 val delta = if (up) 5000 else -5000
@@ -509,7 +509,7 @@ class PlayerController(
                 pendingSeekChanged = true
                 updateNowPlayingBottomBarState()
             }
-            2 -> {
+            SHUFFLE_STATE -> {
                 if (up) {
                     cycleRepeatMode()
                 } else {
@@ -517,7 +517,7 @@ class PlayerController(
                 }
                 updateShuffleRepeatScrubLabels()
             }
-            3 -> {
+            RATING_STATE -> {
                 val main = MainActivity.instance ?: return true
                 val playlist = main.currentPlaylist
                 val index = main.currentIndex
@@ -540,13 +540,13 @@ class PlayerController(
 
     fun cycleBottomState() {
         val am = AudioPlayerManager.getInstance()
-        if (nowPlayingBottomState == 1 && pendingSeekChanged) {
+        if (nowPlayingBottomState == SEEK_STATE && pendingSeekChanged) {
             am.seekRelative(pendingSeekPosition - am.getCurrentPosition())
             pendingSeekChanged = false
         }
         val previousState = nowPlayingBottomState
         nowPlayingBottomState = nextBottomState(nowPlayingBottomState, lyricsOverlayController.hasLyrics)
-        if (nowPlayingBottomState == 1) {
+        if (nowPlayingBottomState == SEEK_STATE) {
             pendingSeekPosition = am.getCurrentPosition()
             pendingSeekChanged = false
         }
@@ -899,11 +899,11 @@ class PlayerController(
     }
 
     override fun onBackPressed(): Boolean {
-        // Back from Lyrics, Scrub, Shuffle/Repeat or Rating returns to Progress; a pending seek is discarded
-        if (nowPlayingBottomState != 0) {
+        // Back from Lyrics, Scrub, Rating or Shuffle/Repeat returns to Progress; a pending seek is discarded
+        if (nowPlayingBottomState != PROGRESS_STATE) {
             if (nowPlayingBottomState == LYRICS_STATE) setLyricsShowing(false)
             pendingSeekChanged = false
-            nowPlayingBottomState = 0
+            nowPlayingBottomState = PROGRESS_STATE
             updateNowPlayingBottomBarState()
             return true
         }
@@ -917,6 +917,11 @@ class PlayerController(
     }
 
     companion object {
+        // The values of nowPlayingBottomState
+        const val PROGRESS_STATE = 0
+        const val SEEK_STATE = 1
+        const val SHUFFLE_STATE = 2
+        const val RATING_STATE = 3
         const val LYRICS_STATE = 4
 
         /** Time (ms) of [fadeInAroundArt]: 2 to 3 frames of the iPod video. */
@@ -928,12 +933,16 @@ class PlayerController(
         /** The volume row, for a moment over any bottom state ([showVolume]); never a value of nowPlayingBottomState. */
         const val VOLUME_STATE = -1
 
-        /** Centre press order: Progress -> Lyrics (only if the track has lyrics) -> Scrub -> Shuffle/Repeat -> Rating. */
+        /**
+         * Centre press order: Progress -> Lyrics (only if the track has lyrics) -> Scrub -> Rating -> Shuffle/Repeat.
+         * After Lyrics, the order of the iPod classic.
+         */
         fun nextBottomState(current: Int, hasLyrics: Boolean): Int = when (current) {
-            0 -> if (hasLyrics) LYRICS_STATE else 1
-            LYRICS_STATE -> 1
-            3 -> 0
-            else -> current + 1
+            PROGRESS_STATE -> if (hasLyrics) LYRICS_STATE else SEEK_STATE
+            LYRICS_STATE -> SEEK_STATE
+            SEEK_STATE -> RATING_STATE
+            RATING_STATE -> SHUFFLE_STATE
+            else -> PROGRESS_STATE
         }
     }
 }
