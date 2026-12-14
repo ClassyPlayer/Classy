@@ -93,6 +93,34 @@ object ClassyMetrics {
     const val TILT_WIDTH_RATIO = 1f
     const val TILT_ANGLE_DEG = 18f
 
+    // About pages, as on the iPod classic (photos of a 6G, x 1.5). The y values are from the top of the page, below
+    // the status bar. iPod: used and free text centres x 68 and 253, y 79; bar x 14..306, y 139..157; legend y 183;
+    // rows y 159.5, 177.5, 195.5; labels x 18; column 1 ends x 152, column 2 starts x 174; values of the last page
+    // x 191; dots y 223, 13.3 px apart; text 13 px
+    const val ABOUT_TEXT_SP = 19.5f
+    const val ABOUT_NAME_SP = 34f
+    const val ABOUT_HEADER_CENTRE_Y = 88
+    const val ABOUT_USED_CENTRE = 102
+    const val ABOUT_FREE_CENTRE = 378
+    const val ABOUT_SIDE_WIDTH = 150
+    const val ABOUT_LEFT = 21
+    const val ABOUT_BAR_TOP = 178
+    const val ABOUT_BAR_HEIGHT = 28
+    const val ABOUT_PART_MIN = 4
+    const val ABOUT_LEGEND_CENTRE_Y = 245
+    const val ABOUT_LEGEND_SQUARE = 15
+    const val ABOUT_LEGEND_GAP = 7
+    const val ABOUT_LABEL_LEFT = 27
+    const val ABOUT_COLUMN_1_RIGHT = 228
+    const val ABOUT_COLUMN_2_LEFT = 261
+    const val ABOUT_VALUE_LEFT = 286
+    const val ABOUT_ROW_CENTRE_Y = 209
+    const val ABOUT_ROW_PITCH = 27
+    const val ABOUT_GAP = 10
+    const val ABOUT_DOT_CENTRE_Y = 305
+    const val ABOUT_DOT_PITCH = 20
+    const val ABOUT_DOT_SIZE = 8
+
     /**
      * Top of the status item box. The items are centred above the 1 px line (LinearLayout gravity
      * CENTER_VERTICAL with a bottom margin of the line), which gives this value.
