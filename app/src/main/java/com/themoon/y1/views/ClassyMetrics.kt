@@ -38,8 +38,12 @@ object ClassyMetrics {
     // Lists: 25 px rows, cap height 11, text at x = 7 base.
     const val ROW_HEIGHT = 38
     const val LIST_TEXT_SP = 23f
+    // The value at the right of a setting row: bold, cap height 9 to 10 (14 px here), in the value colour.
+    const val VALUE_TEXT_SP = 19f
     const val ROW_PADDING_LEFT = 10
     const val ROW_PADDING_RIGHT = 12
+    /** Space between the title of a row and the text at its right end ([ListItemViewFactory.createTextPairRow]). */
+    const val ROW_TEXT_GAP = 8
     const val CHEVRON_WIDTH = 10
     const val CHEVRON_HEIGHT = 16
     const val CHEVRON_STROKE = 3
@@ -167,6 +171,20 @@ object ClassyMetrics {
         val z = tilt.scaleX * u * sin(a)
         val k = tilt.cameraDistancePx / (tilt.cameraDistancePx + z)
         return Pair((x * k).toFloat(), k.toFloat())
+    }
+}
+
+/**
+ * The metrics of a list row with one line of text, in dp and sp: the height, the size of the title and of the text at
+ * the right end, and the side padding. [LIST] is the row of the lists; a list in a smaller place has its own (the
+ * track panel of Cover Flow).
+ */
+class RowMetrics(val height: Int, val textSp: Float, val valueSp: Float, val paddingLeft: Int, val paddingRight: Int) {
+    companion object {
+        val LIST = RowMetrics(
+            ClassyMetrics.ROW_HEIGHT, ClassyMetrics.LIST_TEXT_SP, ClassyMetrics.VALUE_TEXT_SP,
+            ClassyMetrics.ROW_PADDING_LEFT, ClassyMetrics.ROW_PADDING_RIGHT
+        )
     }
 }
 

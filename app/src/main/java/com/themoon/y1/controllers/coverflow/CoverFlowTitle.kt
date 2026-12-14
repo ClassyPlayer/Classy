@@ -8,4 +8,8 @@ object CoverFlowTitle {
      * slash has almost no side bearing. Android 4.4 does not apply the font's kerning.
      */
     fun format(name: String, position: Int, total: Int): String = "$name ($position / $total)"
+
+    /** The title with the count ([format]), or only [name] when Cover Flow → Album Count is Off ([count] false), as on the iPod. */
+    fun format(name: String, position: Int, total: Int, count: Boolean): String =
+        if (count) format(name, position, total) else name
 }

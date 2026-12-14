@@ -163,24 +163,10 @@ class ListScreen(
         }
         if (letterMode.isIdle(timeMs)) endLetters() // the end timer did not run yet
         if (s.letters && letterStep(s, delta, timeMs)) return true
-        val moved = if (s.isLong) list?.let { stepLong(s, it, delta) } else RowFocus.step(rows, delta)
+        val moved = if (s.isLong) list?.let { lv -> RowFocus.step(lv, delta, last = longIndex)?.also { longIndex = it } }
+        else RowFocus.step(rows, delta)
         if (moved != null) clickFeedback()
         return true
-    }
-
-    /**
-     * [RowFocus.step] in the ListView. A fast wheel can come before the row of the last step has its view (and the
-     * focus): then the step starts from that row ([longIndex]), not from the first row.
-     */
-    private fun stepLong(s: ListSpec, lv: ListView, delta: Int): Int? {
-        val current = selectedIndex(s).takeIf { it >= 0 } ?: longIndex
-        val adapter = lv.adapter
-        val i = RowFocus.next(lv.count, current, delta, RowFocus.isLoopOn(lv.context)) { adapter?.isEnabled(it) != false }
-            ?: return null
-        ListGlide.beforeStep(lv, current, i)
-        RowFocus.showRow(lv, i)
-        longIndex = i
-        return i
     }
 
     /** A key of the screen ([com.themoon.y1.controllers.ScreenController.dispatchKeyEvent]). True = used (letter mode). */
@@ -316,9 +302,7 @@ class ListScreen(
     /** The index of the focused row, or -1. */
     private fun selectedIndex(s: ListSpec): Int {
         if (!s.isLong) return focusedIndex()
-        val lv = list ?: return -1
-        val focus = lv.findFocus() ?: return -1
-        return if (focus === lv) -1 else lv.getPositionForView(focus)
+        return list?.let { RowFocus.focusedPosition(it) } ?: -1
     }
 
     private fun build(spec: ListSpec) {

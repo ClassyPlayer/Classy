@@ -50,8 +50,8 @@ class PrefsTest {
             "wheel_mode", "list_glide", "albums_by_year",
             // Settings → Library
             "playlist_no_duplicates",
-            // Settings → Menus → Cover Flow (singles and EPs)
-            "coverflow_show_singles", "coverflow_show_eps", "coverflow_untagged_single_step",
+            // Settings → Menus → Cover Flow (singles and EPs, the count in the title)
+            "coverflow_show_singles", "coverflow_show_eps", "coverflow_untagged_single_step", "coverflow_title_count",
             // Settings → Playback → Previous Restarts Song
             "previous_restarts_song",
             // Settings → Library → Audiobook Series Cover Flow

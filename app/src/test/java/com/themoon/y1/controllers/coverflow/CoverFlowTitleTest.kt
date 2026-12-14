@@ -9,4 +9,10 @@ class CoverFlowTitleTest {
         assertEquals("Cover Flow (1 / 769)", CoverFlowTitle.format("Cover Flow", 1, 769))
         assertEquals("封面流 (12 / 30)", CoverFlowTitle.format("封面流", 12, 30))
     }
+
+    @Test
+    fun format_hasOnlyTheNameWhenTheCountIsOff() {
+        assertEquals("Cover Flow", CoverFlowTitle.format("Cover Flow", 1, 769, count = false))
+        assertEquals("Cover Flow (1 / 769)", CoverFlowTitle.format("Cover Flow", 1, 769, count = true))
+    }
 }

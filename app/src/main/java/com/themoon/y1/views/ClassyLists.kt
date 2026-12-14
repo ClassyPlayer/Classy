@@ -21,29 +21,44 @@ object ClassyLists {
     /**
      * The metrics of a list row, for all row builders ([ListItemViewFactory], [com.themoon.y1.lists.ArtRow]): the
      * height [heightDp], the side padding, and the [title] in the bold list text. In a one-line row the capitals of
-     * the [title] and of the [value] on the right are on the centre line of the row. A taller row (cover art, two
+     * the [title] and of the [value] on the right (bold too, but smaller: [ClassyMetrics.VALUE_TEXT_SP]) are on the
+     * centre line of the row. A taller row (cover art, two
      * lines of text) keeps its text block centred by the row gravity.
      */
     fun styleRow(row: LinearLayout, title: TextView, value: TextView? = null, heightDp: Int = ClassyMetrics.ROW_HEIGHT) {
+        if (heightDp == ClassyMetrics.ROW_HEIGHT) styleRow(row, title, value, RowMetrics.LIST)
+        else frame(row, title, heightDp, RowMetrics.LIST)
+    }
+
+    /**
+     * A row with one line of text and the [metrics] of its list (the row of the lists: [RowMetrics.LIST]): the capitals
+     * of the [title] and of the [value] on the right are on the centre line of the row.
+     */
+    fun styleRow(row: LinearLayout, title: TextView, value: TextView?, metrics: RowMetrics) {
+        val height = frame(row, title, metrics.height, metrics).toFloat()
+        centreInRow(title, height)
+        if (value != null) {
+            value.setTextSize(TypedValue.COMPLEX_UNIT_PX, metrics.valueSp * row.resources.displayMetrics.density)
+            value.typeface = ThemeManager.getCustomFontBold()
+            centreInRow(value, height)
+        }
+    }
+
+    /** The height and the side padding of [row] and the text style of its [title]. Gives the height in px. */
+    private fun frame(row: LinearLayout, title: TextView, heightDp: Int, metrics: RowMetrics): Int {
         val d = row.resources.displayMetrics.density
         val height = px(heightDp, d)
-        val textSize = ClassyMetrics.LIST_TEXT_SP * d
         row.gravity = Gravity.CENTER_VERTICAL
-        row.setPadding(px(ClassyMetrics.ROW_PADDING_LEFT, d), 0, px(ClassyMetrics.ROW_PADDING_RIGHT, d), 0)
+        row.setPadding(px(metrics.paddingLeft, d), 0, px(metrics.paddingRight, d), 0)
         row.minimumHeight = height
         row.layoutParams?.let {
             it.height = height
             row.layoutParams = it
         }
-        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, metrics.textSp * d)
         title.typeface = ThemeManager.getCustomFontBold()
         title.includeFontPadding = false
-        if (heightDp != ClassyMetrics.ROW_HEIGHT) return
-        centreInRow(title, height.toFloat())
-        if (value != null) {
-            value.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-            centreInRow(value, height.toFloat())
-        }
+        return height
     }
 
     /** [tv] as tall as the row, with its capitals on the centre line of the row (gravity TOP and a top padding). */

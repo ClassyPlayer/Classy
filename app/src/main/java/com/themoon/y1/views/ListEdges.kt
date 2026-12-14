@@ -77,7 +77,8 @@ object ListEdges {
         val replacement = EdgeFadeScrollView(old.context).apply {
             id = old.id
             isFocusable = old.isFocusable
-            isVerticalScrollBarEnabled = old.isVerticalScrollBarEnabled
+            // A list with no scroll bar keeps none
+            showsScrollThumb = old.isVerticalScrollBarEnabled
             isFillViewport = old.isFillViewport
             visibility = old.visibility
         }
@@ -271,6 +272,15 @@ open class EdgeFadeScrollView @JvmOverloads constructor(
     }
 
     private val painter = EdgeFadePainter()
+    private val thumb = ScrollThumbPainter()
+
+    /** The list shows its [ScrollThumb] when it is longer than the screen. */
+    var showsScrollThumb = true
+
+    init {
+        // The thumb is in place of the Android scroll bar
+        isVerticalScrollBarEnabled = false
+    }
 
     /** Settings → Click Wheel → List Glide ([ListGlide]). */
     internal val glide = RowGlide(this)
@@ -291,6 +301,9 @@ open class EdgeFadeScrollView @JvmOverloads constructor(
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
         painter.draw(canvas, this, moreAbove(), moreBelow())
+        if (showsScrollThumb) {
+            thumb.draw(canvas, this, computeVerticalScrollRange(), computeVerticalScrollExtent(), computeVerticalScrollOffset())
+        }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -342,6 +355,12 @@ open class EdgeFadeListView(context: Context) : ListView(context) {
     }
 
     private val painter = EdgeFadePainter()
+    private val thumb = ScrollThumbPainter()
+
+    init {
+        // The thumb ([ScrollThumb]) is in place of the Android scroll bar
+        isVerticalScrollBarEnabled = false
+    }
 
     /** Settings → Click Wheel → List Glide ([ListGlide]). */
     internal val glide = RowGlide(this)
@@ -365,6 +384,7 @@ open class EdgeFadeListView(context: Context) : ListView(context) {
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
         painter.draw(canvas, this, moreAbove(), moreBelow())
+        thumb.draw(canvas, this, computeVerticalScrollRange(), computeVerticalScrollExtent(), computeVerticalScrollOffset())
     }
 
     /** True while [onLayout] runs: before API 18, Android cannot tell that a layout pass runs ([ListEdges.revealRow]). */
