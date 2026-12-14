@@ -127,6 +127,11 @@ class PlayerController(
     private val rowPlayerRatingScrub: LinearLayout? = rootView.findViewById(R.id.row_player_rating_scrub)
     private val tvScrubStars = arrayOfNulls<TextView>(5)
 
+    /** The rows that show at the bottom, one at a time; a change of the row is a push to the left. */
+    private val bottomRows = BottomRowPush(
+        listOfNotNull(rowPlayerProgress, rowPlayerVolume, rowPlayerSeek, rowPlayerShuffleRepeat, rowPlayerRatingScrub)
+    )
+
     val lyricsOverlayController: LyricsOverlayController by lazy {
         LyricsOverlayController(
             activity,
@@ -210,6 +215,7 @@ class PlayerController(
         tvScrubStars[2] = rootView.findViewById(R.id.tv_scrub_star_3)
         tvScrubStars[3] = rootView.findViewById(R.id.tv_scrub_star_4)
         tvScrubStars[4] = rootView.findViewById(R.id.tv_scrub_star_5)
+        rowPlayerProgress?.let { bottomRows.show(it, animate = false) }
 
         // Smooth tilted edges: the reflection is cut and faded in its bitmap, not by a software layer
         (ivAlbumReflection as? com.themoon.y1.views.SmoothEdgeImageView)?.useAsReflection()
@@ -271,7 +277,7 @@ class PlayerController(
         pendingSeekChanged = false
         nowPlayingBottomState = 0
         lyricsOverlayController.hide()
-        updateNowPlayingBottomBarState()
+        updateNowPlayingBottomBarState(animate = false)
     }
 
     override fun onRefreshUI() {
@@ -324,7 +330,8 @@ class PlayerController(
                 updateRatingDisplay()
                 pendingSeekChanged = false
                 nowPlayingBottomState = if (wasShowingLyrics) LYRICS_STATE else 0
-                updateNowPlayingBottomBarState()
+                // A new track: the row changes with the rest of the screen, with no push
+                updateNowPlayingBottomBarState(animate = false)
             }
 
             val totalCount = playlist.size
@@ -460,13 +467,20 @@ class PlayerController(
 
     private var volumeShowing = false
 
-    fun updateNowPlayingBottomBarState() {
+    /**
+     * Shows the row of the bottom state and sets its values. [animate]: a change of the row is a push to the left,
+     * as on the iPod classic ([BottomRowPush]); false when the screen opens or the track changes.
+     */
+    fun updateNowPlayingBottomBarState(animate: Boolean = true) {
         val state = if (volumeShowing) VOLUME_STATE else nowPlayingBottomState
-        rowPlayerVolume?.visibility = if (state == VOLUME_STATE) View.VISIBLE else View.GONE
-        rowPlayerProgress?.visibility = if (state == 0 || state == LYRICS_STATE) View.VISIBLE else View.GONE
-        rowPlayerSeek?.visibility = if (state == 1) View.VISIBLE else View.GONE
-        rowPlayerShuffleRepeat?.visibility = if (state == 2) View.VISIBLE else View.GONE
-        rowPlayerRatingScrub?.visibility = if (state == 3) View.VISIBLE else View.GONE
+        val row = when (state) {
+            VOLUME_STATE -> rowPlayerVolume
+            1 -> rowPlayerSeek
+            2 -> rowPlayerShuffleRepeat
+            3 -> rowPlayerRatingScrub
+            else -> rowPlayerProgress
+        }
+        row?.let { bottomRows.show(it, animate) }
 
         val am = AudioPlayerManager.getInstance()
         when (nowPlayingBottomState) {
