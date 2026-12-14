@@ -874,6 +874,7 @@ class SettingsController(
                 "- fliwheel (GPL 3.0)\n" +
                 "- sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT)\n" +
                 "- Moonshine speech model, English (MIT; a separate download)\n" +
+                "- ZIPA speech model by Zhu et al. (CC BY 4.0; a separate download)\n" +
                 "- OkHttp (Apache License 2.0)\n" +
                 "- Conscrypt (Apache License 2.0)\n" +
                 "- ZXing (Apache License 2.0)\n" +

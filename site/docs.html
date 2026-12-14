@@ -259,15 +259,15 @@ footer p { margin: 6px 0; max-width: 62em; }
   <p class="path">Setting: <em>Main menu → Settings → Voice → Voice Search</em>. It is Off by default: then a hold of Play/Pause stops the music.</p>
 
   <h3 class="part" id="voice-setup">Set it up</h3>
-  <p>Voice Search needs a speech model (English, 44 MB). The model is not in the firmware and not in the app: the player downloads it one time, with Wi-Fi.</p>
+  <p>Voice Search needs a speech model. <em>English</em> (44 MB) is for English names. <em>Any Language (Beta)</em> (70 MB) hears the sounds of any language and compares them with your library. The models are not in the firmware and not in the app: the player downloads the one that you select, one time, with Wi-Fi.</p>
   <ol>
     <li>On the player, go to <em>Main menu → Settings → Voice → Voice Search</em> and push Center.</li>
-    <li>Select <em>Download</em>. The player shows the progress. You can push Back and use the player: the download continues, also with the screen off.</li>
+    <li>Select the model. The download starts, and the player shows the progress. You can push Back and use the player: the download continues, also with the screen off.</li>
     <li>When the download ends, Voice Search goes On. Wait approximately 10 s while the model loads. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
   </ol>
   <ul class="points">
-    <li><em>Speech Model</em>, in the same menu, shows the progress of the download. Push Center on it to download the model, to cancel the download or to remove the model.</li>
-    <li>While Voice Search is On, the model stays in the memory (approximately 70 MB). Off makes this memory free.</li>
+    <li><em>Speech Model</em>, in the same menu, shows the progress of the download. Push Center on it to download the model, to cancel the download or to remove the model. One model is on the player at a time: to change it, remove it and download the other one.</li>
+    <li>While Voice Search is On, the model stays in the memory (English: approximately 70 MB, Any Language: approximately 120 MB). Off makes this memory free.</li>
     <li>After a start of the player, the model loads again in the background. During this time, a hold shows <em>Voice Search is getting ready...</em></li>
   </ul>
 
@@ -279,6 +279,7 @@ footer p { margin: 6px 0; max-width: 62em; }
     <li>On the player, set <em>Main menu → Settings → Voice → Voice Search</em> to On.</li>
   </ol>
   <ul class="points">
+    <li>For <em>Any Language (Beta)</em>, copy these two files in place of the three: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/model.int8.onnx"><code>model.int8.onnx</code></a> and <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/tokens.txt"><code>tokens.txt</code></a>.</li>
     <li>Classy copies the model into its own data. After the first <em>Listening...</em>, you can delete the <code>Voice</code> folder.</li>
   </ul>
 
@@ -329,8 +330,9 @@ footer p { margin: 6px 0; max-width: 62em; }
 
   <h3 class="part" id="voice-limits">Limits</h3>
   <ul class="points">
-    <li>The model is for English. Names in other languages frequently do not match.</li>
-    <li>A name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
+    <li>The <em>English</em> model is for English. Names in other languages frequently do not match. <em>Any Language (Beta)</em> is for these names.</li>
+    <li>With <em>Any Language (Beta)</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) cannot. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
+    <li>With the <em>English</em> model, a name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
     <li>Voice Search finds songs and artists. It does not find albums, playlists, audiobooks or podcasts.</li>
     <li>During a USB drive connection to a computer, nothing plays.</li>
     <li>Voice Search was tested on a Y2. It is not tested on a Y1.</li>
@@ -339,8 +341,8 @@ footer p { margin: 6px 0; max-width: 62em; }
   <div class="card dev">
     <h3 class="part" id="voice-dev">For developers</h3>
     <ul>
-      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceModel</code> (the files of the model and their checksums) and <code>VoiceModelDownload</code>.</li>
-      <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx with the Moonshine tiny English model. It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
+      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceModel</code> (the models, their files and checksums) and <code>VoiceModelDownload</code>.</li>
+      <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx. The models are Moonshine tiny (English) and ZIPA small (any language, writes IPA). It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
       <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off).</li>
       <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>
       <li><strong>Tests:</strong> <code>app/src/test/java/com/themoon/y1/voice/</code>.</li>
