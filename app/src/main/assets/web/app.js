@@ -109,6 +109,8 @@ async function openFolder(path) {
     return;
   }
   if (token !== listToken) return;
+  // Chosen files belong to the folder they were chosen in: they must not go into another one.
+  if (path !== currentDir) clearPicker();
   currentDir = path;
   render(entries);
 }
@@ -301,8 +303,8 @@ function sendFile(file, dir, onProgress) {
   });
 }
 
-// jobs: [{ file, sub }], sub is the folder under base ('' for base itself). base is the folder
-// that was open when the user chose or dropped the files: opening another one later changes nothing.
+// jobs: [{ file, sub }], sub is the folder under base ('' for base itself). base is the folder that
+// was open when the upload started or the files were dropped: opening another one later changes nothing.
 async function uploadAll(jobs, base) {
   if (!jobs.length) return;
   if (uploading) {
@@ -335,6 +337,11 @@ async function uploadAll(jobs, base) {
   if (currentDir === base) reload();
 }
 
+function clearPicker() {
+  $('filePicker').value = '';
+  $('pickLabel').textContent = 'Choose files';
+}
+
 $('filePicker').addEventListener('change', () => {
   const count = $('filePicker').files.length;
   $('pickLabel').textContent = count === 0 ? 'Choose files' : count === 1 ? $('filePicker').files[0].name : count + ' files';
@@ -342,12 +349,10 @@ $('filePicker').addEventListener('change', () => {
 
 $('uploadForm').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const picker = $('filePicker');
-  const files = Array.from(picker.files || []);
+  const files = Array.from($('filePicker').files || []);
   if (!files.length || !currentDir) return;
+  clearPicker();   // now, not after the upload: the user may choose the next files while it runs
   await uploadAll(files.map((file) => ({ file, sub: '' })), currentDir);
-  picker.value = '';
-  $('pickLabel').textContent = 'Choose files';
 });
 
 // ---- Drag and drop (files and whole folders) ----
