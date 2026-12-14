@@ -97,6 +97,7 @@ class AudioPlayerManager private constructor() {
         }, "y1-cover-prefetch")
     }
     private val coverPrefetchHandler = Handler(Looper.getMainLooper())
+    private val shuffleApplyHandler = Handler(Looper.getMainLooper())
 
     /**
      * The delayed skip after a track that cannot play. A new track (Next, Previous, a jump, a list row) cancels it: the
@@ -282,8 +283,16 @@ class AudioPlayerManager private constructor() {
      * song becomes the first entry and the others follow in random order (Songs), or album by album (Albums,
      * [QueueShuffle.shuffledByAlbum]); a change from Songs to Albums comes here too. Off: the order the queue was
      * opened in, at the playing song. The song plays on (or stays paused). An audiobook never shuffles.
+     *
+     * The new order comes [SHUFFLE_APPLY_DELAY_MS] after the last change: a run of changes (the wheel in the Shuffle
+     * selector of Now Playing) then reorders and saves a long queue one time, not at each step.
      */
     fun setShuffleMode(isShuffle: Boolean) {
+        shuffleApplyHandler.removeCallbacksAndMessages(null)
+        shuffleApplyHandler.postDelayed({ applyShuffleMode(isShuffle) }, SHUFFLE_APPLY_DELAY_MS)
+    }
+
+    private fun applyShuffleMode(isShuffle: Boolean) {
         val main = MainActivity.instance ?: return
         val queue = main.currentPlaylist
         val playing = queue.getOrNull(main.currentIndex) ?: return
@@ -2498,6 +2507,9 @@ class AudioPlayerManager private constructor() {
 
         /** After a USB storage share: the longest wait for the card before the play queue loads again. */
         private const val CARD_WAIT_MS = 60_000L
+
+        /** The time with no Shuffle change after which the queue gets its new order. */
+        private const val SHUFFLE_APPLY_DELAY_MS = 300L
 
         /** The most media data that the main player loads before it stops loading: 2 MB. */
         internal const val BUFFER_TARGET_BYTES = 32 * C.DEFAULT_BUFFER_SEGMENT_SIZE
