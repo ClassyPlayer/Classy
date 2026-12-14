@@ -27,18 +27,19 @@ class ChargeMonitorFormatTest {
 
     @Test
     fun theLinesShowTheNumbersAndTheSenseDifference() {
-        val lines = ChargeMonitorView.format(ChargeMonitorView.Values("Charging", 4948, 4350, 4030, 425, 431, 73, 300), same).lines()
+        val lines = ChargeMonitorView.format(ChargeMonitorView.Values("Charging", 4948, 4350, 4030, 425, 431, 73, 300, 68), same).lines()
         assertTrue(lines[4].endsWith("320 mV"))
         assertTrue(lines[5].endsWith("42.5 C"))
         assertTrue(lines[6].endsWith("43.1 C"))
-        assertTrue(lines[8].endsWith("300 mA"))
+        assertTrue(lines[8].endsWith("68 %"))
+        assertTrue(lines[9].endsWith("300 mA"))
     }
 
     @Test
     fun anUnreadableValueIsAQuestionMark() {
         val lines = ChargeMonitorView.format(ChargeMonitorView.Values(null, null, null, null, null, null, null, -1), same).lines()
         assertTrue(lines[4].endsWith("?"))
-        assertTrue(lines[8].endsWith("none"))
+        assertTrue(lines[9].endsWith("none"))
     }
 }
 

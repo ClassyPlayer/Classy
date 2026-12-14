@@ -62,12 +62,13 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
     /** The numbers of the charger; null = not readable. Temp in 0.1 C. */
     class Values(
         val status: String?, val charger: Int?, val sense: Int?, val battery: Int?, val cpu: Int?, val pmic: Int?,
-        val level: Int?, val limit: Int?
+        val level: Int?, val limit: Int?, val shown: Int? = null
     )
 
     private fun read(): Values = Values(
         try { File("$DIR/status").readText().trim() } catch (_: Exception) { null },
-        int("ChargerVoltage"), int("ISenseVoltage"), int("batt_vol"), ChargeAuto.zone("mtktscpu"), ChargeAuto.zone("mtktspmic"), int("capacity"), ChargeSpeed.applied
+        int("ChargerVoltage"), int("ISenseVoltage"), int("batt_vol"), ChargeAuto.zone("mtktscpu"), ChargeAuto.zone("mtktspmic"), int("capacity"), ChargeSpeed.applied,
+        BatteryGuard.percent().takeIf { it >= 0 }
     )
 
     private fun int(name: String): Int? = try {
@@ -95,6 +96,8 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
                 line("CPU", temp(v.cpu)),
                 line("PMIC", temp(v.pmic)),
                 line("Level", v.level?.let { "$it %" } ?: "?"),
+                // The status bar's level (a voltage model while discharging), which can differ from the gauge's
+                line("Shown", v.shown?.let { "$it %" } ?: "?"),
                 line("Limit", when (v.limit) {
                     null -> localize("not set by the app")
                     -1 -> localize("none")
