@@ -929,5 +929,20 @@
   "A name cannot have these characters: / \\ : * ? \" < > |": "名前に次の文字は使用できません: / \\ : * ? \" < > |",
   "A playlist with this name already exists.": "同じ名前のプレイリストが既にあります。",
   "Playlist renamed.": "プレイリスト名を変更しました。",
-  "Failed to rename playlist.": "プレイリスト名の変更に失敗しました。"
+  "Failed to rename playlist.": "プレイリスト名の変更に失敗しました。",
+  "Charge Speed": "充電速度",
+  "Fast": "高速",
+  "Gentle (500 mA)": "おだやか (500 mA)",
+  "Slow (300 mA)": "低速 (300 mA)",
+  "Charge Monitor": "充電モニター",
+  "Status": "状態",
+  "Charger": "充電器",
+  "Sense": "センス",
+  "Sense-Bat": "センス-電池",
+  "Temp": "温度",
+  "Level": "残量",
+  "Limit": "制限",
+  "not set by the app": "アプリは未設定",
+  "none": "なし",
+  "Auto (by temperature)": "自動（温度による）"
 }

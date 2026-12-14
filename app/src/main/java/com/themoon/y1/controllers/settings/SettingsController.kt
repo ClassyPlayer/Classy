@@ -9,10 +9,13 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.os.Build
 import android.widget.TextView
 import com.themoon.y1.ClockSettings
+import com.themoon.y1.DeviceModel
 import com.themoon.y1.Prefs
 import com.themoon.y1.battery.BatteryUsageView
+import com.themoon.y1.battery.ChargeSpeed
 import com.themoon.y1.MainActivity
 import com.themoon.y1.controllers.player.LyricsScript
 import com.themoon.y1.R
@@ -299,7 +302,12 @@ class SettingsController(
         // on the top level, as Settings → Battery of iOS and macOS (macOS: after the connections)
         SettingsGroup("Battery", listOf(
             action("Battery") { openPage(BATTERY_USAGE) },
-        ), direct = true),
+            // Y2 only (the Y1 is not tested): the wall charger's 1100 mA heats the player; the y2_chargelimit module limits it
+            cycle("Charge Speed", Prefs.CHARGE_SPEED, ChargeSpeed.LABELS, visible = { ChargeSpeed.available() },
+                onChange = { ChargeSpeed.apply(activity) }),
+            action("Charge Monitor", visible = { DeviceModel.isY2(Build.MODEL) }) { openPage("ChargeMonitor") },
+        // Other players keep the one row on the top level; the Y2 opens the group
+        ), direct = !DeviceModel.isY2(Build.MODEL)),
         SettingsGroup("Library", listOf(
             action("Jellyfin Sync", { JellyfinSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenJellyfin() },
             action("WebDAV Sync", { WebDavSyncProvider.getInstance(activity).getStatusSummary() }, opens = true) { onOpenWebDav() },
@@ -400,6 +408,8 @@ class SettingsController(
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
+                "ChargeMonitor" -> return ListSpec(localize("Charge Monitor"),
+                    listOf(RowSpec("monitor", RowLook.CUSTOM, view = com.themoon.y1.battery.ChargeMonitorView(activity, localize))))
             }
         }
         return topLevelSpec()
@@ -1032,6 +1042,7 @@ class SettingsController(
         PowerBacklightManager.getInstance(activity).backlightTimerIndex = 3
         resetBacklightTimer()
         applyAlbumGrouping()
+        ChargeSpeed.apply(activity)
 
         // The player keeps its own repeat mode: set it back to Off too.
         AudioPlayerManager.getInstance().setRepeatMode(0)

@@ -929,5 +929,20 @@
   "A name cannot have these characters: / \\ : * ? \" < > |": "A name cannot have these characters: / \\ : * ? \" < > |",
   "A playlist with this name already exists.": "A playlist with this name already exists.",
   "Playlist renamed.": "Playlist renamed.",
-  "Failed to rename playlist.": "Failed to rename playlist."
+  "Failed to rename playlist.": "Failed to rename playlist.",
+  "Charge Speed": "Charge Speed",
+  "Fast": "Fast",
+  "Gentle (500 mA)": "Gentle (500 mA)",
+  "Slow (300 mA)": "Slow (300 mA)",
+  "Charge Monitor": "Charge Monitor",
+  "Status": "Status",
+  "Charger": "Charger",
+  "Sense": "Sense",
+  "Sense-Bat": "Sense-Bat",
+  "Temp": "Temp",
+  "Level": "Level",
+  "Limit": "Limit",
+  "not set by the app": "not set by the app",
+  "none": "none",
+  "Auto (by temperature)": "Auto (by temperature)"
 }

@@ -929,5 +929,20 @@
   "A name cannot have these characters: / \\ : * ? \" < > |": "Название не может содержать символы: / \\ : * ? \" < > |",
   "A playlist with this name already exists.": "Плейлист с таким названием уже существует.",
   "Playlist renamed.": "Плейлист переименован.",
-  "Failed to rename playlist.": "Не удалось переименовать плейлист."
+  "Failed to rename playlist.": "Не удалось переименовать плейлист.",
+  "Charge Speed": "Скорость зарядки",
+  "Fast": "Быстрая",
+  "Gentle (500 mA)": "Мягкая (500 mA)",
+  "Slow (300 mA)": "Медленная (300 mA)",
+  "Charge Monitor": "Монитор зарядки",
+  "Status": "Статус",
+  "Charger": "Зарядка",
+  "Sense": "Датчик",
+  "Sense-Bat": "Датчик-Бат",
+  "Temp": "Темп.",
+  "Level": "Уровень",
+  "Limit": "Лимит",
+  "not set by the app": "не задан приложением",
+  "none": "нет",
+  "Auto (by temperature)": "Авто (по температуре)"
 }

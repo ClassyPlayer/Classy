@@ -1,0 +1,102 @@
+package com.themoon.y1.battery
+
+import android.content.Context
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.widget.TextView
+import com.themoon.y1.ThemeManager
+import java.io.File
+import java.util.Locale
+
+/**
+ * Settings → Battery → Charge Monitor (Y2): the charger's numbers from /sys/class/power_supply/battery, once a second
+ * while it shows (read on a thread). Sense-Bat is the voltage over the charger's sense resistor: it falls with the
+ * current, so it shows what Charge Speed does (about 300 mV at 1100 mA from the wall, about 50 mV at 300 mA).
+ */
+class ChargeMonitorView(context: Context, private val localize: (String) -> String) : TextView(context) {
+    private val tick = object : Runnable {
+        override fun run() {
+            Thread {
+                val s = format(read(), localize)
+                post { text = s }
+            }.start()
+            postDelayed(this, 1000)
+        }
+    }
+
+    init {
+        textSize = 15f
+        typeface = ThemeManager.getCustomFont() ?: Typeface.MONOSPACE
+        setTextColor(ThemeManager.getTextColorPrimary())
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(12, 8, 12, 8)
+    }
+
+    /** One loop, and only while the view shows (Settings can stay attached but hidden, under Now Playing). */
+    private fun sync() {
+        removeCallbacks(tick)
+        if (windowToken != null && isShown) post(tick)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        sync()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(tick)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        sync()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        sync()
+    }
+
+    /** The numbers of the charger; null = not readable. Temp in 0.1 C. */
+    class Values(
+        val status: String?, val charger: Int?, val sense: Int?, val battery: Int?, val temp: Int?, val level: Int?,
+        val limit: Int?
+    )
+
+    private fun read(): Values = Values(
+        try { File("$DIR/status").readText().trim() } catch (_: Exception) { null },
+        int("ChargerVoltage"), int("ISenseVoltage"), int("batt_vol"), int("batt_temp"), int("capacity"), ChargeSpeed.applied
+    )
+
+    private fun int(name: String): Int? = try {
+        File("$DIR/$name").readText().trim().toIntOrNull()
+    } catch (_: Exception) {
+        null
+    }
+
+    companion object {
+        private const val DIR = "/sys/class/power_supply/battery"
+
+        /** The lines of the page; [localize] gives the label words (the numbers and units stay). */
+        fun format(v: Values, localize: (String) -> String): String {
+            fun line(key: String, value: String) = localize(key).padEnd(10) + value
+            val diff = if (v.sense != null && v.battery != null) "${v.sense - v.battery} mV" else "?"
+            return listOf(
+                line("Status", v.status ?: "?"),
+                line("Charger", v.charger?.let { "$it mV" } ?: "?"),
+                line("Sense", v.sense?.let { "$it mV" } ?: "?"),
+                line("Battery", v.battery?.let { "$it mV" } ?: "?"),
+                line("Sense-Bat", diff),
+                line("Temp", v.temp?.let { String.format(Locale.US, "%.1f C", it / 10.0) } ?: "?"),
+                line("Level", v.level?.let { "$it %" } ?: "?"),
+                line("Limit", when (v.limit) {
+                    null -> localize("not set by the app")
+                    -1 -> localize("none")
+                    else -> "${v.limit} mA"
+                }),
+            ).joinToString("\n")
+        }
+    }
+}

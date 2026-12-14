@@ -1,0 +1,89 @@
+package com.themoon.y1.battery
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.themoon.y1.DeviceModel
+import com.themoon.y1.AppPrefs
+import com.themoon.y1.Prefs
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * Settings → Battery → Charge Speed (Y2): a wall charger charges the Y2 (1300 mAh) at 1100 mA (0.85 C), which heats it. The kernel module
+ * y2_chargelimit (tools/y2_wheel) takes a limit in mA in [PARAM]; this writes it (with root) at each app start and
+ * each time a charger comes, and when the setting changes (Auto: also every 30 s, by the battery temperature). The kernel keeps the limit until the next boot.
+ */
+object ChargeSpeed {
+    private const val TAG = "ChargeSpeed"
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "ChargeSpeed").apply { isDaemon = true } }
+    private const val REAPPLY_MS = 3_000L
+    private const val PARAM = "/sys/module/y2_chargelimit/parameters/ma"
+
+    /** The limit the app wrote last (mA, -1 = none); null before the first write. */
+    @Volatile var applied: Int? = null
+        private set
+
+    /** The labels of the values (translation keys). */
+    val LABELS = arrayOf("Fast", "Gentle (500 mA)", "Slow (300 mA)", "Auto (by temperature)")
+    const val AUTO = 3
+    private const val AUTO_TICK_MS = 30_000L
+
+    /** The limit in mA of a stored value (not Auto, see [ChargeAuto]); -1 = none. */
+    fun limit(value: Int): Int = when (value) {
+        1 -> 500
+        2 -> 300
+        else -> -1
+    }
+
+    /** The module is loaded (the Y2 with Classy's modules). */
+    fun available(): Boolean = DeviceModel.isY2(Build.MODEL) && File(PARAM).exists()
+
+    fun start(context: Context) {
+        if (!DeviceModel.isY2(Build.MODEL)) return
+        val c = context.applicationContext
+        c.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                apply(context)
+                // The kernel can set the current again while it identifies the charger
+                Handler(Looper.getMainLooper()).postDelayed({ apply(context) }, REAPPLY_MS)
+            }
+        }, IntentFilter(Intent.ACTION_POWER_CONNECTED))
+        apply(c)
+        // Auto: the temperature changes the step while the charger is in (no wake lock: it runs only while the CPU is awake)
+        val main = Handler(Looper.getMainLooper())
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                if (Prefs.CHARGE_SPEED.get(AppPrefs.get(c)) == AUTO) apply(c)
+                main.postDelayed(this, AUTO_TICK_MS)
+            }
+        }, AUTO_TICK_MS)
+    }
+
+    /** Writes the chosen limit (on a thread, with root); nothing when the module is not loaded. */
+    fun apply(context: Context) {
+        if (!available()) return
+        // One worker, in order, and the setting is read when the job runs: an older request cannot write over a newer one
+        worker.execute {
+            try {
+                val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
+                val ma = if (value == AUTO) ChargeAuto.next(readTemp()) else limit(value)
+                if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
+            } catch (e: Throwable) {
+                Log.w(TAG, "Could not set the charge limit", e)
+            }
+        }
+    }
+
+    /** The battery temperature in 0.1 C; null when it cannot be read. */
+    private fun readTemp(): Int? = try {
+        File("/sys/class/power_supply/battery/batt_temp").readText().trim().toIntOrNull()
+    } catch (_: Exception) {
+        null
+    }
+}

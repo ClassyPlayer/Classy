@@ -929,5 +929,20 @@
   "A name cannot have these characters: / \\ : * ? \" < > |": "名称不能包含这些字符：/ \\ : * ? \" < > |",
   "A playlist with this name already exists.": "已存在同名播放列表。",
   "Playlist renamed.": "播放列表已重命名。",
-  "Failed to rename playlist.": "重命名播放列表失败。"
+  "Failed to rename playlist.": "重命名播放列表失败。",
+  "Charge Speed": "充电速度",
+  "Fast": "快速",
+  "Gentle (500 mA)": "温和 (500 mA)",
+  "Slow (300 mA)": "慢速 (300 mA)",
+  "Charge Monitor": "充电监视",
+  "Status": "状态",
+  "Charger": "充电器",
+  "Sense": "检测",
+  "Sense-Bat": "检测-电池",
+  "Temp": "温度",
+  "Level": "电量",
+  "Limit": "限制",
+  "not set by the app": "应用未设置",
+  "none": "无",
+  "Auto (by temperature)": "自动（按温度）"
 }

@@ -929,5 +929,20 @@
   "A name cannot have these characters: / \\ : * ? \" < > |": "이름에 다음 문자를 사용할 수 없습니다: / \\ : * ? \" < > |",
   "A playlist with this name already exists.": "같은 이름의 재생목록이 이미 있습니다.",
   "Playlist renamed.": "재생목록 이름이 변경되었습니다.",
-  "Failed to rename playlist.": "재생목록 이름 변경에 실패했습니다."
+  "Failed to rename playlist.": "재생목록 이름 변경에 실패했습니다.",
+  "Charge Speed": "충전 속도",
+  "Fast": "빠르게",
+  "Gentle (500 mA)": "보통 (500 mA)",
+  "Slow (300 mA)": "느리게 (300 mA)",
+  "Charge Monitor": "충전 모니터",
+  "Status": "상태",
+  "Charger": "충전기",
+  "Sense": "센서",
+  "Sense-Bat": "센서-배터리",
+  "Temp": "온도",
+  "Level": "잔량",
+  "Limit": "제한",
+  "not set by the app": "앱에서 설정 안 함",
+  "none": "없음",
+  "Auto (by temperature)": "자동 (온도에 따라)"
 }

@@ -229,6 +229,8 @@ object Prefs {
 
     // --- Connectivity ---
     /** USB Drive: Ask, Always or Never ([UsbDrive]). */
+    /** Settings → Battery → Charge Speed: index in [com.themoon.y1.battery.ChargeSpeed.LABELS]; 0 = no limit. */
+    val CHARGE_SPEED = add(IntPref("charge_speed", 0, PrefGroup.GENERAL, resettable = true))
     val USB_DRIVE = add(IntPref(UsbDrive.PREF, UsbDrive.ASK, PrefGroup.CONNECTIVITY))
 
     // --- Date & Time ---
