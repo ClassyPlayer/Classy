@@ -13,7 +13,7 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * The download of the speech model ([VoiceModel]) into the app's files. One at a time. It does not belong to a screen
+ * The download of a speech model ([VoiceModel]) into the app's files. One at a time. It does not belong to a screen
  * or an activity: it goes on when the user leaves Settings, and with the screen off.
  * All functions and callbacks are for the main thread.
  */
@@ -28,7 +28,7 @@ object VoiceModelDownload {
     /** The locks end by themselves after this time: a download that hangs must not empty the battery. */
     private const val MAX_LOCK_MS = 30 * 60_000L
 
-    private class Run {
+    private class Run(val model: VoiceModel) {
         @Volatile var cancelled = false
         @Volatile var call: Call? = null
         var percent = CONNECTING
@@ -40,11 +40,14 @@ object VoiceModelDownload {
     /** The progress of the download (0 to 100, or [CONNECTING]), or null when none runs. */
     val percent: Int? get() = run?.takeIf { !it.cancelled }?.percent
 
-    /** Starts the download. False when one still runs (also a cancelled one that did not end yet). */
-    fun start(context: Context, onProgress: () -> Unit, onEnd: (Result) -> Unit): Boolean {
+    /** The model that downloads, or null when none does. */
+    val model: VoiceModel? get() = run?.takeIf { !it.cancelled }?.model
+
+    /** Starts the download of [model]. False when one still runs (also a cancelled one that did not end yet). */
+    fun start(context: Context, model: VoiceModel, onProgress: () -> Unit, onEnd: (Result) -> Unit): Boolean {
         if (run != null) return false
         val app = context.applicationContext
-        val mine = Run()
+        val mine = Run(model)
         run = mine
         Thread({
             val result = try {
@@ -77,11 +80,11 @@ object VoiceModelDownload {
     }
 
     private fun download(app: Context, run: Run, onProgress: (Int) -> Unit): Result {
-        if (app.filesDir.usableSpace < VoiceModel.TOTAL_BYTES + SPACE_MARGIN) return Result.NO_SPACE
+        if (app.filesDir.usableSpace < run.model.totalBytes + SPACE_MARGIN) return Result.NO_SPACE
         if (!WifiConnect.await(app) { run.cancelled }) return Result.NO_WIFI
-        val fetcher = VoiceModelFetcher(VoiceModel.FILES, VoiceEngine.modelDir(app), { run.cancelled }) { url -> open(run, url) }
+        val fetcher = VoiceModelFetcher(run.model.files, VoiceEngine.modelDir(app, run.model), { run.cancelled }) { url -> open(run, url) }
         fetcher.fetch(onProgress)
-        VoiceEngine.changeModel { fetcher.install() }
+        VoiceEngine.replaceModel(app, run.model) { fetcher.install() }
         return Result.DONE
     }
 

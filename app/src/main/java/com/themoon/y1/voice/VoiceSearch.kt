@@ -43,10 +43,11 @@ object VoiceSearch {
     private var wakeLock: PowerManager.WakeLock? = null
 
     /** The matcher of one library version, with the list of songs that its track numbers are for. */
-    private class Index(val songs: List<SongItem>, val matcher: VoiceMatcher)
+    private class Index(val songs: List<SongItem>, val matcher: VoiceMatcher, val bySound: Boolean)
     private var indexTask: FutureTask<Index>? = null
     private var indexVersion = -1
     private var indexSize = -1
+    private var indexBySound = false
     /** The list of close results that shows, if one does: its Back plays the paused music again. */
     private var chooserKey: Int? = null
 
@@ -199,7 +200,8 @@ object VoiceSearch {
         }, "VoiceSearch").start()
     }
 
-    private class Result(val heard: String, val decision: VoiceMatcher.Decision, val songs: List<SongItem>)
+    /** [heard] is the text for the user: null when the model writes sounds, which nobody can read. */
+    private class Result(val heard: String?, val decision: VoiceMatcher.Decision, val songs: List<SongItem>, val bySound: Boolean = false)
 
     private fun search(main: MainActivity, samples: ShortArray, index: Index): Result? {
         val t0 = System.currentTimeMillis()
@@ -211,35 +213,39 @@ object VoiceSearch {
         val wav = File(main.cacheDir, "voice-search.wav")
         VoiceRecorder.writeWav(wav, speech)
         val heard = VoiceEngine.recognize(wav) ?: return null
+        // The model changed during the recording: the index is for the other one
+        if (heard.model.bySound != index.bySound) return null
         val t1 = System.currentTimeMillis()
-        val hits = index.matcher.search(heard, MAX_CHOICES)
-        val decision = VoiceMatcher.decide(hits)
-        Log.i(TAG, "heard \"$heard\" (${speech.size * 1000L / VoiceRecorder.RATE} ms of speech, model ${t1 - t0} ms, match ${System.currentTimeMillis() - t1} ms): " +
+        val hits = index.matcher.search(heard.text, MAX_CHOICES)
+        val decision = VoiceMatcher.decide(hits, index.bySound)
+        Log.i(TAG, "heard \"${heard.text}\" (${speech.size * 1000L / VoiceRecorder.RATE} ms of speech, model ${t1 - t0} ms, match ${System.currentTimeMillis() - t1} ms): " +
             hits.joinToString(" | ") { "${it.kind} ${it.label} ${it.score}" })
-        return Result(heard, decision, index.songs)
+        return Result(if (heard.model.bySound && heard.text.isNotEmpty()) null else heard.text, decision, index.songs, index.bySound)
     }
 
     /**
      * The index of the library as it is now, made on a background thread. Call it on the main thread: the library
      * changes there (a scan empties and fills it in one step), so the copy that the index is made from is whole.
-     * A new index is made for each library version. The track numbers of its results are positions in its own
+     * A new index is made for each library version, and for a model that writes sounds in place of words. The track numbers of its results are positions in its own
      * list of songs, not in the library of a later time.
      */
     private fun prepareIndex(): FutureTask<Index> {
         val version = MainActivity.musicLibraryVersion
+        val bySound = VoiceEngine.model?.bySound ?: indexBySound
         val songs = synchronized(MainActivity.customLibrary) {
-            indexTask?.let { if (indexVersion == version && indexSize == MainActivity.customLibrary.size) return it }
+            indexTask?.let { if (indexVersion == version && indexSize == MainActivity.customLibrary.size && indexBySound == bySound) return it }
             ArrayList(MainActivity.customLibrary)
         }
         val task = FutureTask {
             val t0 = System.currentTimeMillis()
-            val made = Index(songs, VoiceMatcher(songs.map { VoiceMatcher.Track(it.artist, it.title, it.getArtists()) }))
+            val made = Index(songs, VoiceMatcher(songs.map { VoiceMatcher.Track(it.artist, it.title, it.getArtists()) }, bySound), bySound)
             Log.i(TAG, "index of ${songs.size} songs in ${System.currentTimeMillis() - t0} ms")
             made
         }
         indexTask = task
         indexVersion = version
         indexSize = songs.size
+        indexBySound = bySound
         Thread(task, "VoiceIndex").start()
         return task
     }
@@ -264,13 +270,17 @@ object VoiceSearch {
                     choose(main, result, d.hits)
                 } else {
                     // With the screen off nobody can choose: the best one plays when it is good enough
-                    val hit = VoiceMatcher.blindChoice(d.hits)
+                    val hit = VoiceMatcher.blindChoice(d.hits, result.bySound)
                     if (hit != null) play(main, result.songs, hit, hit.tracks.first()) else resume()
                 }
             }
             else -> {
                 if (screenOn) {
-                    Notice.show(main, if (result.heard.isEmpty()) main.t("Nothing heard.") else main.t("No match.") + " \"" + result.heard + "\"", long = true)
+                    Notice.show(main, when {
+                        result.heard == null -> main.t("No match.")
+                        result.heard.isEmpty() -> main.t("Nothing heard.")
+                        else -> main.t("No match.") + " \"" + result.heard + "\""
+                    }, long = true)
                 }
                 resume()
             }
@@ -293,7 +303,7 @@ object VoiceSearch {
                 rows.add(ActionScreens.Action("${song.artist} – ${song.title}", key = "track:$track") { play(main, result.songs, hit, track) })
             }
         }
-        chooserKey = ActionScreens.open(ActionScreens.Spec("\"${result.heard}\"", actions = rows, onCancel = { resume() }))
+        chooserKey = ActionScreens.open(ActionScreens.Spec(result.heard?.let { "\"$it\"" } ?: main.t("Voice Search"), actions = rows, onCancel = { resume() }))
     }
 
     /**

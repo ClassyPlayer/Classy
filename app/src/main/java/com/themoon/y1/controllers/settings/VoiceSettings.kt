@@ -35,7 +35,7 @@ internal object VoiceSettings {
     fun setVoiceSearch(main: MainActivity, on: Boolean) {
         when {
             !on -> turnOff(main)
-            VoiceEngine.isInstalled(main) || VoiceEngine.storageFolder() != null -> turnOn(main)
+            VoiceEngine.installed(main) != null || VoiceEngine.storageFolder() != null -> turnOn(main)
             VoiceModelDownload.percent != null -> {
                 turnOnAfter = true
                 openProgress(main)
@@ -50,8 +50,7 @@ internal object VoiceSettings {
         return when {
             percent == VoiceModelDownload.CONNECTING -> localize("Downloading...")
             percent != null -> "$percent%"
-            VoiceEngine.isInstalled(context) -> localize("English")
-            else -> localize("Not Downloaded")
+            else -> localize(VoiceEngine.installed(context)?.label ?: "Not Downloaded")
         }
     }
 
@@ -59,7 +58,7 @@ internal object VoiceSettings {
     fun openModel(main: MainActivity) {
         when {
             VoiceModelDownload.percent != null -> openProgress(main)
-            VoiceEngine.isInstalled(main) -> askRemove(main)
+            VoiceEngine.installed(main) != null -> askRemove(main)
             else -> askDownload(main, turnOn = false)
         }
     }
@@ -77,19 +76,22 @@ internal object VoiceSettings {
         VoiceSearch.onSettingChanged(main, false)
     }
 
+    /** The choice of the model: each row downloads its model. */
     private fun askDownload(main: MainActivity, turnOn: Boolean) {
         ActionScreens.open(ActionScreens.Spec(
-            main.t("Speech Model"),
-            listOf(main.t("English, 44 MB. Wi-Fi is needed.")),
+            main.t("Download"),
+            listOf(main.t("Which language do you say names in? Wi-Fi is needed.")),
             // The progress takes the place of this screen. If this one closed first, the Settings list under it would
             // not have its selected row back yet when the progress opens, and Back would select the first row
-            listOf(ActionScreens.Action(main.t("Download"), closes = false) { download(main, turnOn) })
+            VoiceModel.values().map { model ->
+                ActionScreens.Action(main.t(model.label), closes = false, value = "${model.megabytes} MB") { download(main, model, turnOn) }
+            }
         ))
     }
 
-    private fun download(main: MainActivity, turnOn: Boolean) {
+    private fun download(main: MainActivity, model: VoiceModel, turnOn: Boolean) {
         val app = main.applicationContext
-        if (!VoiceModelDownload.start(app, onProgress = { onProgress() }, onEnd = { onEnd(app, it) })) {
+        if (!VoiceModelDownload.start(app, model, onProgress = { onProgress() }, onEnd = { onEnd(app, it) })) {
             // A cancelled download can still wait for its server
             Notice.show(main, main.t("Please wait a moment..."))
             return
@@ -102,7 +104,7 @@ internal object VoiceSettings {
     private fun openProgress(main: MainActivity, inPlace: Boolean = false) {
         val percent = VoiceModelDownload.percent ?: return
         val spec = ActionScreens.Spec(
-            main.t("Speech Model"),
+            main.t(VoiceModelDownload.model?.label ?: "Speech Model"),
             progressInfo(main, percent),
             listOf(ActionScreens.Action(main.t("Cancel Download")) {
                 turnOnAfter = false
@@ -119,7 +121,7 @@ internal object VoiceSettings {
 
     private fun progressInfo(main: MainActivity, percent: Int): List<String> {
         if (percent == VoiceModelDownload.CONNECTING) return listOf(main.t("Connecting to server..."))
-        val totalMb = VoiceModel.TOTAL_BYTES / 1_000_000
+        val totalMb = VoiceModelDownload.model?.megabytes ?: return emptyList()
         return listOf("$percent%   (${totalMb * percent / 100} MB / $totalMb MB)")
     }
 

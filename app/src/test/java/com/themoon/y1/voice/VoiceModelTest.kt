@@ -16,34 +16,55 @@ class VoiceModelTest {
 
     @Test
     fun aModelIsCompleteOnlyWithAllItsFiles() {
-        val dir = tmp.newFolder()
-        assertFalse(VoiceModel.isComplete(File(dir, "none")))
-        for (file in VoiceModel.FILES) {
-            assertFalse(VoiceModel.isComplete(dir))
-            File(dir, file.name).writeText("x")
+        for (model in VoiceModel.values()) {
+            val dir = tmp.newFolder()
+            assertFalse(model.isComplete(File(dir, "none")))
+            for (file in model.files) {
+                assertFalse(model.isComplete(dir))
+                File(dir, file.name).writeText("x")
+            }
+            assertEquals(listOf(model), VoiceModel.values().filter { it.isComplete(dir) })
         }
-        assertTrue(VoiceModel.isComplete(dir))
+    }
+
+    /** Both models have a tokens.txt: in one folder, one would overwrite the file of the other. */
+    @Test
+    fun eachModelHasItsOwnFolder() {
+        assertEquals(VoiceModel.values().size, VoiceModel.values().map { it.folder }.toSet().size)
+        // The folder of the first version with Voice Search: the model that is there stays in use
+        assertEquals("voice", VoiceModel.ENGLISH.folder)
     }
 
     /** One fixed release: "latest" would give an old app the files of a new model, with other checksums. */
     @Test
-    fun theFilesComeFromOneFixedRelease() {
-        for (file in VoiceModel.FILES) {
-            assertTrue(file.url, file.url.startsWith("https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/"))
+    fun theFilesComeFromFixedReleases() {
+        val releases = mapOf(VoiceModel.ENGLISH to "moonshine-tiny-en-2026-02-27", VoiceModel.ANY_LANGUAGE to "zipa-small-crctc-int8-2026-02-12")
+        for (model in VoiceModel.values()) for (file in model.files) {
+            assertEquals("https://github.com/ClassyPlayer/voice-models/releases/download/${releases[model]}/${file.name}", file.url)
             assertTrue(file.sha256, Regex("[0-9a-f]{64}").matches(file.sha256))
         }
     }
 
-    /** The question before the download says 44 MB. */
     @Test
-    fun theSizeInTheTextIsTheSizeOfTheFiles() {
-        assertEquals(44L, VoiceModel.TOTAL_BYTES / 1_000_000)
+    fun theRecogniserGetsTheFilesOfTheModel() {
+        val dir = File("/data/voice").absoluteFile
+        assertEquals(
+            listOf("--moonshine-encoder=$dir/encoder_model.ort", "--moonshine-merged-decoder=$dir/decoder_model_merged.ort", "--tokens=$dir/tokens.txt"),
+            VoiceModel.ENGLISH.arguments(dir)
+        )
+        assertEquals(listOf("--zipformer-ctc-model=$dir/model.int8.onnx", "--tokens=$dir/tokens.txt"), VoiceModel.ANY_LANGUAGE.arguments(dir))
+    }
+
+    /** The sizes in the choice of the model, and in the docs. */
+    @Test
+    fun theSizesForTheUser() {
+        assertEquals(listOf(44L, 70L), VoiceModel.values().map { it.megabytes })
     }
 
     @Test
     fun eachLanguageFileTranslatesTheVoiceTexts() {
-        LanguageFiles.assertEachFileTranslates(listOf(
-            "Voice", "Voice Search", "Speech Model", "Not Downloaded", "English, 44 MB. Wi-Fi is needed.", "Cancel Download",
+        LanguageFiles.assertEachFileTranslates(VoiceModel.values().map { it.label } + listOf(
+            "Voice", "Voice Search", "Speech Model", "Not Downloaded", "Which language do you say names in? Wi-Fi is needed.", "Cancel Download",
             "Speech model downloaded.", "Hold Play/Pause and say the artist and the title.",
             "Download the speech model in Settings > Voice.", "Remove the speech model? Voice Search turns off.",
             "The files in the Voice folder stay on the storage."
