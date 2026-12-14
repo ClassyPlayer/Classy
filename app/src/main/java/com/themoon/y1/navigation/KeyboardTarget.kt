@@ -60,7 +60,7 @@ object KeyboardTargets {
     /** Grey text in the empty input field. */
     fun hint(target: KeyboardTarget, localize: (String) -> String): String = when (target) {
         is KeyboardTarget.WifiPassword ->
-            if (target.isOpen) localize("Open Network (Direct Connect)") else localize("Enter Password...")
+            if (target.isOpen) localize("Open network (no password)") else localize("Enter Password...")
         KeyboardTarget.PodcastSearch -> localize("Enter keyword...")
         KeyboardTarget.LibrarySearch -> localize("Enter search term...")
         KeyboardTarget.LastFmUsername -> localize("Enter Last.fm username...")
@@ -90,7 +90,7 @@ object KeyboardTargets {
         is KeyboardTarget.WifiPassword -> KeyboardSubmit.Accepted(text)
         KeyboardTarget.PodcastSearch, KeyboardTarget.LibrarySearch,
         KeyboardTarget.JellyfinServerUrl, KeyboardTarget.JellyfinToken ->
-            required(text.trim(), "Please enter a keyword.") { KeyboardSubmit.Accepted(it) }
+            required(text.trim(), "Type a word to search for.") { KeyboardSubmit.Accepted(it) }
         KeyboardTarget.LastFmUsername ->
             required(text.trim(), "Please enter a username.") { KeyboardSubmit.Accepted(it, KeyboardTarget.LastFmPassword(it)) }
         KeyboardTarget.JellyfinUsername ->

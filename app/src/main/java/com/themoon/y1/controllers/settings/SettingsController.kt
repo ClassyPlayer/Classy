@@ -315,7 +315,7 @@ class SettingsController(
             action("Clear Album Art & Info") {
                 ActionScreens.open(confirmScreen(
                     localize("Clear Album Art & Info"),
-                    localize("Delete all downloaded album covers and saved track information (Title/Artist)?"),
+                    localize("Delete every downloaded cover and the saved song details (title and artist)?"),
                     localize("Clear")
                 ) { onClearCacheConfirmed() })
             },
@@ -559,7 +559,7 @@ class SettingsController(
                 PowerMenu.run(activity, action) {
                     Notice.error(
                         activity,
-                        localize("System security prevents powering off directly from the app.")
+                        localize("Android does not let the app turn the player off.")
                     )
                 }
             }
@@ -865,18 +865,25 @@ class SettingsController(
             text = "Classy\n\n" +
                 "A classic click wheel launcher and media player for Innioasis Y1 and Y2 devices, " +
                 "originally based on JJ Launcher (github.com/ismileblue/y1_launcher) and InniClassic (github.com/FabianZettl/inniclassic).\n\n" +
+                localize("Classy is free software under the GNU General Public License, version 3 or later, and comes with no warranty.") + "\n\n" +
                 "This software is an independent open-source project and is not affiliated with or endorsed by Apple Inc.\n\n" +
                 "Open source components used:\n" +
                 "- ExoPlayer (Apache License 2.0)\n" +
+                "- FFmpeg (LGPL 2.1 or later), libFLAC and libopus (BSD 3-Clause)\n" +
+                "- LibVLC (LGPL 2.1)\n" +
+                "- fliwheel (GPL 3.0)\n" +
+                "- sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT)\n" +
+                "- Moonshine speech model, English (MIT; a separate download)\n" +
                 "- OkHttp (Apache License 2.0)\n" +
                 "- Conscrypt (Apache License 2.0)\n" +
+                "- ZXing (Apache License 2.0)\n" +
                 "- TagSoup (Apache License 2.0)\n" +
-                "- juniversalchardet (Mozilla Public License 1.1)\n" +
-                "- sherpa-onnx (Apache License 2.0)\n" +
-                "- ONNX Runtime (MIT License)\n" +
-                "- Moonshine speech model, English (MIT License)\n" +
-                "- Nimbus Sans (URW++, GUST Font License)\n\n" +
-                "See the project repository for full license texts and source code."
+                "- juniversalchardet (MPL 1.1 / GPL 3.0 / LGPL 3.0)\n" +
+                "- Kotlin and AndroidX (Apache License 2.0)\n" +
+                "- Tabler Icons (MIT)\n" +
+                "- Nimbus Sans (URW++, AGPL 3.0 with font exception)\n\n" +
+                "See the project repository (github.com/ClassyPlayer/Classy) for the source code and the full license texts " +
+                "(app/src/main/assets/licenses, also in the app package)."
             setTextColor(ThemeManager.getTextColorPrimary())
             textSize = 14f
             setLineSpacing(6f, 1.2f)
@@ -892,7 +899,7 @@ class SettingsController(
     private fun confirmPower(action: PowerMenu.Action, question: String) {
         ActionScreens.open(confirmScreen(localize(action.label), localize(question), localize(action.label)) {
             PowerMenu.run(activity, action) {
-                Notice.error(activity, localize("System security prevents powering off directly from the app."))
+                Notice.error(activity, localize("Android does not let the app turn the player off."))
             }
         })
     }
@@ -986,7 +993,7 @@ class SettingsController(
             })
         }, reorder = { ids ->
             menu.saveOrder(prefs, ids)
-            Notice.show(activity, localize("Menu order saved!"))
+            Notice.show(activity, localize("Menu order saved."))
         })
 
     /**

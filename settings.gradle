@@ -1,23 +1,14 @@
-pluginManagement {
-    repositories {
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
-            }
-        }
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-
-rootProject.name = "Y1"
-include ':app'
+// Classy: one Gradle module (:app). Plugins and libraries come from Google's Maven
+// repository and Maven Central; modules may not add repositories of their own.
+pluginManagement { // where Gradle finds the plugins
+    repositories { // Google's repository only for Android, Google and AndroidX artifacts
+        google { content { includeGroupByRegex 'com\\.android.*'; includeGroupByRegex 'com\\.google.*'; includeGroupByRegex 'androidx.*' } }
+        mavenCentral(); gradlePluginPortal()
+    } // repositories
+} // pluginManagement
+dependencyResolutionManagement { // where Gradle finds the libraries
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories { google(); mavenCentral() }
+} // dependencyResolutionManagement
+rootProject.name = 'Y1'
+include(':app')

@@ -157,7 +157,7 @@ internal object VoiceSettings {
                 if (progressShows) main.changeScreen(MainActivity.STATE_WIFI)
             }
             VoiceModelDownload.Result.NO_SPACE -> Notice.error(main, main.t("Not enough space"))
-            VoiceModelDownload.Result.FAILED -> Notice.error(main, main.t("Download failed. Check your internet connection."))
+            VoiceModelDownload.Result.FAILED -> Notice.error(main, main.t("The download did not finish. Check the Wi-Fi connection."))
         }
         refreshPage()
     }
