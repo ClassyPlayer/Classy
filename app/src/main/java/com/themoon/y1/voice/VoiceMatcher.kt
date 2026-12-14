@@ -5,21 +5,42 @@ import java.text.Normalizer
 /**
  * Finds the library entries that a spoken phrase names. The phrase comes from a small speech model, so it has
  * errors ("Bing Floyd", "Tame in Paula"): each entry gets a score from 0 to 100 for how close its text is.
- * Entries: a track ("artist title"), a title alone (all the tracks with that title), an artist (all the tracks).
+ * Entries: a track ("artist title"), a title alone (all the tracks with that title), an artist (all the tracks), and the
+ * other [items] (albums, playlists, books). An artist name is also found with its words in the other order
+ * ("Yonezu Kenshi"), alone and with a title.
  * [bySound]: the phrase is the sounds that the model heard (IPA), so the entries are compared by sound ([VoiceSounds]).
+ * [artists], [songs]: false leaves out these entries. [names]: the names that are already read.
  */
-class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
+class VoiceMatcher(
+    tracks: List<Track>,
+    private val bySound: Boolean = false,
+    items: List<Item> = emptyList(),
+    artists: Boolean = true,
+    songs: Boolean = true,
+    private val names: VoiceNames = VoiceNames(bySound)
+) {
 
     /** [artists]: each artist of a tag with more than one ("A;B" is A and B). Each one also finds the track. */
     class Track(val artist: String, val title: String, val artists: List<String> = emptyList())
 
-    enum class Kind { TRACK, TITLE, ARTIST }
+    /** An entry that is not a track: [name] finds it, and also [name] together with [by] (an artist or author). */
+    class Item(val kind: Kind, val name: String, val by: String = "", val label: String = name)
 
-    /** [tracks] are indices in the list that the matcher was made from. [label] is the text for a list row. */
-    class Hit(val kind: Kind, val score: Int, val tracks: List<Int>, val label: String)
+    /** In the order for equal scores: the more exact kind first. */
+    enum class Kind {
+        TRACK, TITLE, ALBUM, PLAYLIST, AUDIOBOOK, BOOK, ARTIST;
 
-    /** [keys]: the plain text with and without spaces, or the readings by sound. */
-    private class Entry(val kind: Kind, val keys: List<ByteArray>, val label: String) {
+        val isSong: Boolean get() = this == TRACK || this == TITLE
+    }
+
+    /**
+     * [tracks] are indices in the list that the matcher was made from; none for an item, which has its place in the
+     * list of items as [item]. [label] is the text for a list row. [name]: the plain name with no artist.
+     */
+    class Hit(val kind: Kind, val score: Int, val tracks: List<Int>, val label: String, val name: String = "", val item: Int = -1)
+
+    /** [keys]: the plain texts, each with and then without spaces, or the readings by sound. */
+    private class Entry(val kind: Kind, val keys: List<ByteArray>, val label: String, val name: String, val item: Int = -1) {
         val tracks = ArrayList<Int>(1)
     }
 
@@ -27,60 +48,71 @@ class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
     private val artistOf: Array<String>
 
     init {
-        // An artist has many tracks: its name is made plain one time
-        val plainArtists = HashMap<String, String>()
-        artistOf = Array(tracks.size) { i -> plainArtists.getOrPut(tracks[i].artist) { plain(tracks[i].artist) } }
+        artistOf = Array(tracks.size) { i -> names.of(tracks[i].artist).plain }
         val byKey = HashMap<String, Entry>(tracks.size * 3)
         val list = ArrayList<Entry>(tracks.size * 2)
-        // Artists and titles are in many entries: each name is read one time
-        val readings = HashMap<String, List<String>>()
-        fun sounds(name: String) = readings.getOrPut(name) { VoiceSounds.ofName(name) }
         fun entry(kind: Kind, key: String, label: String, artist: String = "", title: String = ""): Entry? {
             if (key.isEmpty()) return null
             byKey["${kind.ordinal}:$key"]?.let { return it }
-            val keys = if (bySound) soundKeys(kind, sounds(artist), sounds(title)) else listOf(codes(key), codes(key.replace(" ", "")))
+            val keys = keys(artist, title)
             if (keys.isEmpty()) return null
-            return Entry(kind, keys, label).also { byKey["${kind.ordinal}:$key"] = it; list.add(it) }
+            return Entry(kind, keys, label, names.of(if (kind == Kind.ARTIST) artist else title).plain)
+                .also { byKey["${kind.ordinal}:$key"] = it; list.add(it) }
         }
         for ((i, t) in tracks.withIndex()) {
             val artist = artistOf[i]
-            val title = plain(t.title)
+            val title = names.of(t.title).plain
             // A title with no plain text (other script) has no track or title entry, but its artist has one
-            entry(Kind.ARTIST, artist, t.artist, artist = t.artist)?.tracks?.add(i)
+            if (artists) entry(Kind.ARTIST, artist, t.artist, artist = t.artist)?.tracks?.add(i)
             // Each artist of a tag with more than one: its own artist entry and its own "artist title" entry
             if (t.artists.size > 1) {
                 for (name in t.artists) {
-                    val one = plainArtists.getOrPut(name) { plain(name) }
+                    val one = names.of(name).plain
                     if (one == artist) continue
-                    entry(Kind.ARTIST, one, name, artist = name)?.tracks?.let { if (it.lastOrNull() != i) it.add(i) }
-                    if (title.isNotEmpty() && one.isNotEmpty()) {
+                    if (artists) entry(Kind.ARTIST, one, name, artist = name)?.tracks?.let { if (it.lastOrNull() != i) it.add(i) }
+                    if (songs && title.isNotEmpty() && one.isNotEmpty()) {
                         entry(Kind.TRACK, "$one $title", "$name – ${t.title}", name, t.title)?.let { if (it.tracks.isEmpty()) it.tracks.add(i) }
                     }
                 }
             }
-            if (title.isEmpty()) continue
+            if (!songs || title.isEmpty()) continue
             // The same artist and title again (another album): the first one is enough
             entry(Kind.TRACK, if (artist.isEmpty()) title else "$artist $title", "${t.artist} – ${t.title}", t.artist, t.title)?.let { if (it.tracks.isEmpty()) it.tracks.add(i) }
             entry(Kind.TITLE, title, t.title, title = t.title)?.tracks?.add(i)
         }
+        for ((i, item) in items.withIndex()) {
+            val keys = keys("", item.name)
+            if (keys.isEmpty()) continue
+            val both = if (item.by.isEmpty()) emptyList() else keys(item.by, item.name)
+            list.add(Entry(item.kind, keys + both, item.label, names.of(item.name).plain, i))
+        }
         entries = list
     }
 
-    /** The text that tells if two names are the same. */
-    private fun plain(name: String): String = normalize(name, allScripts = bySound)
-
     /**
-     * The codes of an entry by sound: its readings, and for a track also with the title first ("505 by Arctic
-     * Monkeys"), because the sounds have no spaces to find the "by" with. None when the name has no sounds.
+     * The codes of an entry: of the artist alone, of the title alone, or of the two together. None when the name has no
+     * text (or no sounds) that can be compared: a track with such a title must not answer to the name of its artist.
      */
-    private fun soundKeys(kind: Kind, artist: List<String>, title: List<String>): List<ByteArray> {
-        if (artist.isEmpty()) return title.map { codes(it) }
-        // A track whose title has no sounds must not answer to the name of its artist
-        if (title.isEmpty()) return if (kind == Kind.ARTIST) artist.map { codes(it) } else emptyList()
+    private fun keys(artist: String, title: String): List<ByteArray> {
         val keys = LinkedHashSet<String>()
-        // The artist and the title can be in different languages
-        for (a in artist) for (t in title) { keys.add(a + t); keys.add(t + a) }
-        return keys.map { codes(it) }
+        // "Taco Hemingway" and "Hemingway Taco"
+        val artists = if (artist.isEmpty()) emptyList() else listOfNotNull(artist, otherOrder(artist))
+        if (bySound) {
+            val titles = names.of(title).sounds
+            for ((order, name) in artists.withIndex()) for (a in names.of(name).sounds) {
+                if (title.isEmpty()) keys.add(a)
+                // Also with the title first ("505 by Arctic Monkeys"): the sounds have no spaces to find the "by" with.
+                // The artist and the title can be in different languages.
+                for (t in titles) { keys.add(a + t); if (order == 0) keys.add(t + a) }
+            }
+            if (keys.isEmpty()) keys.addAll(titles)
+            return keys.map { codes(it) }
+        }
+        val plainTitle = names.of(title).plain
+        if (title.isNotEmpty() && plainTitle.isEmpty()) return emptyList()
+        for (name in artists) names.of(name).plain.let { a -> if (a.isNotEmpty()) keys.add(if (plainTitle.isEmpty()) a else "$a $plainTitle") }
+        if (keys.isEmpty() && plainTitle.isNotEmpty()) keys.add(plainTitle)
+        return keys.flatMap { listOf(codes(it), codes(it.replace(" ", ""))) }
     }
 
     /** The best [limit] entries for [phrase], best first. Entries for the same tracks appear one time. */
@@ -92,9 +124,8 @@ class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
         for (e in entries) {
             var best = 0
             for (q in queries) {
-                val joined = q.second
-                if (joined == null) for (key in e.keys) best = maxOf(best, q.first.score(key, floor))
-                else best = maxOf(best, q.first.score(e.keys[0], floor), joined.score(e.keys[1], floor))
+                // Words: the keys with spaces have the even places, those without have the odd places
+                for ((i, key) in e.keys.withIndex()) best = maxOf(best, (if (i % 2 == 0) q.first else q.second ?: q.first).score(key, floor))
             }
             if (best >= floor) {
                 scored.add(best to e)
@@ -112,8 +143,8 @@ class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
         val seen = HashSet<List<Int>>()
         for ((s, e) in scored) {
             val distinct = distinctTracks(e)
-            if (!seen.add(distinct)) continue
-            hits.add(Hit(e.kind, s, distinct, e.label))
+            if (e.item < 0 && !seen.add(distinct)) continue
+            hits.add(Hit(e.kind, s, distinct, e.label, e.name, e.item))
             if (hits.size == limit) break
         }
         return hits
@@ -169,6 +200,17 @@ class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
         /** For a search by sound: the words that are said for these. */
         private val SPOKEN = hashMapOf("&" to "and", "mr" to "mister", "vs" to "versus", "dr" to "doctor")
         private val DIGITS = arrayOf("o", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+
+        /**
+         * [name] with its words in the other order: two words change places, and of three the last one comes first
+         * ("Kenshi Yonezu" = "Yonezu Kenshi"). Null for a name of another length and for "The …" and "A & B".
+         */
+        internal fun otherOrder(name: String): String? {
+            val words = name.trim().split(' ').filter { it.isNotEmpty() }
+            if (words.size !in 2..3 || words[0].equals("the", ignoreCase = true)) return null
+            if (words.any { w -> w == "&" || w == "+" || w.equals("and", ignoreCase = true) || w.any { it in "()[],;/" } }) return null
+            return (listOf(words.last()) + words.dropLast(1)).joinToString(" ")
+        }
 
         /** The characters of a plain text as small numbers: a–z, 0–9, the space, and one value for the rest. */
         internal fun codes(text: String): ByteArray = ByteArray(text.length) { i ->
@@ -247,13 +289,15 @@ class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
         /** What to do with the hits of [search]. [bySound]: the hits are of a matcher by sound. */
         fun decide(hits: List<Hit>, bySound: Boolean = false): Decision {
             val top = hits.firstOrNull() ?: return Decision.None
-            if (top.score < CHOOSE_SCORE) return Decision.None
+            if (top.score < (if (bySound) SOUND_CHOOSE_SCORE else CHOOSE_SCORE)) return Decision.None
             val next = hits.getOrNull(1)
             val clear = top.score >= (if (bySound) SOUND_PLAY_SCORE else PLAY_SCORE) &&
                 (next == null || top.score - next.score >= (if (bySound) SOUND_PLAY_MARGIN else PLAY_MARGIN))
             // A title that several artists have needs a choice, also when the title is clear
             val oneThing = top.kind != Kind.TITLE || top.tracks.size == 1
-            return if (clear && oneThing) Decision.Play(top) else Decision.Choose(hits)
+            return if (clear && oneThing) Decision.Play(top)
+            // By sound, a weak entry is only chance: it must not be in the list either
+            else Decision.Choose(if (bySound) hits.filter { it.score >= SOUND_CHOOSE_SCORE } else hits)
         }
 
         /**
@@ -261,10 +305,15 @@ class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
          * least this good. Below it nothing plays (a noise or a talk in the room must not start a song).
          * 72 is a first estimate: unsure phrases with the right track first had 76 to 78, a noise had 63.
          * [bySound]: it also needs a lead, because ordinary talk had up to 83 points, but never more than 5 over the next one.
+         * A song and an album of one name are not two guesses: the name is clear, and the larger one plays (an artist
+         * before an album before a song).
          */
-        fun blindChoice(hits: List<Hit>, bySound: Boolean = false): Hit? = hits.firstOrNull()?.takeIf {
-            val next = hits.getOrNull(1)
-            it.score >= BLIND_SCORE && (!bySound || next == null || it.score - next.score >= SOUND_PLAY_MARGIN)
+        fun blindChoice(hits: List<Hit>, bySound: Boolean = false): Hit? {
+            val top = hits.firstOrNull() ?: return null
+            val same = hits.filter { it === top || (it.name.isNotEmpty() && it.name == top.name && it.kind != top.kind && !(it.kind.isSong && top.kind.isSong)) }
+            val next = hits.firstOrNull { it !in same }
+            if (top.score < BLIND_SCORE || (bySound && next != null && top.score - next.score < SOUND_PLAY_MARGIN)) return null
+            return same.filter { it.score == top.score }.minByOrNull { if (it.kind == Kind.ARTIST) 0 else if (it.kind.isSong) 2 else 1 }
         }
 
         const val BLIND_SCORE = 72
@@ -279,6 +328,9 @@ class VoiceMatcher(tracks: List<Track>, private val bySound: Boolean = false) {
         const val SOUND_PLAY_SCORE = 75
         const val SOUND_PLAY_MARGIN = 8
         const val CHOOSE_SCORE = 62
+
+        /** By sound, a name that is not in the library has chance matches up to 65 ("Kenshi Yonezu": "Open Your Eyes" 63). */
+        const val SOUND_CHOOSE_SCORE = 66
     }
 
     sealed class Decision {

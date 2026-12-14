@@ -283,6 +283,7 @@ class SettingsController(
             action("Speech Model", { VoiceSettings.modelValue(activity, localize) }, opens = true) {
                 mainActivity?.let { VoiceSettings.openModel(it) }
             },
+            action("Search In") { openPage("VoiceSearchIn") },
         )),
         SettingsGroup("Connectivity", listOf(
             // On, Off or Wait..., as on the Power screen (onRadioStateChanged shows a change)
@@ -403,6 +404,7 @@ class SettingsController(
                 "MainMenuItems" -> return mainMenuItemsSpec()
                 "MusicMenuItems" -> return musicMenuItemsSpec()
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
+                "VoiceSearchIn" -> return ListSpec(localize("Search In"), voiceSearchInRows.map { it.make() })
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
             }
@@ -1002,6 +1004,13 @@ class SettingsController(
      * Settings → Menus → Cover Flow: the albums with the release type Single or EP show or not (ReleaseTypes). Untagged
      * Singles counts an album with no type and few tracks as a single; it is grey while the singles show.
      */
+    private val voiceSearchInRows: List<SettingRow> by lazy {
+        listOf(
+            "Artists" to Prefs.VOICE_IN_ARTISTS, "Albums" to Prefs.VOICE_IN_ALBUMS, "Songs" to Prefs.VOICE_IN_SONGS,
+            "Playlists" to Prefs.VOICE_IN_PLAYLISTS, "Audiobooks" to Prefs.VOICE_IN_AUDIOBOOKS, "Books" to Prefs.VOICE_IN_BOOKS
+        ).map { (label, pref) -> rows.toggle(label, pref) { mainActivity?.let { com.themoon.y1.voice.VoiceSearch.onLibraryChanged(it) } } }
+    }
+
     private val coverFlowRows: List<SettingRow> by lazy { with(rows) { listOf(
         toggle("Show Singles", Prefs.COVER_FLOW_SINGLES) { mainActivity?.rebuildUniqueAlbumList() },
         // Under Show Singles, which makes it grey
