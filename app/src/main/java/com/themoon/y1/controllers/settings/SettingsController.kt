@@ -866,12 +866,19 @@ class SettingsController(
                 "Open source components used:\n" +
                 "- ExoPlayer (Apache License 2.0)\n" +
                 "- FFmpeg (LGPL 2.1 or later), libFLAC and libopus (BSD 3-Clause)\n" +
+                "- LibVLC (LGPL 2.1)\n" +
+                "- fliwheel (GPL 3.0)\n" +
+                "- sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT)\n" +
                 "- OkHttp (Apache License 2.0)\n" +
                 "- Conscrypt (Apache License 2.0)\n" +
+                "- ZXing (Apache License 2.0)\n" +
                 "- TagSoup (Apache License 2.0)\n" +
                 "- juniversalchardet (MPL 1.1 / GPL 3.0 / LGPL 3.0)\n" +
-                "- Nimbus Sans (URW++, GUST Font License)\n\n" +
-                "See the project repository for full license texts and source code."
+                "- Kotlin and AndroidX (Apache License 2.0)\n" +
+                "- Tabler Icons (MIT)\n" +
+                "- Nimbus Sans (URW++, AGPL 3.0 with font exception)\n\n" +
+                "See the project repository (github.com/ClassyPlayer/Classy) for the source code and the full license texts " +
+                "(app/src/main/assets/licenses, also in the app package)."
             setTextColor(ThemeManager.getTextColorPrimary())
             textSize = 14f
             setLineSpacing(6f, 1.2f)
