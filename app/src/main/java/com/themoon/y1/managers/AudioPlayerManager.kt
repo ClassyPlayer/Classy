@@ -2162,6 +2162,8 @@ class AudioPlayerManager private constructor() {
 
     // The queue that the play queue files hold (queueStamp), or null before the first write
     private var savedQueueStamp: List<Int>? = null
+    // Writes the play queue files, not on the main thread
+    private val queueFiles = Executors.newSingleThreadExecutor { r -> Thread(r, "y1-queue-files") }
     // A queue that the restore loaded without some of its files (queueStamp), or null: see shouldWriteQueue
     private var incompleteQueueStamp: List<Int>? = null
 
@@ -2192,9 +2194,24 @@ class AudioPlayerManager private constructor() {
             // The play queue files change only with the queue: a track change does not write them again
             val queueStamp = queueStamp(main.currentPlaylist, main.originalPlaylist)
             if (shouldWriteQueue(queueStamp, savedQueueStamp, incompleteQueueStamp)) {
-                writeQueueFile(main.filesDir, "last_playback_playlist", main.currentPlaylist)
-                writeQueueFile(main.filesDir, "last_playback_original", main.originalPlaylist)
+                // On the thread of the queue files (5,000 tracks took 60 ms here), one write after the other, from
+                // copies: the lists change on this thread
+                val dir = main.filesDir
+                val queue = ArrayList(main.currentPlaylist)
+                val original = ArrayList(main.originalPlaylist)
+                val write = queueFiles.submit {
+                    try {
+                        writeQueueFile(dir, "last_playback_playlist", queue)
+                        writeQueueFile(dir, "last_playback_original", original)
+                    } catch (e: Exception) {
+                        android.util.Log.e("AudioPlayerManager", "Failed to save the play queue: ${e.message}")
+                        // The next save writes the files again
+                        positionSaveHandler.post { if (savedQueueStamp === queueStamp) savedQueueStamp = null }
+                    }
+                }
                 savedQueueStamp = queueStamp
+                // The app can end after this save: the files are there first
+                if (sync) write.get()
             }
 
             val editor = main.prefs.edit()
@@ -2272,6 +2289,8 @@ class AudioPlayerManager private constructor() {
 
         isRestoringPlaybackState = true
         try {
+            // A write of the play queue files that still runs ends first
+            queueFiles.submit {}.get()
             val playlistFile = File(main.filesDir, "last_playback_playlist.txt")
             val origPlaylistFile = File(main.filesDir, "last_playback_original.txt")
             val restoredPlaylist = ArrayList<File>()
