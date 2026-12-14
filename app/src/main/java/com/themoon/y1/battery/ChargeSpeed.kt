@@ -73,12 +73,16 @@ object ChargeSpeed {
         worker.execute {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
+                // The 30 s tick does nothing without a charger, so it never runs su for nothing
+                if (update && value == AUTO && !charging()) return@execute
                 val ma = when {
                     value != AUTO -> limit(value)
-                    // Auto: the controller moves its limit only at an update, and only while a charger is in
-                    update && charging() -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10)
+                    // Auto: the controller moves its limit only at an update
+                    update -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10)
                     else -> ChargeAuto.current()
                 }
+                // ...and writes only when the limit changed (plug, start, setting change and module install write always)
+                if (update && ma == applied) return@execute
                 if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
