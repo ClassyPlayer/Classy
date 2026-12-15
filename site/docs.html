@@ -256,22 +256,30 @@ footer p { margin: 6px 0; max-width: 62em; }
   <p class="kicker">Buttons</p>
   <h2>Voice Search</h2>
   <p class="sub">Hold Play/Pause, say an artist and a title, and release the button: the song plays. Classy recognises the speech on the player, with no network. The microphone records only while you hold the button.</p>
-  <p class="path">Setting: <em>Main menu → Settings → Buttons → Hold Play/Pause for Voice Search</em> (last row). It is Off by default: then a hold of Play/Pause stops the music.</p>
+  <p class="path">Setting: <em>Main menu → Settings → Voice → Voice Search</em>. It is Off by default: then a hold of Play/Pause stops the music.</p>
 
   <h3 class="part" id="voice-setup">Set it up</h3>
-  <p>Voice Search needs a speech model: three files, 44 MB together. The model is not in the firmware and not in the app.</p>
+  <p>Voice Search needs a speech model (English, 44 MB). The model is not in the firmware and not in the app: the player downloads it one time, with Wi-Fi.</p>
   <ol>
-    <li>On a computer, download <a href="https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2"><code>sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2</code></a> (30 MB, from the sherpa-onnx project) and extract it.</li>
-    <li>Make a folder with the name <code>Voice</code> at the top of the internal storage or of the microSD card (the folder that holds <code>Music</code>).</li>
-    <li>Copy these three files into <code>Voice</code>: <code>encoder_model.ort</code>, <code>decoder_model_merged.ort</code> and <code>tokens.txt</code>.</li>
-    <li>On the player, go to <em>Main menu → Settings → Buttons → Hold Play/Pause for Voice Search</em> (last row). Push Center to set it to On.</li>
-    <li>Wait approximately 10 s while the model loads. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
+    <li>On the player, go to <em>Main menu → Settings → Voice → Voice Search</em> and push Center.</li>
+    <li>Select <em>Download</em>. The player shows the progress. You can push Back and use the player: the download continues, also with the screen off.</li>
+    <li>When the download ends, Voice Search goes On. Wait approximately 10 s while the model loads. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
   </ol>
   <ul class="points">
-    <li>To copy the files, see <a href="index.html#files">Copy files</a> on the main page.</li>
-    <li>Classy copies the model into its own data. After the first <em>Listening...</em>, you can delete the <code>Voice</code> folder.</li>
-    <li>While the setting is On, the model stays in the memory (approximately 70 MB). Off makes this memory free.</li>
+    <li><em>Speech Model</em>, in the same menu, shows the progress of the download. Push Center on it to download the model, to cancel the download or to remove the model.</li>
+    <li>While Voice Search is On, the model stays in the memory (approximately 70 MB). Off makes this memory free.</li>
     <li>After a start of the player, the model loads again in the background. During this time, a hold shows <em>Voice Search is getting ready...</em></li>
+  </ul>
+
+  <h3 class="part" id="voice-copy">With no Wi-Fi: copy the model</h3>
+  <ol>
+    <li>On a computer, download these three files: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/encoder_model.ort"><code>encoder_model.ort</code></a>, <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/decoder_model_merged.ort"><code>decoder_model_merged.ort</code></a> and <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/tokens.txt"><code>tokens.txt</code></a> (from <a href="https://github.com/ClassyPlayer/voice-models">voice-models</a>).</li>
+    <li>Make a folder with the name <code>Voice</code> at the top of the internal storage or of the microSD card (the folder that holds <code>Music</code>).</li>
+    <li>Copy the three files into <code>Voice</code>. See <a href="index.html#files">Copy files</a> on the main page.</li>
+    <li>On the player, set <em>Main menu → Settings → Voice → Voice Search</em> to On.</li>
+  </ol>
+  <ul class="points">
+    <li>Classy copies the model into its own data. After the first <em>Listening...</em>, you can delete the <code>Voice</code> folder.</li>
   </ul>
 
   <h3 class="part" id="voice-use">Use it</h3>
@@ -305,7 +313,7 @@ footer p { margin: 6px 0; max-width: 62em; }
       <tr><td>No match. “…”</td><td>No song or artist is near the heard text, which shows between the quotation marks. The music that played before plays again.</td></tr>
       <tr><td>Nothing heard.</td><td>The recording has no speech. Speak when <em>Listening...</em> shows, near the player.</td></tr>
       <tr><td>Voice Search is getting ready...</td><td>The model loads (approximately 8 s on a Y2). Hold Play/Pause again after some seconds.</td></tr>
-      <tr><td>Voice Search files not found.</td><td>The three model files are not in a <code>Voice</code> folder. Do the steps in <a href="#voice-setup">Set it up</a>.</td></tr>
+      <tr><td>Download the speech model in Settings &gt; Voice.</td><td>The speech model is not on the player. Do the steps in <a href="#voice-setup">Set it up</a>.</td></tr>
       <tr><td>No microphone.</td><td>Classy cannot open the microphone of the player.</td></tr>
     </tbody>
   </table></div>
@@ -331,7 +339,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <div class="card dev">
     <h3 class="part" id="voice-dev">For developers</h3>
     <ul>
-      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process) and <code>VoiceMatcher</code> (the heard text against the library).</li>
+      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceModel</code> (the files of the model and their checksums) and <code>VoiceModelDownload</code>.</li>
       <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx with the Moonshine tiny English model. It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
       <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off).</li>
       <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>

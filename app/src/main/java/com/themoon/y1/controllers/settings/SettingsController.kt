@@ -275,9 +275,13 @@ class SettingsController(
             toggle("Screen-Off Control", Prefs.SCREEN_OFF_CONTROL),
             toggle("Double-Click to Favorite", Prefs.DOUBLE_CLICK_FAVORITE),
             toggle("Hold Back for Now Playing", Prefs.BACK_HOLD_NOW_PLAYING),
-            // On: the model loads now (about 8 s); Off: its memory is free again
-            toggle("Hold Play/Pause for Voice Search", Prefs.VOICE_SEARCH) { on ->
-                MainActivity.instance?.let { com.themoon.y1.voice.VoiceSearch.onSettingChanged(it, on) }
+        )),
+        // Hold Play/Pause, and the speech model that it needs (VoiceSettings)
+        SettingsGroup("Voice", listOf(
+            // On: the model loads now (about 8 s), or the question to download it; Off: its memory is free again
+            toggle("Voice Search", { Prefs.VOICE_SEARCH.get(prefs) }, { on -> mainActivity?.let { VoiceSettings.setVoiceSearch(it, on) } }),
+            action("Speech Model", { VoiceSettings.modelValue(activity, localize) }, opens = true) {
+                mainActivity?.let { VoiceSettings.openModel(it) }
             },
         )),
         SettingsGroup("Connectivity", listOf(
@@ -870,6 +874,7 @@ class SettingsController(
                 "- LibVLC (LGPL 2.1)\n" +
                 "- fliwheel (GPL 3.0)\n" +
                 "- sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT)\n" +
+                "- Moonshine speech model, English (MIT; a separate download)\n" +
                 "- OkHttp (Apache License 2.0)\n" +
                 "- Conscrypt (Apache License 2.0)\n" +
                 "- ZXing (Apache License 2.0)\n" +

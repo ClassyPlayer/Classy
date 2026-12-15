@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds classy-asr, the speech recogniser of Voice Search, and gets its model.
 # Usage: tools/voice_search/build.sh <NDK folder (r27)> [model folder, default ./Voice]
-# Needs git, cmake, curl and tar.
+# Needs git, cmake, curl and shasum.
 # The program goes into the app (app/src/main/jniLibs/armeabi-v7a/libclassy_asr.so: the APK carries it as a native
 # library, so that Android unpacks it ready to start). Copy the model folder to the storage of the player as "Voice".
 set -eu
@@ -11,7 +11,7 @@ OUT="${2:-Voice}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PROGRAM="$HERE/../../app/src/main/jniLibs/armeabi-v7a/libclassy_asr.so"
 SHERPA_COMMIT=bac966d783e45b7661235bae406a0a38232cb3c4
-MODEL=sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27
+MODEL=moonshine-tiny-en-2026-02-27
 WORK="${TMPDIR:-/tmp}/classy-asr-build"
 
 mkdir -p "$OUT" "$WORK"
@@ -53,14 +53,18 @@ STRIP="$(find "$NDK/toolchains/llvm/prebuilt" -name llvm-strip | head -n 1)"
 [ -n "$BIN" ] && [ -n "$STRIP" ] || { echo "classy-asr or llvm-strip not found" >&2; exit 1; }
 "$STRIP" -o "$PROGRAM" "$BIN"
 
-if [ ! -f "$WORK/$MODEL.tar.bz2" ]; then
-  # To a temporary name first: a download that stops must not stay as the cached file
-  curl -fL -o "$WORK/$MODEL.tar.bz2.part" "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$MODEL.tar.bz2"
-  mv "$WORK/$MODEL.tar.bz2.part" "$WORK/$MODEL.tar.bz2"
-fi
-tar -xjf "$WORK/$MODEL.tar.bz2" -C "$WORK"
-MODEL_DIR="$(dirname "$(find "$WORK/$MODEL" -name encoder_model.ort | head -n 1)")"
-cp "$MODEL_DIR/encoder_model.ort" "$MODEL_DIR/decoder_model_merged.ort" "$MODEL_DIR/tokens.txt" "$OUT/"
+# The release is immutable, and its files are the ones that the app downloads (VoiceModel.kt)
+for file in encoder_model.ort decoder_model_merged.ort tokens.txt SHA256SUMS.txt; do
+  if [ ! -f "$WORK/$MODEL/$file" ]; then
+    mkdir -p "$WORK/$MODEL"
+    # To a temporary name first: a download that stops must not stay as the cached file
+    curl -fL -o "$WORK/$MODEL/$file.part" "https://github.com/ClassyPlayer/voice-models/releases/download/$MODEL/$file"
+    mv "$WORK/$MODEL/$file.part" "$WORK/$MODEL/$file"
+  fi
+done
+# The LICENSE line is not for a file here
+(cd "$WORK/$MODEL" && grep -v ' LICENSE$' SHA256SUMS.txt | shasum -a 256 -c -)
+cp "$WORK/$MODEL/encoder_model.ort" "$WORK/$MODEL/decoder_model_merged.ort" "$WORK/$MODEL/tokens.txt" "$OUT/"
 
 echo "Done: $PROGRAM and $OUT"
 ls -l "$PROGRAM" "$OUT"

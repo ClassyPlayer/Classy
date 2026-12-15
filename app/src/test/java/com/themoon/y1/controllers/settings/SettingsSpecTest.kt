@@ -56,8 +56,9 @@ class SettingsSpecTest {
                 "Click Wheel" to listOf("Wheel Mode", "Wheel Loop Scroll", "List Glide", "Letter Jump", "Letter Jump Speed"),
                 "Buttons" to listOf(
                     "Button Sound", "Click Volume", "Button Vibration", "Vibration Strength", "Screen-Off Control", "Double-Click to Favorite",
-                    "Hold Back for Now Playing", "Hold Play/Pause for Voice Search"
+                    "Hold Back for Now Playing"
                 ),
+                "Voice" to listOf("Voice Search", "Speech Model"),
                 "Connectivity" to listOf("Bluetooth", "Wi-Fi", "Web Server", "Auto USB Drive", "Use as USB Drive"),
                 "Battery" to listOf("Battery"),
                 "Library" to listOf("Jellyfin Sync", "WebDAV Sync", "No Playlist Duplicates", "Last.fm Account", "Scrobble to Last.fm", "Clear Album Art & Info"),
@@ -73,13 +74,14 @@ class SettingsSpecTest {
     }
 
     @Test
-    fun theTopLevelHasAtMostFifteenGroupsAndEachRowIsInOneGroup() {
+    fun theTopLevelHasAtMostSixteenGroupsAndEachRowIsInOneGroup() {
         val groups = specGroups()
         // 13 with Battery (2026-10-31): the top level as Settings of iOS and macOS; 15 with Photos (the slideshow)
         // and Books (the ebook reader)
         // 16 with About and Developer: Developer shows only after 7 pushes on Software Version
         // Controls is now Click Wheel and Buttons, and Display has the rows of Appearance: still 15
-        assertTrue(groups.count { it.first != "Developer" } in 6..15)
+        // 16 with Voice (the Voice Search switch and its speech model)
+        assertTrue(groups.count { it.first != "Developer" } in 6..16)
         // The hidden Developer group is last
         assertEquals("Developer", groups.last().first)
         for ((title, rows) in groups) {
