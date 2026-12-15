@@ -5,7 +5,9 @@
 #
 # Usage: build-rom.sh <a|b|y2> [--launcher-apk PATH] [--launcher-tag TAG] [--launcher-apk-url URL] [output.zip]
 #
-# Type a|b — Y1 stock bases from rockbox-y1.
+# Type a|b — Y1 bases from the y1-community/y1-ata-rom release 0.1 (the ROMs that the rockbox-y1 releases
+#            type-a-base and type-b-base had, until those releases were removed). Checked by SHA-256.
+#            Only the partition images and the scatter file go into the output.
 # Type y2  — base ROM from y2-test release (Solar Y2 pack), strip Solar
 #            artefacts, install Classy launcher as /system/priv-app/com.themoon.y1.apk,
 #            pin scripts/Y2.kl (wheel -> DPAD_LEFT/RIGHT), add the stock
@@ -22,6 +24,8 @@ LAUNCHER_APK_PATH=""
 LAUNCHER_TAG=""
 LAUNCHER_APK_URL=""
 OUTPUT=""
+# SHA-256 of the base archive; empty = not checked (Y2: the base URL can be set from outside)
+BASE_SHA256=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORK_DIR=""
@@ -128,11 +132,13 @@ require_cmd() {
 
 case "$TYPE" in
     a)
-        BASE_URL="https://github.com/rockbox-y1/rockbox/releases/download/type-a-base/rom.zip"
+        BASE_URL="https://github.com/y1-community/y1-ata-rom/releases/download/0.1/rom.zip"
+        BASE_SHA256="d3b79ca460a3d3ec2c41ba57893127a0f9a90278e374dd33cdb5de5bb46e367e"
         OUTPUT="${OUTPUT:-$REPO_ROOT/rom_y1_type_a.zip}"
         ;;
     b)
-        BASE_URL="https://github.com/rockbox-y1/rockbox/releases/download/type-b-base/rom.zip"
+        BASE_URL="https://github.com/y1-community/y1-ata-rom/releases/download/0.1/rom_type_b.zip"
+        BASE_SHA256="b7956fddd768f5ff4ae9a84c4f33820a0eac9919d02fe4f315c1e83785e7cb88"
         OUTPUT="${OUTPUT:-$REPO_ROOT/rom_y1_type_b.zip}"
         ;;
     y2)
@@ -578,6 +584,9 @@ fi
 echo "==> Downloading type-${TYPE} base firmware"
 echo "    $BASE_URL"
 curl -fsSL --retry 5 --retry-delay 5 -o "$BASE_DIR/rom.zip" "$BASE_URL"
+if [ -n "$BASE_SHA256" ]; then
+    verify_sha256 "$BASE_DIR/rom.zip" "$BASE_SHA256"
+fi
 unzip -q "$BASE_DIR/rom.zip" -d "$BASE_DIR"
 
 # Some packs nest images one directory deep.
@@ -596,6 +605,21 @@ if [ ! -f "$BASE_DIR/system.img" ]; then
         done
         shopt -u dotglob nullglob
     fi
+fi
+
+# The Y1 base archives also hold SP Flash Tool for Windows and build leftovers (kernel, ramdisk images): the output
+# keeps the files that the Y1 ROMs always had
+if [ "$TYPE" != "y2" ]; then
+    echo "==> Keeping only the partition images and the scatter file of the base"
+    shopt -s dotglob nullglob
+    for item in "$BASE_DIR"/*; do
+        case "$(basename "$item")" in
+            mount_sys|mount_user|rom.zip) ;;
+            EBR1|MBR|MT6572_Android_scatter.txt|boot.img|cache.img|lk.bin|logo.bin|preloader_g368_nyx.bin|recovery.img|secro.img|system.img|userdata.img) ;;
+            *) rm -rf "$item" ;;
+        esac
+    done
+    shopt -u dotglob nullglob
 fi
 
 [ -f "$BASE_DIR/system.img" ] || die "system.img not found after extracting base ROM"
