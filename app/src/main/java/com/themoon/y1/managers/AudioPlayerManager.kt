@@ -1570,28 +1570,34 @@ class AudioPlayerManager private constructor() {
             var totalRead = 0
 
             var serial: Int? = null
-            // The tags are in the first 3 packets (Vorbis: id, comments, setup; Opus: head, tags): not the 1.5 MB after them
+            // The tags are the second packet of the Opus stream (head, tags): not the 1.5 MB after it
+            var tagSerial: Int? = null
             var packets = 0
-            while (totalRead < 1500000 && packets < 3 && fis.read(header) == 27) {
+            while (totalRead < 1500000 && packets < 2 && fis.read(header) == 27) {
                 if (header[0] != 'O'.code.toByte() || header[1] != 'g'.code.toByte() || header[2] != 'g'.code.toByte() || header[3] != 'S'.code.toByte()) break
-                if (serial == null) {
-                    serial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
-                        ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
-                }
+                val pageSerial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
+                    ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
+                if (serial == null) serial = pageSerial
 
                 val pageSegments = header[26].toInt() and 0xFF
                 val segmentTable = ByteArray(pageSegments)
                 fis.read(segmentTable)
 
                 var pageSize = 0
-                for (i in 0 until pageSegments) {
-                    pageSize += (segmentTable[i].toInt() and 0xFF)
-                    if ((segmentTable[i].toInt() and 0xFF) < 255) packets++ // a lacing value below 255 ends a packet
-                }
+                for (i in 0 until pageSegments) pageSize += (segmentTable[i].toInt() and 0xFF)
 
                 val pageData = ByteArray(pageSize)
                 val read = fis.read(pageData)
                 if (read > 0) bos.write(pageData, 0, read)
+
+                // Only the packets of the stream with the tags count: a file can have more streams, with their pages between
+                if (tagSerial == null && AudioLength.opusPreSkip(pageData) >= 0) tagSerial = pageSerial
+                if (pageSerial == tagSerial) {
+                    // A lacing value below 255 ends a packet
+                    for (i in 0 until pageSegments) if ((segmentTable[i].toInt() and 0xFF) < 255) packets++
+                } else if (tagSerial == null && (header[5].toInt() and 0x02) == 0) {
+                    break // the first pages of all streams are read, and none is Opus
+                }
 
                 totalRead += (27 + pageSegments + pageSize)
             }
@@ -1729,28 +1735,35 @@ class AudioPlayerManager private constructor() {
             var totalRead = 0
 
             var serial: Int? = null
-            // The tags are in the first 3 packets (Vorbis: id, comments, setup; Opus: head, tags): not the 1.5 MB after them
+            // The tags are the second packet of the Vorbis stream (id, comments; Opus in an .ogg file: head, tags): not the 1.5 MB after it
+            var tagSerial: Int? = null
             var packets = 0
-            while (totalRead < 1500000 && packets < 3 && fis.read(header) == 27) {
+            while (totalRead < 1500000 && packets < 2 && fis.read(header) == 27) {
                 if (header[0] != 'O'.code.toByte() || header[1] != 'g'.code.toByte() || header[2] != 'g'.code.toByte() || header[3] != 'S'.code.toByte()) break
-                if (serial == null) {
-                    serial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
-                        ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
-                }
+                val pageSerial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
+                    ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
+                if (serial == null) serial = pageSerial
 
                 val pageSegments = header[26].toInt() and 0xFF
                 val segmentTable = ByteArray(pageSegments)
                 fis.read(segmentTable)
 
                 var pageSize = 0
-                for (i in 0 until pageSegments) {
-                    pageSize += (segmentTable[i].toInt() and 0xFF)
-                    if ((segmentTable[i].toInt() and 0xFF) < 255) packets++ // a lacing value below 255 ends a packet
-                }
+                for (i in 0 until pageSegments) pageSize += (segmentTable[i].toInt() and 0xFF)
 
                 val pageData = ByteArray(pageSize)
                 val read = fis.read(pageData)
                 if (read > 0) bos.write(pageData, 0, read)
+
+                // Only the packets of the stream with the tags count: a file can have more streams, with their pages between
+                val isId = AudioLength.vorbisRate(pageData) > 0L || (totalRead == 0 && AudioLength.opusPreSkip(pageData) >= 0)
+                if (tagSerial == null && isId) tagSerial = pageSerial
+                if (pageSerial == tagSerial) {
+                    // A lacing value below 255 ends a packet
+                    for (i in 0 until pageSegments) if ((segmentTable[i].toInt() and 0xFF) < 255) packets++
+                } else if (tagSerial == null && (header[5].toInt() and 0x02) == 0) {
+                    break // the first pages of all streams are read, and none is Vorbis
+                }
 
                 totalRead += (27 + pageSegments + pageSize)
             }
