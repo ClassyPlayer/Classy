@@ -78,6 +78,18 @@ object ClassyMetrics {
     const val PROGRESS_TOP = 309
     const val PROGRESS_WIDTH = 306
     const val PROGRESS_HEIGHT = 21
+    // Shuffle and Repeat selectors of the bottom row, as the Shuffle selector of the iPod classic (video of a 6G:
+    // glyph in x 33..54, box in x 69..269 and y 202..224, centred on the progress bar; the text has the size of the times)
+    const val SELECTOR_GLYPH_CENTRE = 65
+    const val SELECTOR_GLYPH_HEIGHT = 22
+    const val SELECTOR_LEFT = 104
+    const val SELECTOR_TOP = 303
+    const val SELECTOR_WIDTH = 300
+    const val SELECTOR_HEIGHT = 33
+    const val SELECTOR_RADIUS = 5
+    // Longer texts (other languages): the box grows to this width, then the text gets smaller
+    const val SELECTOR_MAX_WIDTH = 348
+    const val SELECTOR_MIN_SPACE = 8
     const val TIME_SP = 19f
     const val TIME_LEFT = 33
     const val TIME_RIGHT = 455

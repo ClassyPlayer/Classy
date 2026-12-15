@@ -87,8 +87,11 @@ internal fun MainActivity.startMediaLibraryScanInternal() {
                 MainActivity.audiobookLibrary.clear()
                 MainActivity.audiobookLibrary.addAll(mlm.audiobookLibrary)
                 MainActivity.audiobookLibraryVersion++
-                MainActivity.trackNumberMap.clear()
-                MainActivity.trackNumberMap.putAll(mlm.trackNumberMap)
+                // With the lock: the order of Shuffle Albums reads the map on its own thread (AudioPlayerManager.albumPlaces)
+                synchronized(MainActivity.trackNumberMap) {
+                    MainActivity.trackNumberMap.clear()
+                    MainActivity.trackNumberMap.putAll(mlm.trackNumberMap)
+                }
                 rebuildUniqueAlbumListInternal(libraryChanged = true)
                 scanVideosInternal()
                 isCustomScanning = false

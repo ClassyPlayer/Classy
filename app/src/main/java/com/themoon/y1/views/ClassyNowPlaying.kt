@@ -264,6 +264,13 @@ object ClassyNowPlaying {
             L.setPadding(row, left, row.paddingTop, right, px(screenHeightDp - M.PROGRESS_TOP - M.PROGRESS_HEIGHT, d))
             main.findViewById<View>(R.id.player_volume_progress)?.let { L.setHeight(it, px(M.PROGRESS_HEIGHT, d)) }
         }
+
+        // Shuffle and Repeat selectors: the view is the box row; the places in it are those of ModeSelectorView
+        for (id in intArrayOf(R.id.row_player_shuffle, R.id.row_player_repeat)) {
+            val row = main.findViewById<View>(id) ?: continue
+            L.setHeight(row, px(M.SELECTOR_HEIGHT, d))
+            L.setMargins(row, bottom = px(screenHeightDp - M.SELECTOR_TOP - M.SELECTOR_HEIGHT, d))
+        }
     }
 
     private fun styleTimeRow(

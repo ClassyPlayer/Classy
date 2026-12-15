@@ -37,6 +37,7 @@ import com.themoon.y1.controllers.videos.VideoPlayerController
 import com.themoon.y1.managers.AudioPlayerManager
 import com.themoon.y1.managers.MediaLibraryManager
 import com.themoon.y1.managers.OtaUpdateManager
+import com.themoon.y1.managers.ShuffleMode
 import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.navigation.BrowserMode
 import com.themoon.y1.navigation.KeyboardTarget
@@ -683,9 +684,9 @@ internal fun MainActivity.initControllers() {
         applyAlbumTiltSetting = {
             playerController.applyAlbumTiltSetting()
         },
-        setShuffle = { on ->
-            Prefs.SHUFFLE.setAsync(prefs, on)
-            AudioPlayerManager.getInstance().setShuffleMode(on)
+        setShuffle = { mode ->
+            ShuffleMode.set(prefs, mode)
+            AudioPlayerManager.getInstance().setShuffleMode(mode != ShuffleMode.OFF)
             updatePlayerUI()
         },
         setRepeatMode = { mode ->
@@ -742,7 +743,7 @@ internal fun MainActivity.shuffleAllSongs() {
         Notice.show(this, t("No playable audio files found."))
         return
     }
-    Prefs.SHUFFLE.setAsync(prefs, true)
+    ShuffleMode.set(prefs, ShuffleMode.SONGS)
     AudioPlayerManager.getInstance().playTrackList(tracks, tracks.indices.random())
     changeScreen(MainActivity.STATE_PLAYER)
 }
