@@ -16,7 +16,11 @@ internal class BottomRowPush(private val rows: List<View>) {
 
     /** Shows [row] in place of the row that shows now. [animate]: with the push; else at once. */
     fun show(row: View, animate: Boolean) {
-        if (row === shown) return
+        if (row === shown) {
+            // A change with no push (a new track) while the push to this row runs: the push ends now
+            if (!animate && leaving != null) finish()
+            return
+        }
         finish()
         val old = shown
         shown = row
@@ -39,14 +43,23 @@ internal class BottomRowPush(private val rows: List<View>) {
     fun finish() {
         val old = leaving
         leaving = null
-        old?.animate()?.cancel()
-        shown?.let { it.animate().cancel(); it.translationX = 0f }
+        shown?.let { stop(it) }
         if (old != null) place(old, false)
     }
 
-    private fun place(row: View, show: Boolean) {
+    /**
+     * Stops the animations of [row] and puts it at its place. The stop also ends a fade of the row (the fade of Now
+     * Playing after Cover Flow, PlayerController.fadeInAroundArt): the row gets its full alpha, not the alpha of
+     * the moment.
+     */
+    private fun stop(row: View) {
         row.animate().cancel()
         row.translationX = 0f
+        row.alpha = 1f
+    }
+
+    private fun place(row: View, show: Boolean) {
+        stop(row)
         val visibility = if (show) View.VISIBLE else View.INVISIBLE
         if (row.visibility != visibility) row.visibility = visibility
     }

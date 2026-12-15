@@ -674,8 +674,11 @@ class JellyfinUiController(
             ) {
                 activity.runOnUiThread {
                     synchronized(customLibrary) {
-                        for ((key, value) in trackNumbers) {
-                            trackNumberMap[key] = value
+                        // With the lock of the map: the order of Shuffle Albums reads it on its own thread
+                        synchronized(trackNumberMap) {
+                            for ((key, value) in trackNumbers) {
+                                trackNumberMap[key] = value
+                            }
                         }
                     }
                 }

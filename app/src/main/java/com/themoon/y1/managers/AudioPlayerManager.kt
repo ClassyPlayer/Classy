@@ -2207,11 +2207,16 @@ class AudioPlayerManager private constructor() {
                         android.util.Log.e("AudioPlayerManager", "Failed to save the play queue: ${e.message}")
                         // The next save writes the files again
                         positionSaveHandler.post { if (savedQueueStamp === queueStamp) savedQueueStamp = null }
+                        throw e
                     }
                 }
                 savedQueueStamp = queueStamp
-                // The app can end after this save: the files are there first
+                // The app can end after this save: the files are there first. A write that failed ends this save
+                // here (get throws), so that the prefs below do not get a track that the old queue files do not have
                 if (sync) write.get()
+            } else if (sync) {
+                // The queue is the saved one, but its write (from a save that did not wait) can still run
+                queueFiles.submit {}.get()
             }
 
             val editor = main.prefs.edit()
