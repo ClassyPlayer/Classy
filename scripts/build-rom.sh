@@ -15,8 +15,8 @@
 #            the phone profiles (HFP, PBAP, MAP) turned off in the installed Bluetooth.apk,
 #            and turn off the SystemUI low-battery dialog (the launcher shows its own).
 #
-# Optional override:
-#   Y2_BASE_URL=https://.../rom_y2.zip ./scripts/build-rom.sh y2 out.zip
+# Optional override (Y2_BASE_SHA256: the hash of another base, or empty for no check):
+#   Y2_BASE_URL=https://.../rom_y2.zip Y2_BASE_SHA256= ./scripts/build-rom.sh y2 out.zip
 set -euo pipefail
 
 TYPE=""
@@ -24,7 +24,7 @@ LAUNCHER_APK_PATH=""
 LAUNCHER_TAG=""
 LAUNCHER_APK_URL=""
 OUTPUT=""
-# SHA-256 of the base archive; empty = not checked (Y2: the base URL can be set from outside)
+# SHA-256 of the base archive; empty = not checked (Y2: the base URL and its hash can be set from outside)
 BASE_SHA256=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -38,6 +38,7 @@ LAUNCHER_LIB_ABI_DIR="lib/armeabi-v7a"
 
 # Published Y2 base (Solar-built pack for stripping + Classy install).
 Y2_BASE_URL="${Y2_BASE_URL:-https://github.com/ryan-specter/jj_auto/releases/download/y2-test/rom_y2.zip}"
+Y2_BASE_SHA256="${Y2_BASE_SHA256-c2b0b33258264e8661d5ff7575691874b241cbda72a66ad062281c850768cb78}"
 
 # Original /system/app/Bluetooth.apk + Bluetooth.odex of the Innioasis build the Y2 base uses
 # (see tools/rom_assets/README.md). The y2-test base has none, so Bluetooth cannot turn on.
@@ -143,6 +144,7 @@ case "$TYPE" in
         ;;
     y2)
         BASE_URL="$Y2_BASE_URL"
+        BASE_SHA256="$Y2_BASE_SHA256"
         OUTPUT="${OUTPUT:-$REPO_ROOT/rom_y2.zip}"
         ;;
 esac
