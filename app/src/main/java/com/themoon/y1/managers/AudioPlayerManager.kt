@@ -1570,7 +1570,9 @@ class AudioPlayerManager private constructor() {
             var totalRead = 0
 
             var serial: Int? = null
-            while (totalRead < 1500000 && fis.read(header) == 27) {
+            // The tags are in the first 3 packets (Vorbis: id, comments, setup; Opus: head, tags): not the 1.5 MB after them
+            var packets = 0
+            while (totalRead < 1500000 && packets < 3 && fis.read(header) == 27) {
                 if (header[0] != 'O'.code.toByte() || header[1] != 'g'.code.toByte() || header[2] != 'g'.code.toByte() || header[3] != 'S'.code.toByte()) break
                 if (serial == null) {
                     serial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
@@ -1582,7 +1584,10 @@ class AudioPlayerManager private constructor() {
                 fis.read(segmentTable)
 
                 var pageSize = 0
-                for (i in 0 until pageSegments) pageSize += (segmentTable[i].toInt() and 0xFF)
+                for (i in 0 until pageSegments) {
+                    pageSize += (segmentTable[i].toInt() and 0xFF)
+                    if ((segmentTable[i].toInt() and 0xFF) < 255) packets++ // a lacing value below 255 ends a packet
+                }
 
                 val pageData = ByteArray(pageSize)
                 val read = fis.read(pageData)
@@ -1724,7 +1729,9 @@ class AudioPlayerManager private constructor() {
             var totalRead = 0
 
             var serial: Int? = null
-            while (totalRead < 1500000 && fis.read(header) == 27) {
+            // The tags are in the first 3 packets (Vorbis: id, comments, setup; Opus: head, tags): not the 1.5 MB after them
+            var packets = 0
+            while (totalRead < 1500000 && packets < 3 && fis.read(header) == 27) {
                 if (header[0] != 'O'.code.toByte() || header[1] != 'g'.code.toByte() || header[2] != 'g'.code.toByte() || header[3] != 'S'.code.toByte()) break
                 if (serial == null) {
                     serial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
@@ -1736,7 +1743,10 @@ class AudioPlayerManager private constructor() {
                 fis.read(segmentTable)
 
                 var pageSize = 0
-                for (i in 0 until pageSegments) pageSize += (segmentTable[i].toInt() and 0xFF)
+                for (i in 0 until pageSegments) {
+                    pageSize += (segmentTable[i].toInt() and 0xFF)
+                    if ((segmentTable[i].toInt() and 0xFF) < 255) packets++ // a lacing value below 255 ends a packet
+                }
 
                 val pageData = ByteArray(pageSize)
                 val read = fis.read(pageData)
