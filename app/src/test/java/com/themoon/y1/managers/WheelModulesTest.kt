@@ -26,7 +26,15 @@ class WheelModulesTest {
     @Test
     fun eachBootScriptChecksItsMarker() {
         assertTrue(File("src/y1/assets/wheel/boot.sh").readText().contains("!= a5"))
-        assertTrue(File("src/y2/assets/wheel/boot.sh").readText().contains("!= a6"))
-        assertTrue(File("../tools/y2_wheel/y2_wheelangle.c").readText().contains("#define PATCH_MARKER 0xa6"))
+        // Y2: two known kernels, each with its marker. The loader module compares it and gives "classy 0" or "classy 1"
+        // as words 17 and 18 of /proc/tpd_y2_regs; the flasher puts the same markers into the firmware (MOV A,#marker)
+        assertTrue(File("src/y2/assets/wheel/boot.sh").readText().contains("""[ "${'$'}{17}" = classy ] && [ "${'$'}{18}" = 0 ]"""))
+        val loader = File("../tools/y2_wheel/y2_wheelangle.c").readText()
+        val flasher = File("../tools/y2_wheel/y2_wheelfw.c").readText()
+        assertTrue(loader.contains("""sprintf(text + len, "classy %d\n", has_classy())"""))
+        for ((reg, marker) in listOf(9 to "a6", 11 to "a7")) {
+            assertTrue(loader.contains(", $reg, 0x$marker },"))
+            assertTrue(flasher.contains("0x74, 0x$marker,"))
+        }
     }
 }
