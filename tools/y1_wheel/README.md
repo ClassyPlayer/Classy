@@ -28,6 +28,7 @@ made by `y1_wheelfw.ko` at run time (no firmware file in this repository):
 The kernel's update at boot compares the version tag in the controller's EEPROM (`20231204_a32f5dd4`, date and CRC) with
 its own. `install` writes the stock tag after the Classy firmware, so the update keeps it. The tag is erased before each
 write: if a write fails or stops, the next boot writes the stock firmware again (and the boot script tries again).
+`install` first compares the flash: when the controller has the Classy firmware and the stock tag, it writes nothing.
 
 `y1_wheelfw.ko` writes nothing when the kernel's firmware CRC, its tag or a changed place is not as expected.
 Type A and type B (firmware before 2.0.0) have the same firmware and tag.

@@ -39,6 +39,9 @@ File formats, folders, covers, lyrics files, playlists and the known limits: [Fi
 > [!WARNING]
 > A full flash erases the internal storage. First copy your files from it to a computer. Music on the microSD card stays.
 
+> [!IMPORTANT]
+> Y2, releases after `20261215-beta`: the firmware has the partition table of stock firmware 3.2.8, and the system and user data partitions are at a new place. The first install on a player with an older Classy firmware must be a full flash. If Updater CE shows **Keep my settings and media**, turn it off: with the old user data, the player does not start. If SP Flash Tool formatted the player with an older Classy firmware, install with SP Flash Tool (*Firmware Upgrade*): [Y2 boot chain and partition table](tools/rom_assets/README.md#y2-boot-chain-and-partition-table-stock-328).
+
 To install a downloaded firmware file or only the app (APK): [Install](https://classyplayer.github.io/Classy/#install) on the website.
 
 ## Updates

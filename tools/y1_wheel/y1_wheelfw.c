@@ -10,7 +10,8 @@
  *
  * insmod y1_wheelfw.ko mode=probe   : reads the version tag and compares the flash; writes nothing.
  * insmod y1_wheelfw.ko mode=install : erases the tag, writes and verifies the Classy firmware, writes the stock tag back,
- *                                     so the kernel's update at boot sees "same version" and keeps it.
+ *                                     so the kernel's update at boot sees "same version" and keeps it. Writes nothing
+ *                                     when the Classy firmware and the stock tag are there.
  * insmod y1_wheelfw.ko mode=trial   : as install, but the tag stays erased: the next boot puts the stock firmware back.
  * insmod y1_wheelfw.ko mode=stock   : erases the tag, writes and verifies the stock firmware, writes the stock tag back.
  * The tag is erased first: if a write fails or stops, the kernel writes the stock firmware at the next boot.

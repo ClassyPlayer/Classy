@@ -31,7 +31,13 @@ static fn_erase ee_erase;
 static fn_gpio gpio_out;
 static const u8 *stock_fw;
 static u8 *stock_tag;
-static u8 classy_fw[CLASSY_LEN];
+/* A player with more than one known kernel (y2_wheelfw.c) makes STOCK_LEN, STOCK_CRC and CLASSY_LEN the values of the
+ * kernel's firmware, and also defines CLASSY_MAX (the longest Classy firmware) and CLASSY_CRC (the CRC-32 that the
+ * Classy firmware must have). */
+#ifndef CLASSY_MAX
+#define CLASSY_MAX CLASSY_LEN
+#endif
+static u8 classy_fw[CLASSY_MAX];
 
 /* One change of the stock firmware: the bytes at addr must be old[]; they become new[]. */
 struct change {

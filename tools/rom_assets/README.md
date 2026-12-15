@@ -59,6 +59,32 @@ This patched jar removes the title bar (`setTitle(null)`), hides the circular sp
 
 Y1 ROMs (type a|b, Android 4.2) keep the stock jar and boot strings: this jar is the Android 4.4 one, and the app does not install it below Android 4.4 or on a device that is not a Y2.
 
+## Y2 boot chain and partition table: stock 3.2.8
+
+These files are not in the repo: `scripts/build-rom.sh y2` downloads two archives and checks their SHA-256.
+
+| Archive | What the Y2 ROM takes from it |
+|---|---|
+| Y2 base, `rom_y2.zip` of the [`y2-test`](https://github.com/ryan-specter/jj_auto/releases/tag/y2-test) release (an Innioasis test build of 2026-05-18 with root ADB, in a Solar pack) | `system.img`, `userdata.img`, `cache.img`, `secro.img`, `MBR`, and the ramdisks of `boot.img` and `recovery.img` |
+| Innioasis stock firmware 3.2.8, `rom_y2.zip` of the [`3.2.8-fm`](https://github.com/y1-community/y1-stock-rom/releases/tag/3.2.8-fm) release of y1-community/y1-stock-rom (a read-back of a retail player) | the preloader, `lk.bin`, the kernel of `boot.img` and `recovery.img`, the scatter file, `EBR1` (changed, see below) |
+
+| File in the ROM | Content | SHA-256 |
+|---|---|---|
+| `preloader_eastaeon82_wet_kk.bin` | stock, build 2026-08-19 (120,384 bytes) | `7c9957cdb7d8c81c76272e9fe595ae5cde96a4429e68ef93e2b10c833023e3db` |
+| `lk.bin` | stock, as read back: 242,440 bytes and zeros to the partition size (393,216 bytes) | `f90386d286f98d447b5b0ea7e02cafc3a76121c3818246f932949ab48f33bdb5` |
+| kernel in `boot.img` and `recovery.img` | stock, `Linux version 3.4.67 (build@113) #1 SMP PREEMPT Wed Aug 19 10:55:30 CST 2026`, with its MediaTek header (4,944,896 bytes) | `e7f0466fc32f3653659d15f563f4ab74bc66b3bad9e49d25dec930c6c4a85f6c` |
+| `MT6582_Android_scatter.txt` | stock | `e5fe03e9f3219cc9b5ead27892f2ddb722acc16adce3306d27feb87893cd977e` |
+
+[`tools/y2_boot_chain.py`](../y2_boot_chain.py) makes the images and checks them in the audit:
+
+- **`boot.img`, `recovery.img`**: the stock kernel with the ramdisk of the base. The stock ramdisk has no `/sbin/adbd`, `ro.secure=1`, `ro.adb.secure=1` and `persist.sys.usb.config=mass_storage`, and it keeps the music on a FAT partition. The ramdisk of the base has `adbd`, `ro.secure=0`, `ro.adb.secure=0`, `persist.sys.usb.config=mtp,adb` (root ADB) and keeps the music in `/data/media` (`init.ssd.rc`), as `system.img` of the base needs it. The stock images are read-backs of the 16 MB partitions; the new images have the size of their content.
+- **Scatter file**: the stock preloader, `lk.bin` and kernel have the stock partition table in their code: 21 entries, with `EBR2` and `FAT`. The base has 19. The kernel copies the table that the flash tool wrote from the scatter file (PMT) into its own table entry by entry, and does not compare the names. With the scatter file of the base, the kernel would have `expdb` (its panic log) at the start of `/system`, and no reserved area at the end of the flash (the entry `bmtpool`). So the ROM has the stock scatter file: `ANDROID`, `CACHE` and `USRDATA` start 0x80000 bytes later than in the ROMs before. The table on the flash then agrees with the kernel when it has 21 entries: the factory table, or a table that SP Flash Tool wrote from this scatter file. A player that SP Flash Tool formatted with an older Classy ROM has a table of 19 entries, and a flash tool that does not write the table (MTKClient) leaves it: flash such a player with SP Flash Tool (*Firmware Upgrade*).
+- **`EBR1`, `EBR2`**: the stock `EBR1` has `ANDROID`, `CACHE`, `USRDATA` (800 MB) and a link to `EBR2`, which has `FAT` (the rest of the flash). The Y2 ROM has no FAT partition: its `EBR1` gives the rest of the flash to `USRDATA` (as the `EBR1` of the base does) and has no link, and its `EBR2` is empty. The kernel finds `/system`, `/cache` and `/data` by the partition number (5, 6, 7), which is the same.
+
+The first flash of a ROM with this partition table on a player that has an older Classy ROM must be a full flash that also writes `USRDATA` (it erases the internal storage: copy the music from it first). `ANDROID`, `CACHE` and `USRDATA` move, so a flash of only `system.img` puts it 0x80000 bytes away from the partition that the `EBR1` on the player gives, and a flash that keeps the user data (*Keep my settings and media* in Innioasis Updater CE, or *Download Only* without `USRDATA` in SP Flash Tool) leaves a `/data` that does not mount: the player does not start.
+
+A newer stock firmware: change `Y2_STOCK_URL` and the `Y2_STOCK_SHA256`, `Y2_PRELOADER_SHA256`, `Y2_LK_SHA256`, `Y2_KERNEL_SHA256` and `Y2_SCATTER_SHA256` values in `scripts/build-rom.sh`, and build the wheel modules for the new kernel ([`tools/y2_wheel`](../y2_wheel)).
+
 
 ## Format notes
 
