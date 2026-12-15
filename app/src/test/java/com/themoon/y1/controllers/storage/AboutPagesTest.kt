@@ -84,4 +84,41 @@ class AboutPagesTest {
 
         assertEquals(AboutPages.Measure(110L, 2), measure)
     }
+
+    @Test
+    fun aFileManyFoldersDeepIsMeasured() {
+        val music = folder.newFolder("Music")
+        val deep = File(music, (1..20).joinToString("/") { "d$it" }).apply { mkdirs() }
+        File(deep, "a.mp3").writeBytes(ByteArray(100))
+
+        assertEquals(AboutPages.Measure(100L, 1), AboutPages.measure(listOf(music), AboutPages.AUDIO_EXTENSIONS))
+    }
+
+    @Test
+    fun aFolderThatIsALinkIsNotOpened() {
+        val music = folder.newFolder("Music")
+        File(music, "a.mp3").writeBytes(ByteArray(100))
+        try {
+            // A loop: Music/loop is Music
+            java.nio.file.Files.createSymbolicLink(File(music, "loop").toPath(), music.toPath())
+        } catch (e: Exception) {
+            org.junit.Assume.assumeNoException(e)
+        }
+
+        assertEquals(AboutPages.Measure(100L, 1), AboutPages.measure(listOf(music), AboutPages.AUDIO_EXTENSIONS))
+    }
+
+    @Test
+    fun hiddenAndEmptyFilesGiveBytesButAreNotCounted() {
+        val photos = folder.newFolder("Photos")
+        File(photos, "IMG_0001.jpg").writeBytes(ByteArray(300))
+        File(photos, "._IMG_0001.jpg").writeBytes(ByteArray(40))
+        File(photos, "empty.jpg").writeBytes(ByteArray(0))
+        val hidden = File(photos, ".trash/2026").apply { mkdirs() }
+        File(hidden, "old.jpg").writeBytes(ByteArray(200))
+
+        val measure = AboutPages.measure(listOf(photos), AboutPages.PHOTO_EXTENSIONS)
+
+        assertEquals(AboutPages.Measure(540L, 1), measure)
+    }
 }

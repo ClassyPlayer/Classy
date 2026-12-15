@@ -55,30 +55,39 @@ object AboutPages {
 
     /**
      * The files below [dirs] (a folder that is in the list two times, or below another one of the list, counts one
-     * time). [counted]: which files [Measure.files] counts, by lower-case extension; the bytes are those of all files.
+     * time), at each depth; a folder that is a link is not opened (a link can make a loop). The bytes are those of
+     * all files. [counted]: which files [Measure.files] counts, by lower-case extension; as in the media screens, a
+     * file that is empty, hidden (the name starts with a dot: macOS writes a "._" file beside each file) or below a
+     * hidden folder is not counted.
      */
     fun measure(dirs: List<File>, counted: Set<String> = emptySet()): Measure {
-        val roots = dirs.map { it.absoluteFile }.distinct()
+        val roots = dirs.map { canonical(it) ?: it.absoluteFile }.distinct()
         val top = roots.filter { dir -> roots.none { it != dir && dir.path.startsWith(it.path + File.separator) } }
         var bytes = 0L
         var files = 0
-        fun walk(dir: File, depth: Int) {
-            if (depth > MAX_DEPTH) return
-            for (file in dir.listFiles() ?: return) {
+        // The folders to read, each with "it is hidden or below a hidden folder". A list, not a recursion: no depth limit
+        val pending = ArrayList<Pair<File, Boolean>>()
+        for (dir in top) pending.add(dir to false)
+        while (pending.isNotEmpty()) {
+            val (dir, hidden) = pending.removeAt(pending.size - 1)
+            val entries = dir.listFiles() ?: continue
+            for (file in entries) {
+                val isHidden = hidden || file.name.startsWith(".")
                 if (file.isDirectory) {
-                    walk(file, depth + 1)
+                    // The path of a folder here has no link before its name: with a link, its canonical path is another one
+                    if (canonical(file)?.path == file.path) pending.add(file to isHidden)
                 } else {
-                    bytes += file.length()
-                    if (file.extension.lowercase(Locale.US) in counted) files++
+                    val size = file.length()
+                    bytes += size
+                    if (!isHidden && size > 0 && file.extension.lowercase(Locale.US) in counted) files++
                 }
             }
         }
-        for (dir in top) walk(dir, 0)
         return Measure(bytes, files)
     }
 
+    private fun canonical(file: File): File? = try { file.canonicalFile } catch (_: java.io.IOException) { null }
+
     val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "m4b", "aac", "flac", "ogg", "opus", "wav", "wma", "ape")
     val PHOTO_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "bmp", "webp")
-
-    private const val MAX_DEPTH = 12
 }
