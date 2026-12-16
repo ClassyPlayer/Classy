@@ -37,6 +37,7 @@ import com.google.android.exoplayer2.upstream.DefaultAllocator
 import com.google.android.exoplayer2.upstream.DefaultDataSourceFactory
 import com.google.android.exoplayer2.util.Util
 import com.themoon.y1.MainActivity
+import com.themoon.y1.controllers.coverflow.AudiobookBookmarks
 import com.themoon.y1.controllers.coverflow.AudiobookSeriesIndex
 import com.themoon.y1.R
 import com.themoon.y1.StoragePaths
@@ -1468,12 +1469,11 @@ class AudioPlayerManager private constructor() {
                         // Only a file of the Audiobooks folders: music played while the audiobook mode flag was still
                         // set must not become the audiobook that Continue opens.
                         if (isAudiobook && StoragePaths.isUnderAudiobooks(filePath)) {
-                            editor.putString("last_played_audiobook_path", filePath)
-                            // Each book folder remembers its own current file, so reopening a book from the
-                            // Series Cover Flow resumes at its chapter even after other books were played.
-                            for (dir in AudiobookSeriesIndex.foldersAbove(StoragePaths.getAudiobooksDirs(), java.io.File(filePath))) {
-                                editor.putString("audiobook_last_in_" + dir.absolutePath, filePath)
-                            }
+                            // Each book (and book folder) remembers its own current file, so reopening a book
+                            // resumes at its chapter even after other books were played.
+                            for (key in AudiobookBookmarks.keysFor(
+                                java.io.File(filePath), StoragePaths.getAudiobooksDirs(), LibrarySongs.byPath(filePath)
+                            )) editor.putString(key, filePath)
                         }
                         editor.apply()
                     }
