@@ -14,13 +14,13 @@ import com.themoon.y1.voice.VoiceModelDownload
 import com.themoon.y1.voice.VoiceSearch
 
 /**
- * The rows of Settings → Voice: the Voice Search switch, and the speech model that it needs (download, progress,
+ * The rows of Settings → Voice Search: the Voice Search switch, and the speech model that it needs (download, progress,
  * remove). The download can end after the activity was made again, so this takes the activity of now
  * ([MainActivity.instance]) each time. All of it is for the main thread.
  */
 internal object VoiceSettings {
     /** The title of the group (SettingsController): its page shows the progress. */
-    const val GROUP = "Voice"
+    const val GROUP = "Voice Search"
 
     /** Voice Search goes on when the download ends: the download was started from the switch. */
     private var turnOnAfter = false
@@ -182,7 +182,7 @@ internal object VoiceSettings {
         ))
     }
 
-    /** Settings → Voice shows the new values, if it is the screen that shows. */
+    /** Settings → Voice Search shows the new values, if it is the screen that shows. */
     private fun refreshPage() {
         val nav = NavigationManager.getInstance()
         if (nav.currentState == ScreenState.Settings(SettingsSubMode.Group(GROUP))) nav.activeController?.onRefreshUI()

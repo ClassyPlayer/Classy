@@ -257,12 +257,12 @@ footer p { margin: 6px 0; max-width: 62em; }
   <p class="kicker">Buttons</p>
   <h2>Voice Search</h2>
   <p class="sub">Hold Play/Pause, say an artist and a title, and release the button: the song plays. Classy recognises the speech on the player, with no network. The microphone records only while you hold the button.</p>
-  <p class="path">Setting: <em>Main menu → Settings → Voice → Voice Search</em>. It is Off by default: then a hold of Play/Pause stops the music.</p>
+  <p class="path">Setting: <em>Main menu → Settings → Voice Search → Voice Search</em>. It is Off by default: then a hold of Play/Pause stops the music.</p>
 
   <h3 class="part" id="voice-setup">Set it up</h3>
-  <p>Voice Search needs a speech model. <em>English</em> (44 MB) is for English names. <em>Any Language (Beta)</em> (70 MB) hears the sounds of any language and compares them with your library. The models are not in the firmware and not in the app: the player downloads the one that you select, one time, with Wi-Fi.</p>
+  <p>Voice Search needs a speech model. <em>English</em> (44 MB) is for English names. <em>Any Language</em> (70 MB) hears the sounds of any language and compares them with your library. The models are not in the firmware and not in the app: the player downloads the one that you select, one time, with Wi-Fi.</p>
   <ol>
-    <li>On the player, go to <em>Main menu → Settings → Voice → Voice Search</em> and push Center.</li>
+    <li>On the player, go to <em>Main menu → Settings → Voice Search → Voice Search</em> and push Center.</li>
     <li>Select the model. The download starts, and the player shows the progress. You can push Back and use the player: the download continues, also with the screen off.</li>
     <li>When the download ends, Voice Search goes On. Wait approximately 10 s while the model loads. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
   </ol>
@@ -277,10 +277,10 @@ footer p { margin: 6px 0; max-width: 62em; }
     <li>On a computer, download these three files: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/encoder_model.ort"><code>encoder_model.ort</code></a>, <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/decoder_model_merged.ort"><code>decoder_model_merged.ort</code></a> and <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/tokens.txt"><code>tokens.txt</code></a> (from <a href="https://github.com/ClassyPlayer/voice-models">voice-models</a>).</li>
     <li>Make a folder with the name <code>Voice</code> at the top of the internal storage or of the microSD card (the folder that holds <code>Music</code>).</li>
     <li>Copy the three files into <code>Voice</code>. See <a href="index.html#files">Copy files</a> on the main page.</li>
-    <li>On the player, set <em>Main menu → Settings → Voice → Voice Search</em> to On.</li>
+    <li>On the player, set <em>Main menu → Settings → Voice Search → Voice Search</em> to On.</li>
   </ol>
   <ul class="points">
-    <li>For <em>Any Language (Beta)</em>, copy these two files in place of the three: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/model.int8.onnx"><code>model.int8.onnx</code></a> and <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/tokens.txt"><code>tokens.txt</code></a>.</li>
+    <li>For <em>Any Language</em>, copy these two files in place of the three: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/model.int8.onnx"><code>model.int8.onnx</code></a> and <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/tokens.txt"><code>tokens.txt</code></a>.</li>
     <li>Classy copies the model into its own data. After the first <em>Listening...</em>, you can delete the <code>Voice</code> folder.</li>
   </ul>
 
@@ -293,7 +293,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <div class="table-wrap"><table class="ref">
     <thead><tr><th>You say</th><th>What plays</th></tr></thead>
     <tbody>
-      <tr><td>The artist and the title</td><td>That song. The other songs of the artist are in the queue.</td></tr>
+      <tr><td>The artist and the title</td><td>That song, in its album: the songs after it on the album play next (<a href="#voice-in">Song Queue</a>).</td></tr>
       <tr><td>The title, “by”, the artist</td><td>The same: “505 by Arctic Monkeys”.</td></tr>
       <tr><td>Only a title</td><td>That song. If two or more artists have a song with this title, a list shows.</td></tr>
       <tr><td>Only an artist</td><td>All songs of the artist, from the first one.</td></tr>
@@ -307,10 +307,11 @@ footer p { margin: 6px 0; max-width: 62em; }
   </ul>
 
   <h3 class="part" id="voice-in">What it finds</h3>
-  <p class="path">Setting: <em>Main menu → Settings → Voice → Search In</em>.</p>
+  <p class="path">Setting: <em>Main menu → Settings → Voice Search → Search In</em>.</p>
   <ul class="points">
     <li><em>Artists</em>, <em>Albums</em> and <em>Songs</em> are On by default. <em>Playlists</em>, <em>Audiobooks</em> and <em>Books</em> are Off: more names make more wrong matches.</li>
     <li>Say an album, an audiobook or a book by its name, or together with its artist or author. An album or a playlist plays from its first song, an audiobook from the place where you stopped, and a book opens.</li>
+    <li><em>Song Queue</em>, in the same menu, is for a song that you say: with <em>Album</em> (the default) the song plays in its album, with <em>Artist</em> all songs of the artist are in the queue. A song with no album uses its artist.</li>
     <li>A song and an album with the same name show as a list, with <em>Album</em> at the right. With the screen off, the album plays.</li>
     <li>The words of an artist name can be in the other order: “Yonezu Kenshi” is the same as “Kenshi Yonezu”. This is for names of two or three words.</li>
     <li>After <em>Books</em> goes On, the player can need some seconds to read the books.</li>
@@ -325,7 +326,7 @@ footer p { margin: 6px 0; max-width: 62em; }
       <tr><td>No match. “…”</td><td>Nothing in <em>Search In</em> is near the heard text, which shows between the quotation marks. The music that played before plays again.</td></tr>
       <tr><td>Nothing heard.</td><td>The recording has no speech. Speak when <em>Listening...</em> shows, near the player.</td></tr>
       <tr><td>Voice Search is getting ready...</td><td>The model loads (approximately 8 s on a Y2). Hold Play/Pause again after some seconds.</td></tr>
-      <tr><td>Download the speech model in Settings &gt; Voice.</td><td>The speech model is not on the player. Do the steps in <a href="#voice-setup">Set it up</a>.</td></tr>
+      <tr><td>Download the speech model in Settings &gt; Voice Search.</td><td>The speech model is not on the player. Do the steps in <a href="#voice-setup">Set it up</a>.</td></tr>
       <tr><td>No microphone.</td><td>Classy cannot open the microphone of the player.</td></tr>
     </tbody>
   </table></div>
@@ -341,8 +342,8 @@ footer p { margin: 6px 0; max-width: 62em; }
 
   <h3 class="part" id="voice-limits">Limits</h3>
   <ul class="points">
-    <li>The <em>English</em> model is for English. Names in other languages frequently do not match. <em>Any Language (Beta)</em> is for these names.</li>
-    <li>With <em>Any Language (Beta)</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) cannot. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
+    <li>The <em>English</em> model is for English. Names in other languages frequently do not match. <em>Any Language</em> is for these names.</li>
+    <li>With <em>Any Language</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) cannot. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
     <li>With the <em>English</em> model, a name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
     <li>Voice Search does not find podcasts, videos and the smart playlists (<em>Recently Played</em>, <em>Top 25 Most Played</em>).</li>
     <li>During a USB drive connection to a computer, nothing plays.</li>
@@ -354,7 +355,7 @@ footer p { margin: 6px 0; max-width: 62em; }
     <ul>
       <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceNames</code> (the saved readings of the names, <code>voice-names.tsv</code>), <code>VoiceTargets</code> (albums, playlists, audiobooks), <code>VoiceModel</code> (the models, their files and checksums) and <code>VoiceModelDownload</code>.</li>
       <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx. The models are Moonshine tiny (English) and ZIPA small (any language, writes IPA). It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
-      <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off) and <code>Prefs.VOICE_IN_…</code> (<em>Search In</em>).</li>
+      <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off) and <code>Prefs.VOICE_IN_…</code> (<em>Search In</em>), <code>Prefs.VOICE_SONG_IN_ALBUM</code> (<em>Song Queue</em>).</li>
       <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>
       <li><strong>Tests:</strong> <code>app/src/test/java/com/themoon/y1/voice/</code>.</li>
     </ul>

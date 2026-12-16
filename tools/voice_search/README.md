@@ -1,12 +1,12 @@
 # Voice Search files
 
-Voice Search (*Settings → Voice → Voice Search*) recognises speech on the player, with no network.
+Voice Search (*Settings → Voice Search → Voice Search*) recognises speech on the player, with no network.
 
 | File | Where | What |
 |---|---|---|
 | `libclassy_asr.so` | In the APK (`app/src/main/jniLibs/armeabi-v7a`) | The recogniser: `classy-asr.cc` on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and ONNX Runtime, a static ARMv7 program. It has the name of a library so that Android unpacks it ready to start. |
-| `encoder_model.ort`, `decoder_model_merged.ort`, `tokens.txt` | In the app's own files (44 MB, not in the APK) | The model: Moonshine tiny, English, quantized. *Settings → Voice* downloads it from [voice-models](https://github.com/ClassyPlayer/voice-models). Classy also copies it from a `Voice` folder at the top of the internal storage or the SD card. |
-| `model.int8.onnx`, `tokens.txt` | In the app's own files (70 MB, not in the APK) | The other model, *Any Language (Beta)*: [ZIPA](https://github.com/lingjzhu/zipa) small, CR-CTC, int8 (CC BY 4.0), from the `asr-models` release of sherpa-onnx. It writes the sounds that it hears (IPA, no spaces), and `VoiceSounds.kt` compares them with the library. The same recogniser runs it, with `--zipformer-ctc-model`. |
+| `encoder_model.ort`, `decoder_model_merged.ort`, `tokens.txt` | In the app's own files (44 MB, not in the APK) | The model: Moonshine tiny, English, quantized. *Settings → Voice Search* downloads it from [voice-models](https://github.com/ClassyPlayer/voice-models). Classy also copies it from a `Voice` folder at the top of the internal storage or the SD card. |
+| `model.int8.onnx`, `tokens.txt` | In the app's own files (70 MB, not in the APK) | The other model, *Any Language*: [ZIPA](https://github.com/lingjzhu/zipa) small, CR-CTC, int8 (CC BY 4.0), from the `asr-models` release of sherpa-onnx. It writes the sounds that it hears (IPA, no spaces), and `VoiceSounds.kt` compares them with the library. The same recogniser runs it, with `--zipformer-ctc-model`. |
 
 ## Build
 

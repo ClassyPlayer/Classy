@@ -277,13 +277,15 @@ class SettingsController(
             toggle("Hold Back for Now Playing", Prefs.BACK_HOLD_NOW_PLAYING),
         )),
         // Hold Play/Pause, and the speech model that it needs (VoiceSettings)
-        SettingsGroup("Voice", listOf(
+        SettingsGroup("Voice Search", listOf(
             // On: the model loads now (about 8 s), or the question to download it; Off: its memory is free again
             toggle("Voice Search", { Prefs.VOICE_SEARCH.get(prefs) }, { on -> mainActivity?.let { VoiceSettings.setVoiceSearch(it, on) } }),
             action("Speech Model", { VoiceSettings.modelValue(activity, localize) }, opens = true) {
                 mainActivity?.let { VoiceSettings.openModel(it) }
             },
             action("Search In") { openPage("VoiceSearchIn") },
+            // What plays after a song that was found
+            toggle("Song Queue", Prefs.VOICE_SONG_IN_ALBUM, { localize(if (it) "Album" else "Artist") }),
         )),
         SettingsGroup("Connectivity", listOf(
             // On, Off or Wait..., as on the Power screen (onRadioStateChanged shows a change)
@@ -1000,10 +1002,7 @@ class SettingsController(
             Notice.show(activity, localize("Menu order saved."))
         })
 
-    /**
-     * Settings → Menus → Cover Flow: the albums with the release type Single or EP show or not (ReleaseTypes). Untagged
-     * Singles counts an album with no type and few tracks as a single; it is grey while the singles show.
-     */
+    /** Settings → Voice Search → Search In. */
     private val voiceSearchInRows: List<SettingRow> by lazy {
         listOf(
             "Artists" to Prefs.VOICE_IN_ARTISTS, "Albums" to Prefs.VOICE_IN_ALBUMS, "Songs" to Prefs.VOICE_IN_SONGS,
@@ -1011,6 +1010,10 @@ class SettingsController(
         ).map { (label, pref) -> rows.toggle(label, pref) { mainActivity?.let { com.themoon.y1.voice.VoiceSearch.onLibraryChanged(it) } } }
     }
 
+    /**
+     * Settings → Menus → Cover Flow: the albums with the release type Single or EP show or not (ReleaseTypes). Untagged
+     * Singles counts an album with no type and few tracks as a single; it is grey while the singles show.
+     */
     private val coverFlowRows: List<SettingRow> by lazy { with(rows) { listOf(
         toggle("Show Singles", Prefs.COVER_FLOW_SINGLES) { mainActivity?.rebuildUniqueAlbumList() },
         // Under Show Singles, which makes it grey

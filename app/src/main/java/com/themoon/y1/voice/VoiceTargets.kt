@@ -19,7 +19,7 @@ object VoiceTargets {
      * [songsToo]: songs are also searched, so a single that has the name of its one song is left out.
      */
     fun albums(songs: List<SongItem>, byArtist: Boolean, order: Comparator<SongItem>, songsToo: Boolean): List<VoiceTarget> {
-        val index = AlbumIndex.of(songs.filter { it.album.isNotBlank() && it.album != "Unknown Album" }, byArtist)
+        val index = AlbumIndex.of(songs.filter(::hasAlbum), byArtist)
         val kept = LinkedHashMap<Pair<String, String>, VoiceTarget>()
         for (first in index.firstSongs) {
             val tracks = index.songs.getValue(AlbumKey.of(first, byArtist))
@@ -34,6 +34,19 @@ object VoiceTargets {
         }
         return kept.values.toList()
     }
+
+    /**
+     * The positions in [songs] that play with the song [track]: its album in [order], as the album screen shows it, or
+     * with [inAlbum] false the songs of its artist. A song with no album plays with its artist.
+     */
+    fun songQueue(songs: List<SongItem>, track: Int, inAlbum: Boolean, byArtist: Boolean, order: Comparator<SongItem>): List<Int> {
+        val song = songs[track]
+        if (!inAlbum || !hasAlbum(song)) return songs.indices.filter { songs[it].artist == song.artist }
+        val album = AlbumKey.of(song, byArtist)
+        return songs.indices.filter { AlbumKey.of(songs[it], byArtist) == album }.sortedWith(Comparator { a, b -> order.compare(songs[a], songs[b]) })
+    }
+
+    private fun hasAlbum(song: SongItem) = song.album.isNotBlank() && song.album != "Unknown Album"
 
     /** The audiobooks of [library], one for each book tag and author as in Audiobooks → Books. [order]: the files of one book in play order. */
     fun audiobooks(library: List<SongItem>, order: (List<File>) -> List<File>): List<VoiceTarget> =

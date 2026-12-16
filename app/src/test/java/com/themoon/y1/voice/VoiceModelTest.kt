@@ -64,9 +64,9 @@ class VoiceModelTest {
     @Test
     fun eachLanguageFileTranslatesTheVoiceTexts() {
         LanguageFiles.assertEachFileTranslates(VoiceModel.values().map { it.label } + listOf(
-            "Voice", "Voice Search", "Speech Model", "Not Downloaded", "Which language do you say names in? Wi-Fi is needed.", "Cancel Download",
+            "Voice Search", "Song Queue", "Album", "Artist", "Speech Model", "Not Downloaded", "Which language do you say names in? Wi-Fi is needed.", "Cancel Download",
             "Speech model downloaded.", "Hold Play/Pause and say the artist and the title.",
-            "Download the speech model in Settings > Voice.", "Remove the speech model? Voice Search turns off.",
+            "Download the speech model in Settings > Voice Search.", "Remove the speech model? Voice Search turns off.",
             "The files in the Voice folder stay on the storage."
         ))
     }

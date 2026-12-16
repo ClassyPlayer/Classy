@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
  * The speech recogniser: a separate program (`classy-asr`, a static build of sherpa-onnx) that stays loaded with its
  * model, because the load of the English model takes about 8 s on the Y2 and one phrase about 1.5 s.
  * The program is in the APK, with the native libraries (`libclassy_asr.so`; source and build: `tools/voice_search`),
- * so nothing on the storage can take its place. The models ([VoiceModel]) are not in the APK: Settings > Voice
+ * so nothing on the storage can take its place. The models ([VoiceModel]) are not in the APK: Settings > Voice Search
  * downloads it to the app's own files ([VoiceModelDownload]), or the user puts it in a `Voice` folder of the storage,
  * and [start] copies it from there (the storage can go away, for example in USB storage mode).
  * A crash of the program cannot stop the app. The program ends by itself when the app ends (its input closes).

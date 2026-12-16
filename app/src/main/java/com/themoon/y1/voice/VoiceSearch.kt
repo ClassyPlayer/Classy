@@ -27,9 +27,9 @@ import java.util.concurrent.FutureTask
 
 /**
  * Voice Search: hold Play/Pause, say an artist and a title ("Arctic Monkeys 505"), release: the track plays.
- * Settings > Voice > Search In tells what it finds: artists, albums, songs, playlists, audiobooks and books.
+ * Settings > Voice Search > Search In tells what it finds: artists, albums, songs, playlists, audiobooks and books.
  * All of it runs on the player, with no network. The microphone is open only while the button is held.
- * Off by default (Settings > Voice > Voice Search); then the hold is Stop, as before.
+ * Off by default (Settings > Voice Search); then the hold is Stop, as before.
  */
 object VoiceSearch {
     private const val TAG = "VoiceSearch"
@@ -131,7 +131,7 @@ object VoiceSearch {
                 // Not started yet, stopped by Android, or the files are new: try again. The state before the
                 // try tells what to show (the try sets it to "loading" at once).
                 VoiceEngine.start(main)
-                Notice.show(main, main.t(if (state == VoiceEngine.State.MISSING) "Download the speech model in Settings > Voice." else "Voice Search is getting ready..."))
+                Notice.show(main, main.t(if (state == VoiceEngine.State.MISSING) "Download the speech model in Settings > Voice Search." else "Voice Search is getting ready..."))
                 return true
             }
         }
@@ -389,9 +389,9 @@ object VoiceSearch {
     }
 
     /**
-     * Plays [hit], or its song [track]. The queue: for an artist all the artist's songs, for a track the songs of its
-     * artist from that track on, so the music continues after it. An album and a playlist play from their first song,
-     * an audiobook from its saved place. A book opens.
+     * Plays [hit], or its song [track]. The queue: for an artist all the artist's songs, for a track its album or the
+     * songs of its artist (Song Queue), from that track on. An album and a playlist play from their first song, an
+     * audiobook from its saved place. A book opens.
      */
     private fun play(main: MainActivity, index: Index, hit: VoiceMatcher.Hit, track: Int = hit.tracks.firstOrNull() ?: -1) {
         // Also for a row of the list: a share can start while the list shows
@@ -413,8 +413,7 @@ object VoiceSearch {
         }
         val songs = index.songs
         val queue: List<Int> = if (hit.kind == VoiceMatcher.Kind.ARTIST) hit.tracks else {
-            val artist = songs[track].artist
-            songs.indices.filter { songs[it].artist == artist }
+            VoiceTargets.songQueue(songs, track, Prefs.VOICE_SONG_IN_ALBUM.get(main.prefs), AlbumKey.byArtist, AlbumTrackOrder.songs(MainActivity.trackNumberMap))
         }
         playFiles(main, queue.map { songs[it].file }, queue.indexOf(track).coerceAtLeast(0))
     }

@@ -33,6 +33,19 @@ class VoiceTargetsTest {
     }
 
     @Test
+    fun aSongPlaysInItsAlbumOrWithItsArtist() {
+        val songs = listOf(
+            song("/m/a", "Two", "Muse", "Album"), song("/m/x", "Other", "Muse", "Second"), song("/m/b", "One", "Muse feat. X", "album"),
+            song("/m/y", "Loose", "Muse", "Unknown Album")
+        )
+        fun queue(track: Int, inAlbum: Boolean) = VoiceTargets.songQueue(songs, track, inAlbum, false, AlbumTrackOrder.songs(mapOf("/m/b" to 1, "/m/a" to 2)))
+        assertEquals(listOf(2, 0), queue(0, inAlbum = true))
+        assertEquals(listOf(0, 1, 3), queue(0, inAlbum = false))
+        // No album: the artist
+        assertEquals(listOf(0, 1, 3), queue(3, inAlbum = true))
+    }
+
+    @Test
     fun anAudiobookIsOneBookOfOneAuthor() {
         val books = VoiceTargets.audiobooks(listOf(
             song("/a/Emma/2", "2", "Austen", "Emma"), song("/a/Emma/1", "1", "Austen", "Emma"), song("/a/x", "x", "Unknown Author", "Solo")

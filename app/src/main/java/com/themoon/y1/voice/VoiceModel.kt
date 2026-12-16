@@ -36,7 +36,7 @@ enum class VoiceModel(
 
     /** ZIPA small (CR-CTC, int8): the sounds of any language. */
     ANY_LANGUAGE(
-        "Any Language (Beta)", "voice-zipa", "zipa-small-crctc-int8-2026-02-12", true,
+        "Any Language", "voice-zipa", "zipa-small-crctc-int8-2026-02-12", true,
         listOf(
             ModelFile("model.int8.onnx", 70_677_867L, "d22fa851fccab37d19dd04f3adf40bbccd984cba66efffbe1d29c431ce24e61a"),
             ModelFile("tokens.txt", 769L, "f8e042a0c9130532b22d03ec7cae2f75a23fbec70c450c31a8efb51787b2b8fe"),
