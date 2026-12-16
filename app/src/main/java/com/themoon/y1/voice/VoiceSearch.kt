@@ -59,7 +59,7 @@ object VoiceSearch {
     /** All that an index is made from: another value needs a new index. */
     private data class IndexKey(
         val version: Int, val size: Int, val bySound: Boolean, val albumsByArtist: Boolean, val searchIn: List<Boolean>,
-        val audiobooks: Int, val playlists: List<File>, val books: Int
+        val audiobooks: Int, val playlists: List<File>, val books: Int, val readings: String
     )
     private var indexTask: FutureTask<Index>? = null
     private var indexKey: IndexKey? = null
@@ -289,7 +289,8 @@ object VoiceSearch {
         val byArtist = AlbumKey.byArtist
         val key = IndexKey(
             MainActivity.musicLibraryVersion, MainActivity.customLibrary.size, bySound, byArtist, listOf(artists, songs, albums, audiobooks, bookList != null),
-            if (audiobooks) MainActivity.audiobookLibraryVersion else 0, playlists, bookList?.booksVersion ?: 0
+            if (audiobooks) MainActivity.audiobookLibraryVersion else 0, playlists, bookList?.booksVersion ?: 0,
+            if (bySound) VoiceReadings.stamp(main.filesDir) else ""
         )
         indexTask?.let { if (indexKey == key) return it }
         val library = synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
@@ -306,12 +307,12 @@ object VoiceSearch {
             targets += VoiceTargets.audiobooks(spoken) { AudiobookSeriesIndex.orderedFiles(it, VoiceTargets.commonFolder(it)) }
             targets += books.map { VoiceTarget(VoiceMatcher.Item(VoiceMatcher.Kind.BOOK, it.title, it.author), listOf(it.file)) }
             val file = File(app.filesDir, NAMES_FILE)
-            val names = VoiceNames(bySound, if (bySound) loadNames(app, file) else emptyMap())
+            val names = if (bySound) VoiceNames(true, loadNames(app, file, key.readings), openReadings(app)) else VoiceNames()
             val tracks = library.map { VoiceMatcher.Track(it.artist, it.title, it.getArtists()) }
             val made = Index(library, targets, VoiceMatcher(tracks, bySound, targets.map { it.item }, artists, songs, names), bySound)
             Log.i(TAG, "index of ${library.size} songs and ${targets.size} others in ${System.currentTimeMillis() - t0} ms, ${names.newNames} new names")
             if (bySound && names.newNames > 0) synchronized(NAMES_FILE) {
-                try { names.save(file, namesStamp(app)) } catch (t: Throwable) { Log.w(TAG, "names: $t") }
+                try { names.save(file, namesStamp(app, key.readings)) } catch (t: Throwable) { Log.w(TAG, "names: $t") }
             }
             made
         }
@@ -321,12 +322,15 @@ object VoiceSearch {
         return task
     }
 
-    private fun loadNames(context: Context, file: File): Map<String, VoiceNames.Name> = synchronized(NAMES_FILE) {
-        try { VoiceNames.load(file, namesStamp(context)) } catch (t: Throwable) { Log.w(TAG, "names: $t"); emptyMap() }
+    private fun openReadings(context: Context): List<VoiceDictionary> =
+        try { VoiceReadings.open(context.filesDir) } catch (t: Throwable) { Log.w(TAG, "name readings: $t"); emptyList() }
+
+    private fun loadNames(context: Context, file: File, readings: String): Map<String, VoiceNames.Name> = synchronized(NAMES_FILE) {
+        try { VoiceNames.load(file, namesStamp(context, readings)) } catch (t: Throwable) { Log.w(TAG, "names: $t"); emptyMap() }
     }
 
-    /** Another build of the app can read a name in another way: the saved names are for this one only. */
-    private fun namesStamp(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).let { "${it.versionCode} ${it.lastUpdateTime}" }
+    /** Another build of the app, or other dictionaries ([readings]), can read a name in another way: the saved names are for these only. */
+    private fun namesStamp(context: Context, readings: String): String = context.packageManager.getPackageInfo(context.packageName, 0).let { "${it.versionCode} ${it.lastUpdateTime} $readings" }
 
     private fun act(main: MainActivity, result: Result?, screenOn: Boolean, mine: Int) {
         if (mine != session || !isEnabled(main)) {

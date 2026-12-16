@@ -9,16 +9,16 @@ import java.io.File
  * model gets a new release there, then new values here.
  */
 enum class VoiceModel(
-    /** The name for the user (a text key): the model, and what languages it is for. */
-    val label: String,
-    /** The folder in the app's files. Each model has its own, because both have a `tokens.txt`. */
-    val folder: String,
+    /** The model, and what languages it is for. */
+    override val label: String,
+    /** Each model has its own, because both have a `tokens.txt`. */
+    override val folder: String,
     release: String,
     /** True when the model writes the sounds that it hears (IPA), not words: the library is then compared by sound ([VoiceSounds]). */
     val bySound: Boolean,
     val format: VoiceFormat,
     files: List<ModelFile>
-) {
+) : VoiceDownload {
     /** Moonshine tiny, English. */
     ENGLISH(
         "Moonshine (English)", "voice", "moonshine-tiny-en-2026-02-27", false, VoiceFormat.MOONSHINE,
@@ -38,14 +38,12 @@ enum class VoiceModel(
         )
     );
 
-    /** [url] is set by the model that has the file. */
-    class ModelFile(val name: String, val size: Long, val sha256: String, val url: String = name)
+    /** [url] is set by the model that has the file. [size] and [sha256] are of the download; with [gzip], the file on the player is unpacked. */
+    class ModelFile(val name: String, val size: Long, val sha256: String, val url: String = name, val gzip: Boolean = false) {
+        fun at(url: String) = ModelFile(name, size, sha256, url, gzip)
+    }
 
-    val files: List<ModelFile> = files.map { ModelFile(it.name, it.size, it.sha256, "$RELEASES/$release/${it.name}") }
-
-    val totalBytes: Long = files.sumOf { it.size }
-
-    val megabytes: Long get() = totalBytes / 1_000_000
+    override val files: List<ModelFile> = files.map { it.at("$RELEASES/$release/${it.name}") }
 
     /** True when the files in [dir] have the sizes of this model: a folder of the user can have another model with the same file names. */
     fun isIn(dir: File): Boolean = files.all { File(dir, it.name).length() == it.size }

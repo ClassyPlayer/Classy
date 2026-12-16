@@ -99,11 +99,12 @@ class VoiceMatcher(
         val artists = if (artist.isEmpty()) emptyList() else listOfNotNull(artist, otherOrder(artist))
         if (bySound) {
             val titles = names.of(title).sounds
-            for ((order, name) in artists.withIndex()) for (a in names.of(name).sounds) {
+            val orders = artists.map { names.of(it).sounds } + if (artist.isEmpty()) emptyList() else listOf(names.of(artist).otherOrder)
+            for ((order, sounds) in orders.withIndex()) for ((i, a) in sounds.withIndex()) {
                 if (title.isEmpty()) keys.add(a)
                 // Also with the title first ("505 by Arctic Monkeys"): the sounds have no spaces to find the "by" with.
-                // The artist and the title can be in different languages.
-                for (t in titles) { keys.add(joined(a, t)); if (order == 0) keys.add(joined(t, a)) }
+                // The artist and the title can be in different languages. Two readings that are both rare are not tried together.
+                for ((j, t) in titles.withIndex()) if (i + j <= MAX_RARE) { keys.add(joined(a, t)); if (order == 0) keys.add(joined(t, a)) }
             }
             if (keys.isEmpty()) keys.addAll(titles)
             return keys.map { codes(it) }
@@ -197,6 +198,9 @@ class VoiceMatcher(
         const val MIN_SCORE = 55
 
         private const val SLOTS = 38
+
+        /** The places of the artist's and the title's reading in their lists, together (only names with a dictionary have so many). */
+        private const val MAX_RARE = 3
 
         private val WORDS = HashMap<String, String>().apply {
             put("zero", "o"); put("oh", "o"); put("mister", "mr"); put("and", "&"); put("versus", "vs")
