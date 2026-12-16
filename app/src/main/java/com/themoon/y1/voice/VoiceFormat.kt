@@ -18,8 +18,8 @@ enum class VoiceFormat(
 
     val fileNames: List<String> = options.map { it.second }
 
-    /** True when [dir] has all files of the format (their content is not read). */
-    fun isComplete(dir: File): Boolean = fileNames.all { File(dir, it).isFile }
+    /** True when [dir] has all files of the format, none of them empty (their content is not read). */
+    fun isComplete(dir: File): Boolean = fileNames.all { File(dir, it).length() > 0 }
 
     /** The arguments of the recogniser for the model in [dir]. */
     fun arguments(dir: File): List<String> = options.map { (option, name) -> "--$option=${File(dir, name).absolutePath}" }

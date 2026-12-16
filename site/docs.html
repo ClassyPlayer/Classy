@@ -257,7 +257,7 @@ footer p { margin: 6px 0; max-width: 62em; }
 <section id="voice" class="prose">
   <p class="kicker">Buttons</p>
   <h2>Voice Search</h2>
-  <p class="sub">Hold Play/Pause, say an artist and a title, and release the button: the song plays. Classy recognises the speech on the player, with no network. The microphone records only while you hold the button.</p>
+  <p class="sub">Hold Play/Pause, say a song, an album or an artist, and release the button: it plays. Classy recognises the speech on the player, with no network. The microphone records only while you hold the button.</p>
   <p class="path">Setting: <em>Main menu → Settings → Voice Search → Voice Search</em>. It is Off by default: then a hold of Play/Pause stops the music.</p>
 
   <h3 class="part" id="voice-setup">Set it up</h3>
@@ -265,7 +265,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <ol>
     <li>On the player, go to <em>Main menu → Settings → Voice Search → Voice Search</em> and push Center.</li>
     <li>Select the model. The download starts, and the player shows the progress. You can push Back and use the player: the download continues, also with the screen off.</li>
-    <li>When the download ends, Voice Search goes On. Wait approximately 10 s while the model loads. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
+    <li>When the download ends, Voice Search goes On. Wait while the model loads: approximately 8 s for <em>Moonshine (English)</em> and 21 s for <em>ZIPA (Any Language)</em> on a Y2. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
   </ol>
   <ul class="points">
     <li>While Voice Search is On, the model stays in the memory (Moonshine: approximately 70 MB, ZIPA: approximately 120 MB). Off makes this memory free.</li>
@@ -308,7 +308,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <ol>
     <li>Hold <strong>Play/Pause</strong>. The button click or vibration comes (if <em>Button Sound</em> or <em>Button Vibration</em> is On) and <em>Listening...</em> shows. The music or the radio pauses.</li>
     <li>Say the artist and the title, for example “Arctic Monkeys, 505”.</li>
-    <li>Release the button. <em>Searching...</em> shows. On a Y2, the answer to a short phrase comes after approximately 1.5 s.</li>
+    <li>Release the button. <em>Searching...</em> shows. On a Y2, the answer to a short phrase comes after approximately 1.5 s with <em>Moonshine (English)</em> and 2 s with <em>ZIPA (Any Language)</em>.</li>
   </ol>
   <div class="table-wrap"><table class="ref">
     <thead><tr><th>You say</th><th>What plays</th></tr></thead>
@@ -342,10 +342,10 @@ footer p { margin: 6px 0; max-width: 62em; }
     <thead><tr><th>The player shows</th><th>What it means</th></tr></thead>
     <tbody>
       <tr><td>Now Playing</td><td>A clear match. It plays at once.</td></tr>
-      <tr><td>A list, with the heard text as its title</td><td>Close matches, 5 at most. Select a row to play it. Push Back to go out: the music that played before plays again.</td></tr>
-      <tr><td>No match. “…”</td><td>Nothing in <em>Search In</em> is near the heard text, which shows between the quotation marks. The music that played before plays again.</td></tr>
+      <tr><td>A list</td><td>Close matches, 5 at most. The title of the list is the heard text (with <em>ZIPA (Any Language)</em>: <em>Voice Search</em>). Select a row to play it. Push Back to go out: the music that played before plays again.</td></tr>
+      <tr><td>No match. “…”</td><td>Nothing in <em>Search In</em> is near the heard text, which shows between the quotation marks (not with <em>ZIPA (Any Language)</em>). The music that played before plays again.</td></tr>
       <tr><td>Nothing heard.</td><td>The recording has no speech. Speak when <em>Listening...</em> shows, near the player.</td></tr>
-      <tr><td>Voice Search is getting ready...</td><td>The model loads (approximately 8 s on a Y2). Hold Play/Pause again after some seconds.</td></tr>
+      <tr><td>Voice Search is getting ready...</td><td>The model loads (8 to 21 s on a Y2). Hold Play/Pause again after some seconds.</td></tr>
       <tr><td>Download the speech model in Settings &gt; Voice Search.</td><td>The speech model is not on the player. Do the steps in <a href="#voice-setup">Set it up</a>.</td></tr>
       <tr><td>No microphone.</td><td>Classy cannot open the microphone of the player.</td></tr>
     </tbody>
@@ -375,7 +375,7 @@ footer p { margin: 6px 0; max-width: 62em; }
     <ul>
       <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceNames</code> (the saved readings of the names, <code>voice-names.tsv</code>), <code>VoiceTargets</code> (albums, playlists, audiobooks), <code>VoiceModel</code> (the models for a download, their files and checksums), <code>VoiceModels</code> (the models on the player and on the storage), <code>VoiceFormat</code> (the file names and the options of the recogniser) and <code>VoiceModelDownload</code>.</li>
       <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx. The models are Moonshine tiny (English) and ZIPA small (any language, writes IPA). It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
-      <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off) and <code>Prefs.VOICE_IN_…</code> (<em>Search In</em>), <code>Prefs.VOICE_SONG_IN_ALBUM</code> (<em>Song Queue</em>).</li>
+      <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off), <code>Prefs.VOICE_MODEL</code> (<em>Speech Model</em>), <code>Prefs.VOICE_IN_…</code> (<em>Search In</em>) and <code>Prefs.VOICE_SONG_IN_ALBUM</code> (<em>Song Queue</em>).</li>
       <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>
       <li><strong>Tests:</strong> <code>app/src/test/java/com/themoon/y1/voice/</code>.</li>
     </ul>

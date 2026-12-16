@@ -86,7 +86,8 @@ internal object VoiceSettings {
         val active = VoiceEngine.active(main)?.id
         val choices = VoiceModels.choices(main.filesDir, StoragePaths.getAllRoots())
         val rows = ArrayList<RowSpec>()
-        if (active == null) rows += RowSpec(main.t("Which language do you say names in? Wi-Fi is needed."), RowLook.INFO)
+        // A model of the storage needs no download
+        if (active == null) rows += RowSpec(main.t(if (choices.any { it.source != null }) "Which language do you say names in?" else "Which language do you say names in? Wi-Fi is needed."), RowLook.INFO)
         for (choice in choices) {
             val installed = choice.installed
             val source = choice.source
@@ -174,7 +175,7 @@ internal object VoiceSettings {
         Prefs.VOICE_SEARCH.set(main.prefs, true)
         VoiceSearch.onSettingChanged(main, true)
         // The label does not name the button, and the hold is no longer Stop
-        Notice.show(main, main.t("Hold Play/Pause and say the artist and the title."), long = true)
+        Notice.show(main, main.t("Hold Play/Pause and say a song, an album or an artist."), long = true)
     }
 
     private fun turnOff(main: MainActivity) {

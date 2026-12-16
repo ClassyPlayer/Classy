@@ -21,6 +21,9 @@ class VoiceModelTest {
             assertFalse(model.isComplete(File(dir, "none")))
             for (file in model.fileNames) {
                 assertFalse(model.isComplete(dir))
+                // An empty file: a copy that did not finish
+                File(dir, file).createNewFile()
+                assertFalse(model.isComplete(dir))
                 File(dir, file).writeText("x")
             }
             assertEquals(model, VoiceFormat.of(dir))
@@ -70,8 +73,8 @@ class VoiceModelTest {
     @Test
     fun eachLanguageFileTranslatesTheVoiceTexts() {
         LanguageFiles.assertEachFileTranslates(VoiceModel.values().map { it.label } + listOf(
-            "Voice Search", "Song Queue", "Album", "Artist", "Speech Model", "Not Downloaded", "Which language do you say names in? Wi-Fi is needed.", "Cancel Download",
-            "Speech model downloaded.", "Hold Play/Pause and say the artist and the title.",
+            "Voice Search", "Song Queue", "Album", "Artist", "Speech Model", "Not Downloaded", "Which language do you say names in? Wi-Fi is needed.", "Which language do you say names in?", "Cancel Download",
+            "Speech model downloaded.", "Hold Play/Pause and say a song, an album or an artist.",
             "Download the speech model in Settings > Voice Search.", "Remove the speech model? Voice Search turns off.",
             "The files in the Voice folder stay on the storage.", "Remove this speech model?",
             "Files Missing", "Copying...", "Could not copy the model."
