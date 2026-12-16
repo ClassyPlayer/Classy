@@ -62,23 +62,30 @@ object VoiceModels {
     }
 
     /**
-     * Copies [model] of a storage into the app's files, only the files that are new there. After an error, the files of
-     * a model that was not whole before are gone again. Can take some ten seconds.
+     * Copies [model] of a storage into the app's files, when a file of it is new there. The files take their place when
+     * all of them are copied: after an error, the model that was there before is still whole. Can take some ten seconds.
      */
     fun copyIn(filesDir: File, model: Model) {
         val dir = target(filesDir, model)
-        val wasWhole = model.format.isComplete(dir)
+        val names = model.format.fileNames
+        if (names.all { isSame(File(model.dir, it), File(dir, it)) }) return
+        val fresh = File(dir.parentFile, ".${dir.name}.new")
         try {
+            fresh.deleteRecursively()
+            if (!fresh.mkdirs()) throw IOException("no folder $fresh")
+            for (name in names) File(model.dir, name).copyTo(File(fresh, name))
+            if (!model.format.isComplete(fresh)) throw IOException("an empty file in ${model.dir}")
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("no folder $dir")
-            for (name in model.format.fileNames) copyWhenNewer(File(model.dir, name), File(dir, name))
-        } catch (t: Throwable) {
-            if (!wasWhole) dir.deleteRecursively()
-            throw t
+            for (name in names) if (!File(fresh, name).renameTo(File(dir, name))) throw IOException("no rename to $dir/$name")
+        } finally {
+            fresh.deleteRecursively()
         }
     }
 
+    private fun isSame(from: File, to: File): Boolean = to.isFile && to.length() == from.length() && to.lastModified() >= from.lastModified()
+
     fun copyWhenNewer(from: File, to: File) {
-        if (to.isFile && to.length() == from.length() && to.lastModified() >= from.lastModified()) return
+        if (isSame(from, to)) return
         val tmp = File(to.parentFile, to.name + ".tmp")
         try {
             from.copyTo(tmp, overwrite = true)

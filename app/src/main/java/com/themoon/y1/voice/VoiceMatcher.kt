@@ -103,7 +103,7 @@ class VoiceMatcher(
                 if (title.isEmpty()) keys.add(a)
                 // Also with the title first ("505 by Arctic Monkeys"): the sounds have no spaces to find the "by" with.
                 // The artist and the title can be in different languages.
-                for (t in titles) { keys.add(a + t); if (order == 0) keys.add(t + a) }
+                for (t in titles) { keys.add(joined(a, t)); if (order == 0) keys.add(joined(t, a)) }
             }
             if (keys.isEmpty()) keys.addAll(titles)
             return keys.map { codes(it) }
@@ -115,13 +115,17 @@ class VoiceMatcher(
         return keys.flatMap { listOf(codes(it), codes(it.replace(" ", ""))) }
     }
 
-    /** The best [limit] entries for [phrase], best first. Entries for the same tracks appear one time. */
-    fun search(phrase: String, limit: Int = 4): List<Hit> {
+    /** [a] and [b] said one after the other: one sound at the end of [a] and at the start of [b] is heard one time ([VoiceSounds.ofIpa]). */
+    private fun joined(a: String, b: String): String = if (a.isNotEmpty() && b.startsWith(a.last())) a + b.substring(1) else a + b
+
+    /** The best [limit] entries for [phrase], best first. Entries for the same tracks appear one time. [books] false: with no books. */
+    fun search(phrase: String, limit: Int = 4, books: Boolean = true): List<Hit> {
         val queries = if (bySound) soundQueries(phrase).map { Query(it) to null } else queries(phrase).map { Query(it.first) to Query(it.second) }
         if (queries.isEmpty()) return emptyList()
         val scored = ArrayList<Pair<Int, Entry>>()
         var floor = MIN_SCORE
         for (e in entries) {
+            if (!books && e.kind == Kind.BOOK) continue
             var best = 0
             for (q in queries) {
                 // Words: the keys with spaces have the even places, those without have the odd places
@@ -306,14 +310,15 @@ class VoiceMatcher(
          * 72 is a first estimate: unsure phrases with the right track first had 76 to 78, a noise had 63.
          * [bySound]: it also needs a lead, because ordinary talk had up to 83 points, but never more than 5 over the next one.
          * A song and an album of one name are not two guesses: the name is clear, and the larger one plays (an artist
-         * before an album before a song).
+         * before an album before a song). Two albums of that name are two guesses.
          */
         fun blindChoice(hits: List<Hit>, bySound: Boolean = false): Hit? {
             val top = hits.firstOrNull() ?: return null
-            val same = hits.filter { it === top || (it.name.isNotEmpty() && it.name == top.name && it.kind != top.kind && !(it.kind.isSong && top.kind.isSong)) }
-            val next = hits.firstOrNull { it !in same }
+            val same = hits.filter { it === top || (it.name.isNotEmpty() && it.name == top.name) }
+            val pick = same.filter { it.score == top.score }.minByOrNull { if (it.kind == Kind.ARTIST) 0 else if (it.kind.isSong) 2 else 1 } ?: top
+            val next = hits.firstOrNull { it !in same || (it !== pick && (it.kind == pick.kind || (it.kind.isSong && pick.kind.isSong))) }
             if (top.score < BLIND_SCORE || (bySound && next != null && top.score - next.score < SOUND_PLAY_MARGIN)) return null
-            return same.filter { it.score == top.score }.minByOrNull { if (it.kind == Kind.ARTIST) 0 else if (it.kind.isSong) 2 else 1 }
+            return pick
         }
 
         const val BLIND_SCORE = 72

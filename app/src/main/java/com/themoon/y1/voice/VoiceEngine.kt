@@ -38,6 +38,16 @@ object VoiceEngine {
     @Volatile var model: VoiceModels.Model? = null
         private set
 
+    /** The model that a load starts the program with; null before the load has found it. */
+    private var loadingModel: VoiceModels.Model? = null
+
+    /** The model that is loaded or that loads now, or null. */
+    val current: VoiceModels.Model? get() = synchronized(lock) { model ?: loadingModel }
+
+    /** True while a model is copied from the storage: a USB share must wait. */
+    @Volatile var readsStorage = false
+        private set
+
     /** Runs after the model was copied from a `Voice` folder (not on the main thread). */
     @Volatile var onCopied: (() -> Unit)? = null
 
@@ -72,6 +82,7 @@ object VoiceEngine {
             try { process?.destroy() } catch (_: Throwable) {}
             try { loading?.destroy() } catch (_: Throwable) {}
             loading = null
+            loadingModel = null
             process = null
             input = null
             lines = null
@@ -89,7 +100,10 @@ object VoiceEngine {
             val files = synchronized(installLock) {
                 // Stopped while it waited for the lock: after a removal, a copy of the Voice folder would bring the model back
                 if (synchronized(lock) { mine != generation }) return
-                prepare(context)?.let { it to program(context, it.dir) }
+                prepare(context)?.let {
+                    synchronized(lock) { if (mine == generation) loadingModel = it }
+                    it to program(context, it.dir)
+                }
             }
             val found = files?.first
             val program = files?.second
@@ -200,6 +214,12 @@ object VoiceEngine {
     /** Runs [change] on the files of the models while no load reads or copies them. Can wait for a copy: not for the main thread. */
     fun <T> changeModels(change: () -> T): T = synchronized(installLock) { change() }
 
+    /** Copies [source] of a storage into the app's files ([VoiceModels.copyIn]). Not for the main thread. */
+    fun copyModel(context: Context, source: VoiceModels.Model) = changeModels {
+        readsStorage = true
+        try { VoiceModels.copyIn(context.filesDir, source) } finally { readsStorage = false }
+    }
+
     /** Deletes [model] from the app's files; a `Voice` folder stays. Not for the main thread. */
     fun removeModel(model: VoiceModels.Model) {
         if (this.model?.id == model.id) stop()
@@ -208,7 +228,8 @@ object VoiceEngine {
 
     /**
      * The model to load. With none in the app's files (for example Voice Search is On after Import Settings), the first
-     * one of a `Voice` folder is copied. A model of the user that changed in its folder is copied again.
+     * one of a `Voice` folder is copied. A model of the user that changed in its folder is copied again; when that fails,
+     * the one that is here loads (a failed copy does not change it).
      */
     private fun prepare(context: Context): VoiceModels.Model? {
         val have = active(context)
@@ -216,7 +237,7 @@ object VoiceEngine {
         if (have?.builtIn != null) return have
         val source = VoiceModels.inStorage(StoragePaths.getAllRoots()).firstOrNull { have == null || (it.id == have.id && it.format == have.format) } ?: return have
         try {
-            VoiceModels.copyIn(context.filesDir, source)
+            copyModel(context, source)
         } catch (t: Throwable) {
             Log.w(TAG, "copy of ${source.dir}: $t")
         }

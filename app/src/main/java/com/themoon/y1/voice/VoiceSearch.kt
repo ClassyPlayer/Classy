@@ -117,6 +117,7 @@ object VoiceSearch {
     /** Another model is selected: it takes the place of the loaded one. A search that runs gives no result. */
     fun onModelChanged(main: MainActivity) {
         if (!isEnabled(main)) return
+        session++
         VoiceEngine.stop()
         VoiceEngine.start(main)
         onLibraryChanged(main)
@@ -261,7 +262,7 @@ object VoiceSearch {
         if (heard.bySound != index.bySound) return null
         val t1 = System.currentTimeMillis()
         // With the screen off, opening a book has no use
-        val hits = index.matcher.search(heard.text, MAX_CHOICES).filter { screenOn || it.kind != VoiceMatcher.Kind.BOOK }
+        val hits = index.matcher.search(heard.text, MAX_CHOICES, books = screenOn)
         val decision = VoiceMatcher.decide(hits, index.bySound)
         Log.i(TAG, "heard \"${heard.text}\" (${speech.size * 1000L / VoiceRecorder.RATE} ms of speech, model ${t1 - t0} ms, match ${System.currentTimeMillis() - t1} ms): " +
             hits.joinToString(" | ") { "${it.kind} ${it.label} ${it.score}" })
@@ -329,7 +330,7 @@ object VoiceSearch {
 
     private fun act(main: MainActivity, result: Result?, screenOn: Boolean, mine: Int) {
         if (mine != session || !isEnabled(main)) {
-            // The setting went off during the search: no result, and the recogniser stays off
+            // The setting went off, or another model was selected, during the search: no result
             resume()
             return
         }
@@ -440,10 +441,13 @@ object VoiceSearch {
         main.changeScreen(MainActivity.STATE_PLAYER)
     }
 
-    /** From the chapter and the place where this book was left, as in the Audiobooks screens. */
+    /** From the chapter and the place where this book was left, as in Audiobook Cover Flow: the bookmark of the book, of its series, then the last one. */
     private fun playAudiobook(main: MainActivity, files: List<File>) {
+        val library = synchronized(MainActivity.audiobookLibrary) { ArrayList(MainActivity.audiobookLibrary) }
+        val series = AudiobookSeriesIndex.seriesFolderForFile(library, StoragePaths.getAudiobooksDirs(), files[0])
         val saved = listOf(
             VoiceTargets.commonFolder(files)?.let { main.prefs.getString("audiobook_last_in_${it.absolutePath}", null) },
+            series?.let { main.prefs.getString("audiobook_series_last_book_${it.absolutePath}", null) },
             main.prefs.getString("last_played_audiobook_path", null)
         )
         val index = saved.map { path -> files.indexOfFirst { it.absolutePath == path } }.firstOrNull { it >= 0 } ?: 0

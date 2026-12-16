@@ -241,4 +241,32 @@ class VoiceMatcherTest {
         // Below the floor from the lengths alone: no comparison, 0
         assertEquals(0, VoiceMatcher.score("ab", "abcdefghijklmnop", floor = 55))
     }
+
+    /** "Sam – Mo" is heard as "samo": the sound where the two names meet comes one time. */
+    @Test
+    fun bySoundTheEndOfTheArtistAndTheStartOfTheTitleAreOneSound() {
+        val m = VoiceMatcher(listOf(Track("Sam", "Mo"), Track("Sam", "Else")), bySound = true)
+        val hits = m.search("s\u00E6mmo\u028A", 5)
+        assertEquals(100, hits.first().score)
+        assertEquals("Sam \u2013 Mo", (VoiceMatcher.decide(hits, bySound = true) as Decision.Play).hit.label)
+    }
+
+    @Test
+    fun withTheScreenOffTwoAlbumsOfOneNameDoNotPlay() {
+        val albums = listOf(VoiceMatcher.Item(Kind.ALBUM, "Home", "Alpha"), VoiceMatcher.Item(Kind.ALBUM, "Home", "Beta"))
+        fun blind(tracks: List<Track>, items: List<VoiceMatcher.Item>) =
+            VoiceMatcher.blindChoice(VoiceMatcher(tracks, true, items).search("ho\u028Am", 5), bySound = true)?.kind
+        assertEquals(null, blind(listOf(Track("Zed", "Home")), albums))
+        assertEquals(Kind.ALBUM, blind(listOf(Track("Zed", "Home")), albums.take(1)))
+        // One artist of that name is not a guess
+        assertEquals(Kind.ARTIST, blind(listOf(Track("Home", "Other")), albums))
+    }
+
+    @Test
+    fun aSearchWithNoBooksFindsTheSongBelowThem() {
+        val books = (1..5).map { VoiceMatcher.Item(Kind.BOOK, "The Dark Side of the Moon", "Author $it") }
+        val m = VoiceMatcher(listOf(Track("Zed", "The Dark Side of the Moons")), items = books)
+        assertTrue(m.search("the dark side of the moon", 5).all { it.kind == Kind.BOOK })
+        assertEquals(Kind.TITLE, m.search("the dark side of the moon", 5, books = false).first().kind)
+    }
 }

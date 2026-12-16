@@ -1,6 +1,5 @@
 package com.themoon.y1.voice
 
-import com.themoon.y1.models.AlbumIndex
 import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.models.SongItem
 import com.themoon.y1.voice.VoiceMatcher.Item
@@ -19,10 +18,11 @@ object VoiceTargets {
      * [songsToo]: songs are also searched, so a single that has the name of its one song is left out.
      */
     fun albums(songs: List<SongItem>, byArtist: Boolean, order: Comparator<SongItem>, songsToo: Boolean): List<VoiceTarget> {
-        val index = AlbumIndex.of(songs.filter(::hasAlbum), byArtist)
+        // Each key is read one time: a scan that runs can change the album of a song
+        val albums = songs.filter(::hasAlbum).groupBy { AlbumKey.of(it, byArtist) }
         val kept = LinkedHashMap<Pair<String, String>, VoiceTarget>()
-        for (first in index.firstSongs) {
-            val tracks = index.songs.getValue(AlbumKey.of(first, byArtist))
+        for (tracks in albums.values) {
+            val first = tracks.first()
             val name = VoiceMatcher.normalize(first.album, allScripts = true)
             if (songsToo && tracks.size == 1 && name == VoiceMatcher.normalize(first.title, allScripts = true)) continue
             val by = AlbumKey.artistOf(first)

@@ -20,6 +20,7 @@ import com.themoon.y1.StoragePaths
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.controllers.settings.ActionScreens
 import com.themoon.y1.controllers.games.GamePlayerController
+import com.themoon.y1.controllers.settings.VoiceSettings
 import com.themoon.y1.core.ApiCompat
 import com.themoon.y1.navigation.NavigationManager
 import com.themoon.y1.photos.PhotoDecoder
@@ -147,6 +148,11 @@ class UsbStorageUiManager(
         if (main?.isBookScanRunning() == true) {
             // The book scan reads the EPUB files on the card
             Notice.error(activity, localize("Wait for the book scan to finish, then try again."))
+            return
+        }
+        if (VoiceSettings.isCopying) {
+            // The copy reads a speech model on the card
+            Notice.error(activity, localize("Wait for the copy of the speech model to finish, then try again."))
             return
         }
         if (UsbMassStorageController.hasShareableVolume(activity) == false) {

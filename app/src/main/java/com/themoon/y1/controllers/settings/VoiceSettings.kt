@@ -43,6 +43,12 @@ internal object VoiceSettings {
     /** The id of the model that is copied from the storage now, or null. */
     private var copying: String? = null
     private var progressKey: Int? = null
+    /** Counts the models that the user selected: a download or a copy that ends after a newer selection does not take its place. */
+    private var requests = 0
+    private var downloadRequest = 0
+
+    /** True while a model is copied from the storage. */
+    val isCopying: Boolean get() = copying != null || VoiceEngine.readsStorage
 
     init {
         // The switch went on with a Voice folder: the Speech Model row changes when the copy ends
@@ -106,8 +112,14 @@ internal object VoiceSettings {
                 enabled = installed != null || source != null || builtIn != null,
                 onClick = {
                     when {
-                        percent != null -> openProgress(main)
-                        installed != null -> use(main, choice.id, turnOn)
+                        percent != null -> {
+                            downloadRequest = ++requests
+                            openProgress(main)
+                        }
+                        installed != null -> {
+                            requests++
+                            use(main, choice.id, turnOn)
+                        }
                         source != null -> copy(main, source, turnOn)
                         builtIn != null -> download(main, builtIn, turnOn)
                     }
@@ -120,11 +132,11 @@ internal object VoiceSettings {
 
     /** Selects the model [id], which is on the player. */
     private fun use(main: MainActivity, id: String, turnOn: Boolean) {
-        val changed = VoiceEngine.active(main)?.id != id || VoiceEngine.model?.id.let { it != null && it != id }
         Prefs.VOICE_MODEL.set(main.prefs, id)
         when {
             !VoiceSearch.isEnabled(main) -> if (turnOn) turnOn(main)
-            changed || VoiceEngine.state !in listOf(VoiceEngine.State.READY, VoiceEngine.State.LOADING) -> {
+            // Also while another model loads
+            VoiceEngine.current?.id != id || VoiceEngine.state !in listOf(VoiceEngine.State.READY, VoiceEngine.State.LOADING) -> {
                 VoiceSearch.onModelChanged(main)
                 Notice.show(main, main.t("Voice Search is getting ready..."))
             }
@@ -138,12 +150,13 @@ internal object VoiceSettings {
         if (copying != null || usb.usbStorageBusy || usb.isStorageOverlayActive) return Notice.show(main, main.t("Please wait a moment..."))
         if (main.filesDir.usableSpace < source.totalBytes + SPACE_MARGIN) return Notice.error(main, main.t("Not enough space"))
         copying = source.id
+        val request = ++requests
         Notice.show(main, main.t("Copying..."))
         refreshPage()
         val app = main.applicationContext
         Thread({
             val done = try {
-                SyncLocks.hold(app, "Classy:VoiceModelCopy", MAX_LOCK_MS) { VoiceEngine.changeModels { VoiceModels.copyIn(app.filesDir, source) } }
+                SyncLocks.hold(app, "Classy:VoiceModelCopy", MAX_LOCK_MS) { VoiceEngine.copyModel(app, source) }
                 true
             } catch (t: Throwable) {
                 Log.w(TAG, "copy of ${source.dir}: $t")
@@ -153,7 +166,7 @@ internal object VoiceSettings {
                 copying = null
                 val now = MainActivity.instance
                 when {
-                    done -> whenReady(app, source.id, turnOn)
+                    done -> whenReady(app, source.id, turnOn, request)
                     now != null -> Notice.error(now, now.t("Could not copy the model."))
                 }
                 refreshPage()
@@ -161,8 +174,10 @@ internal object VoiceSettings {
         }, "VoiceModelCopy").start()
     }
 
-    /** The model [id] came to the player: Voice Search uses it now. */
-    private fun whenReady(app: Context, id: String, turnOn: Boolean) {
+    /** The model [id] came to the player: Voice Search uses it now, if the user selected no other one after [request]. */
+    private fun whenReady(app: Context, id: String, turnOn: Boolean, request: Int) {
+        // The only model is used in each case
+        if (request != requests && VoiceEngine.active(app)?.id != id) return
         val main = MainActivity.instance
         if (main != null) return use(main, id, turnOn)
         // No window now: the next start of the app loads the model
@@ -192,6 +207,7 @@ internal object VoiceSettings {
             return
         }
         turnOnAfter = turnOn
+        downloadRequest = ++requests
         openProgress(main)
         refreshPage()
     }
@@ -238,13 +254,13 @@ internal object VoiceSettings {
 
         val main = MainActivity.instance
         if (main == null) {
-            if (result == VoiceModelDownload.Result.DONE) whenReady(app, model.name, turnOn)
+            if (result == VoiceModelDownload.Result.DONE) whenReady(app, model.name, turnOn, downloadRequest)
             return
         }
         when (result) {
             VoiceModelDownload.Result.DONE -> {
-                whenReady(app, model.name, turnOn)
-                if (!VoiceSearch.isEnabled(main)) Notice.show(main, main.t("Speech model downloaded."))
+                whenReady(app, model.name, turnOn, downloadRequest)
+                if (!VoiceSearch.isEnabled(main) || VoiceEngine.active(main)?.id != model.name) Notice.show(main, main.t("Speech model downloaded."))
             }
             VoiceModelDownload.Result.CANCELLED -> {}
             VoiceModelDownload.Result.NO_WIFI -> {
@@ -260,13 +276,15 @@ internal object VoiceSettings {
 
     /** Asks, then removes [model]. When it is the one in use, another model of the player takes its place; with no other, Voice Search turns off. */
     private fun remove(main: MainActivity, model: VoiceModels.Model) {
-        val next = VoiceModels.installed(main.filesDir).firstOrNull { it.id != model.id }
-        val info = arrayListOf(main.t(if (next == null) "Remove the speech model? Voice Search turns off." else "Remove this speech model?"))
+        fun next() = VoiceModels.installed(main.filesDir).firstOrNull { it.id != model.id }
+        val info = arrayListOf(main.t(if (next() == null) "Remove the speech model? Voice Search turns off." else "Remove this speech model?"))
         if (VoiceModels.inStorage(StoragePaths.getAllRoots()).any { it.id == model.id }) info += main.t("The files in the Voice folder stay on the storage.")
         // No row is selected at the start: one centre push must not remove it
         ActionScreens.open(ActionScreens.Spec(
             name(model.builtIn, model.name) { main.t(it) }, info,
             listOf(ActionScreens.Action(main.t("Remove")) {
+                // Read again: a download can end while this screen shows
+                val next = next()
                 if (next == null) turnOff(main) else if (VoiceEngine.active(main)?.id == model.id) use(main, next.id, turnOn = false)
                 Thread({
                     VoiceEngine.removeModel(model)

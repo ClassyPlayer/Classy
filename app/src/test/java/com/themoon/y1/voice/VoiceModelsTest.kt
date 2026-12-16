@@ -130,4 +130,36 @@ class VoiceModelsTest {
         } catch (_: Exception) {}
         assertFalse(File(app, "voice-own/German").exists())
     }
+
+    @Test
+    fun aModelWithAnEmptyFileIsNotCopied() {
+        put(File(card, "Voice/German"), VoiceFormat.MOONSHINE)
+        val model = VoiceModels.inStorage(roots()).single()
+        File(model.dir, "tokens.txt").writeText("")
+        try {
+            VoiceModels.copyIn(app, model)
+            fail("copied")
+        } catch (_: Exception) {}
+        assertEquals(emptyList<VoiceModels.Model>(), VoiceModels.installed(app))
+    }
+
+    /** A new encoder must not come together with an old decoder. */
+    @Test
+    fun aNewCopyThatFailsKeepsTheWholeOldModel() {
+        put(File(card, "Voice/German"), VoiceFormat.MOONSHINE)
+        val model = VoiceModels.inStorage(roots()).single()
+        VoiceModels.copyIn(app, model)
+        for (name in VoiceFormat.MOONSHINE.fileNames) File(model.dir, name).writeText("new model")
+        File(model.dir, "tokens.txt").delete()
+        try {
+            VoiceModels.copyIn(app, model)
+            fail("copied")
+        } catch (_: Exception) {}
+        val here = File(app, "voice-own/German")
+        assertEquals("model", File(here, "encoder_model.ort").readText())
+        File(model.dir, "tokens.txt").writeText("new tokens")
+        VoiceModels.copyIn(app, model)
+        assertEquals(listOf("new model", "new model", "new tokens"), VoiceFormat.MOONSHINE.fileNames.map { File(here, it).readText() })
+        assertEquals(listOf("German"), File(app, "voice-own").list()?.toList())
+    }
 }
