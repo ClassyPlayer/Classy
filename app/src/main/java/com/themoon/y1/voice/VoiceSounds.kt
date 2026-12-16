@@ -12,7 +12,8 @@ import java.text.Normalizer
  * short vowel of "the" (ə) is not written. Two equal letters next to each other are one, and there are no spaces,
  * because the model writes none.
  *
- * Cyrillic, Hangul and kana have their own tables. A name with Chinese characters has no code: their sound needs a dictionary.
+ * Cyrillic, Hangul and kana have their own tables. The sound of Chinese characters needs a dictionary
+ * ([VoiceDictionary]): with none that knows them, the name has no code.
  */
 object VoiceSounds {
 
@@ -23,10 +24,10 @@ object VoiceSounds {
         return out.toString()
     }
 
-    /** The readings of [name] with no doubles: none when it has no sounds that the tables know. */
-    fun ofName(name: String): List<String> {
+    /** The readings of [name] with no doubles: none when it has no sounds that the tables or the [dictionaries] know. */
+    fun ofName(name: String, dictionaries: List<VoiceDictionary> = emptyList()): List<String> {
         val words = words(name)
-        if (words.any { w -> w.any { isIdeograph(it) } }) return emptyList()
+        if (words.any { w -> w.any { VoiceDictionary.isIdeograph(it) } }) return ofCharacters(words.flatMap { scripts(it) }, dictionaries, otherOrder = false)
         val spellings = respelled(words)
         return (spellings.map { code(it, ::asWritten) } + spellings.map { code(it, ::inEnglish) })
             .filter { it.isNotEmpty() }.distinct().take(MAX_READINGS)
@@ -41,11 +42,43 @@ object VoiceSounds {
         return out.toString()
     }
 
+    /** 米津玄師 has no space, so only a dictionary knows its two parts: the readings with the given name first ("Kenshi Yonezu"). */
+    fun ofOtherOrder(name: String, dictionaries: List<VoiceDictionary>): List<String> {
+        if (dictionaries.isEmpty()) return emptyList()
+        val word = words(name).singleOrNull()?.takeIf { w -> w.any { VoiceDictionary.isIdeograph(it) } } ?: return emptyList()
+        return ofCharacters(listOf(word), dictionaries, otherOrder = true)
+    }
+
+    /** "花西pentatonic" is two words. */
+    private fun scripts(word: String): List<String> {
+        val change = (1 until word.length).firstOrNull { (word[it] < LATIN_END) != (word[it - 1] < LATIN_END) } ?: return listOf(word)
+        return listOf(word.substring(0, change)) + scripts(word.substring(change))
+    }
+
+    /** The readings of each dictionary in turn, because the language of the name is not known: its best one, then its second one. */
+    private fun ofCharacters(words: List<String>, dictionaries: List<VoiceDictionary>, otherOrder: Boolean): List<String> {
+        val each = dictionaries.map { ofCharacters(words, it, otherOrder) }
+        return (0 until (each.maxOfOrNull { it.size } ?: 0)).flatMap { i -> each.mapNotNull { it.getOrNull(i) } }.distinct().take(MAX_CHARACTER_READINGS)
+    }
+
+    private fun ofCharacters(words: List<String>, dictionary: VoiceDictionary, otherOrder: Boolean): List<String> {
+        val readings = words.map { word ->
+            if (word.none { VoiceDictionary.isIdeograph(it) }) listOf(inEnglish(word))
+            else dictionary.read(word).mapNotNull { r ->
+                if (otherOrder && r.parts.size < 2) null
+                else (if (otherOrder) r.parts.reversed() else r.parts).joinToString("") { if (dictionary.japanese) asWritten(it) else Pinyin.code(it) }
+            }.distinct().ifEmpty { return emptyList() }
+        }
+        // The best reading of all words, then another one for one word
+        val first = readings.map { it[0] }
+        val all = arrayListOf(first)
+        for ((i, r) in readings.withIndex()) r.drop(1).mapTo(all) { other -> first.toMutableList().also { it[i] = other } }
+        return all.map { parts -> StringBuilder().also { out -> parts.forEach { out.add(it) } }.toString() }.filter { it.isNotEmpty() }.distinct()
+    }
+
     /** The words of [name] in lower case, with no "(…)" and "feat. …" parts. A digit is its English word. */
     private fun words(name: String): List<String> =
         VoiceMatcher.normalize(name, allScripts = true).split(' ').filter { it.isNotEmpty() }
-
-    private fun isIdeograph(c: Char): Boolean = c in '㐀'..'䶿' || c in '一'..'鿿' || c in '豈'..'﫿'
 
     private fun StringBuilder.add(code: String) { for (c in code) add(c) }
 
@@ -100,6 +133,8 @@ object VoiceSounds {
                 i += group.first.length
                 continue
             }
+            // しょ is one sound ("sho"), not "shi" and "yo"
+            if (word[i] in "ゃゅょャュョ" && i > 0 && word[i - 1] in "しちじぢシチジヂ") out.setLength(out.length - 1)
             out.append(if (isHangul(word[i])) hangul(word, i) else letter(word[i]))
             i++
         }
@@ -280,6 +315,12 @@ object VoiceSounds {
     }
 
     private const val VOWELS = "aeiouy"
+
+    /** Of one name with Chinese characters: each one is a key to compare, and a library can have thousands of such names. */
+    private const val MAX_CHARACTER_READINGS = 6
+
+    /** The letters of Latin scripts are before this one. */
+    private const val LATIN_END = '\u0300'
 
     /** The place of the silent e of [word] (vowel, consonant, e, and maybe s), or -1. */
     private fun silentE(word: String): Int {

@@ -283,6 +283,8 @@ class SettingsController(
             action("Speech Model", { VoiceSettings.modelValue(activity, localize) }, opens = true) {
                 openPage(VoiceSettings.MODELS)
             },
+            // Dictionaries for names in Chinese characters
+            action("Name Readings", { VoiceSettings.readingsValue(activity, localize) }, opens = true) { openPage(VoiceSettings.READINGS) },
             action("Search In") { openPage("VoiceSearchIn") },
             // What plays after a song that was found
             toggle("Song Queue", Prefs.VOICE_SONG_IN_ALBUM, { localize(if (it) "Album" else "Artist") }),
@@ -407,6 +409,7 @@ class SettingsController(
                 "MusicMenuItems" -> return musicMenuItemsSpec()
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
                 VoiceSettings.MODELS -> mainActivity?.let { return VoiceSettings.modelList(it, turnOn = shown.arg.isNotEmpty()) }
+                VoiceSettings.READINGS -> mainActivity?.let { return VoiceSettings.readingsList(it) }
                 "VoiceSearchIn" -> return ListSpec(localize("Search In"), voiceSearchInRows.map { it.make() })
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
@@ -455,7 +458,7 @@ class SettingsController(
             // The same action screen again (new info rows): buildActionUI keeps the selected row; onEnter would not
             shownAction is SettingsSubMode.Action -> buildActionUI(shownAction, ActionScreens.spec(shownAction.key))
             shownAction != null -> buildPowerUI()
-            page is SettingsSubMode.Root || page is SettingsSubMode.Group || (page as? SettingsSubMode.Page)?.id == VoiceSettings.MODELS -> refresh()
+            page is SettingsSubMode.Root || page is SettingsSubMode.Group || (page as? SettingsSubMode.Page)?.id.let { it == VoiceSettings.MODELS || it == VoiceSettings.READINGS } -> refresh()
         }
     }
 
@@ -881,6 +884,8 @@ class SettingsController(
                 "- sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT)\n" +
                 "- Moonshine speech model, English (MIT; a separate download)\n" +
                 "- ZIPA speech model by Zhu et al. (CC BY 4.0; a separate download)\n" +
+                "- Japanese name readings from ENAMDICT, JMdict and KANJIDIC2 by the Electronic Dictionary Research and Development Group (CC BY-SA 4.0, edrdg.org; a separate download)\n" +
+                "- Chinese name readings from pinyin-data and phrase-pinyin-data by mozillazg (MIT; a separate download)\n" +
                 "- OkHttp (Apache License 2.0)\n" +
                 "- Conscrypt (Apache License 2.0)\n" +
                 "- ZXing (Apache License 2.0)\n" +

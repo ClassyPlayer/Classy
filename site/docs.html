@@ -216,6 +216,7 @@ footer p { margin: 6px 0; max-width: 62em; }
         <li><a class="toc-sub" href="#voice-models">Change the model<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-use">Use it<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-in">What it finds<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-readings">Name Readings<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-results">Results<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-screen-off">Screen off<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-limits">Limits<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
@@ -337,6 +338,20 @@ footer p { margin: 6px 0; max-width: 62em; }
     <li>After <em>Books</em> goes On, the player can need some seconds to read the books.</li>
   </ul>
 
+  <h3 class="part" id="voice-readings">Name Readings</h3>
+  <p>The characters of a name such as 米津玄師 do not show how to say it. A dictionary gives the sound to Voice Search, and you can then say “Kenshi Yonezu” or “Yonezu Kenshi”. This works with the <em>ZIPA (Any Language)</em> model only.</p>
+  <ol>
+    <li>Connect the player to Wi-Fi.</li>
+    <li>Go to <em>Main menu → Settings → Voice Search → Name Readings</em>.</li>
+    <li>Push Center on <em>Japanese</em> (3 MB) or <em>Chinese</em> (151 KB). You can have the two.</li>
+  </ol>
+  <ul class="points">
+    <li>Classy then reads the names in the library again. This can need some seconds.</li>
+    <li>To remove a dictionary, push Center on it, then push <em>Remove</em>.</li>
+    <li>Many characters have more than one reading. Classy tries the usual ones, so a rare reading may not match.</li>
+    <li>The dictionaries are made from ENAMDICT, JMdict and KANJIDIC2 of the <a href="https://www.edrdg.org/">Electronic Dictionary Research and Development Group</a> (<a href="https://www.edrdg.org/edrdg/licence.html">CC BY-SA 4.0</a>), and from <a href="https://github.com/mozillazg/pinyin-data">pinyin-data</a> and <a href="https://github.com/mozillazg/phrase-pinyin-data">phrase-pinyin-data</a> (MIT).</li>
+  </ul>
+
   <h3 class="part" id="voice-results">Results</h3>
   <div class="table-wrap"><table class="ref">
     <thead><tr><th>The player shows</th><th>What it means</th></tr></thead>
@@ -363,7 +378,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <h3 class="part" id="voice-limits">Limits</h3>
   <ul class="points">
     <li>The <em>Moonshine (English)</em> model is for English. Names in other languages frequently do not match. <em>ZIPA (Any Language)</em> is for these names.</li>
-    <li>With <em>ZIPA (Any Language)</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) cannot. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
+    <li>With <em>ZIPA (Any Language)</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) need a dictionary: see <a href="#voice-readings">Name Readings</a>. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
     <li>With the <em>Moonshine (English)</em> model, a name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
     <li>Voice Search does not find podcasts, videos and the smart playlists (<em>Recently Played</em>, <em>Top 25 Most Played</em>).</li>
     <li>During a USB drive connection to a computer, nothing plays.</li>
@@ -373,7 +388,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <div class="card dev">
     <h3 class="part" id="voice-dev">For developers</h3>
     <ul>
-      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceNames</code> (the saved readings of the names, <code>voice-names.tsv</code>), <code>VoiceTargets</code> (albums, playlists, audiobooks), <code>VoiceModel</code> (the models for a download, their files and checksums), <code>VoiceModels</code> (the models on the player and on the storage), <code>VoiceFormat</code> (the file names and the options of the recogniser) and <code>VoiceModelDownload</code>.</li>
+      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceNames</code> (the saved readings of the names, <code>voice-names.tsv</code>), <code>VoiceTargets</code> (albums, playlists, audiobooks), <code>VoiceDictionary</code> (the sound of Chinese characters), <code>VoiceReadings</code> (the dictionaries for a download), <code>VoiceModel</code> (the models for a download, their files and checksums), <code>VoiceModels</code> (the models on the player and on the storage), <code>VoiceFormat</code> (the file names and the options of the recogniser) and <code>VoiceModelDownload</code>.</li>
       <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx. The models are Moonshine tiny (English) and ZIPA small (any language, writes IPA). It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
       <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off), <code>Prefs.VOICE_MODEL</code> (<em>Speech Model</em>), <code>Prefs.VOICE_IN_…</code> (<em>Search In</em>) and <code>Prefs.VOICE_SONG_IN_ALBUM</code> (<em>Song Queue</em>).</li>
       <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>
