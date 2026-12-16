@@ -213,6 +213,7 @@ footer p { margin: 6px 0; max-width: 62em; }
         <li><a href="#top">Overview<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a href="#voice">Voice Search<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-setup">Set it up<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
+        <li><a class="toc-sub" href="#voice-models">Change the model<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-use">Use it<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-in">What it finds<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
         <li><a class="toc-sub" href="#voice-results">Results<svg class="chev" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1l4.5 4.5L1 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a></li>
@@ -260,28 +261,47 @@ footer p { margin: 6px 0; max-width: 62em; }
   <p class="path">Setting: <em>Main menu → Settings → Voice Search → Voice Search</em>. It is Off by default: then a hold of Play/Pause stops the music.</p>
 
   <h3 class="part" id="voice-setup">Set it up</h3>
-  <p>Voice Search needs a speech model. <em>English</em> (44 MB) is for English names. <em>Any Language</em> (70 MB) hears the sounds of any language and compares them with your library. The models are not in the firmware and not in the app: the player downloads the one that you select, one time, with Wi-Fi.</p>
+  <p>Voice Search needs a speech model. <em>Moonshine (English)</em> (44 MB) is for English names. <em>ZIPA (Any Language)</em> (70 MB) hears the sounds of any language and compares them with your library. The models are not in the firmware and not in the app: the player downloads the one that you select, one time, with Wi-Fi. You can have more than one model and change between them.</p>
   <ol>
     <li>On the player, go to <em>Main menu → Settings → Voice Search → Voice Search</em> and push Center.</li>
     <li>Select the model. The download starts, and the player shows the progress. You can push Back and use the player: the download continues, also with the screen off.</li>
     <li>When the download ends, Voice Search goes On. Wait approximately 10 s while the model loads. Then hold Play/Pause: the notice <em>Listening...</em> shows.</li>
   </ol>
   <ul class="points">
-    <li><em>Speech Model</em>, in the same menu, shows the progress of the download. Push Center on it to download the model, to cancel the download or to remove the model. One model is on the player at a time: to change it, remove it and download the other one.</li>
-    <li>While Voice Search is On, the model stays in the memory (English: approximately 70 MB, Any Language: approximately 120 MB). Off makes this memory free.</li>
+    <li>While Voice Search is On, the model stays in the memory (Moonshine: approximately 70 MB, ZIPA: approximately 120 MB). Off makes this memory free.</li>
     <li>After a start of the player, the model loads again in the background. During this time, a hold shows <em>Voice Search is getting ready...</em></li>
   </ul>
 
-  <h3 class="part" id="voice-copy">With no Wi-Fi: copy the model</h3>
+  <h3 class="part" id="voice-models">Change the model</h3>
+  <p class="path">Setting: <em>Main menu → Settings → Voice Search → Speech Model</em>.</p>
+  <div class="table-wrap"><table class="ref">
+    <thead><tr><th>At the right of a model</th><th>What Center does</th></tr></thead>
+    <tbody>
+      <tr><td>Nothing</td><td>The model is on the player: Voice Search changes to it. The tick shows the model in use.</td></tr>
+      <tr><td>A size, for example 44 MB</td><td>Downloads the model, then changes to it. Voice Search uses the old model until the download ends.</td></tr>
+      <tr><td>A percentage</td><td>The model downloads. Center shows the progress, and <em>Cancel Download</em>.</td></tr>
+      <tr><td>MicroSD Card, Internal Storage</td><td>The model is in a <a href="#voice-copy"><code>Voice</code> folder</a>: copies it into the data of Classy, then changes to it.</td></tr>
+      <tr><td>Files Missing (grey)</td><td>The folder does not have all files of a model.</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="points">
+    <li>After a change, the new model loads: approximately 8 s for <em>Moonshine (English)</em> and 21 s for <em>ZIPA (Any Language)</em> on a Y2. Only the model in use is in the memory.</li>
+    <li>To remove a model, hold Center on it. When it is the model in use, Voice Search changes to another model that is on the player. When you remove the last one, Voice Search goes Off.</li>
+  </ul>
+
+  <h3 class="part" id="voice-copy">With no Wi-Fi, or with your own model</h3>
   <ol>
-    <li>On a computer, download these three files: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/encoder_model.ort"><code>encoder_model.ort</code></a>, <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/decoder_model_merged.ort"><code>decoder_model_merged.ort</code></a> and <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/tokens.txt"><code>tokens.txt</code></a> (from <a href="https://github.com/ClassyPlayer/voice-models">voice-models</a>).</li>
-    <li>Make a folder with the name <code>Voice</code> at the top of the internal storage or of the microSD card (the folder that holds <code>Music</code>).</li>
-    <li>Copy the three files into <code>Voice</code>. See <a href="index.html#files">Copy files</a> on the main page.</li>
-    <li>On the player, set <em>Main menu → Settings → Voice Search → Voice Search</em> to On.</li>
+    <li>Make a folder with the name <code>Voice</code> at the top of the internal storage or of the microSD card (the folder that holds <code>Music</code>). In it, make a folder for each model, for example <code>Voice/English</code>.</li>
+    <li>On a computer, download the files of the model (from <a href="https://github.com/ClassyPlayer/voice-models">voice-models</a>) and copy them into its folder. See <a href="index.html#files">Copy files</a> on the main page.
+      <br><em>Moonshine (English)</em>: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/encoder_model.ort"><code>encoder_model.ort</code></a>, <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/decoder_model_merged.ort"><code>decoder_model_merged.ort</code></a>, <a href="https://github.com/ClassyPlayer/voice-models/releases/download/moonshine-tiny-en-2026-02-27/tokens.txt"><code>tokens.txt</code></a>.
+      <br><em>ZIPA (Any Language)</em>: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/model.int8.onnx"><code>model.int8.onnx</code></a>, <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/tokens.txt"><code>tokens.txt</code></a>.</li>
+    <li>On the player, select the model in <em>Speech Model</em>, and set <em>Voice Search</em> to On.</li>
   </ol>
   <ul class="points">
-    <li>For <em>Any Language</em>, copy these two files in place of the three: <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/model.int8.onnx"><code>model.int8.onnx</code></a> and <a href="https://github.com/ClassyPlayer/voice-models/releases/download/zipa-small-crctc-int8-2026-02-12/tokens.txt"><code>tokens.txt</code></a>.</li>
-    <li>Classy copies the model into its own data. After the first <em>Listening...</em>, you can delete the <code>Voice</code> folder.</li>
+    <li>Classy copies the model into its own data. Then you can delete its folder.</li>
+    <li>One model can also be in <code>Voice</code> itself, with no folder of its own.</li>
+    <li>Other models of <a href="https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models">sherpa-onnx</a> can work when they have the same file names: Moonshine (the three files of <em>Moonshine (English)</em>) and Zipformer CTC (the two files of <em>ZIPA (Any Language)</em>). The name of the folder is the name in the list. These models are not tested, and a large model can be too slow or too large for the memory of the player.</li>
+    <li>When you change the files of your own model in its folder, Classy takes the newer files at its next start.</li>
   </ul>
 
   <h3 class="part" id="voice-use">Use it</h3>
@@ -342,9 +362,9 @@ footer p { margin: 6px 0; max-width: 62em; }
 
   <h3 class="part" id="voice-limits">Limits</h3>
   <ul class="points">
-    <li>The <em>English</em> model is for English. Names in other languages frequently do not match. <em>Any Language</em> is for these names.</li>
-    <li>With <em>Any Language</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) cannot. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
-    <li>With the <em>English</em> model, a name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
+    <li>The <em>Moonshine (English)</em> model is for English. Names in other languages frequently do not match. <em>ZIPA (Any Language)</em> is for these names.</li>
+    <li>With <em>ZIPA (Any Language)</em>, names in Cyrillic, Korean and Japanese kana can match. Names with Chinese characters (also Japanese kanji) cannot. Say the digits of a number in English, one at a time. The heard text does not show, because it is phonetic signs.</li>
+    <li>With the <em>Moonshine (English)</em> model, a name with no Latin letters or digits (for example in Chinese or Japanese script) cannot match.</li>
     <li>Voice Search does not find podcasts, videos and the smart playlists (<em>Recently Played</em>, <em>Top 25 Most Played</em>).</li>
     <li>During a USB drive connection to a computer, nothing plays.</li>
     <li>Voice Search was tested on a Y2. It is not tested on a Y1.</li>
@@ -353,7 +373,7 @@ footer p { margin: 6px 0; max-width: 62em; }
   <div class="card dev">
     <h3 class="part" id="voice-dev">For developers</h3>
     <ul>
-      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceNames</code> (the saved readings of the names, <code>voice-names.tsv</code>), <code>VoiceTargets</code> (albums, playlists, audiobooks), <code>VoiceModel</code> (the models, their files and checksums) and <code>VoiceModelDownload</code>.</li>
+      <li><strong>Code:</strong> <code>app/src/main/java/com/themoon/y1/voice/</code>: <code>VoiceSearch</code> (the hold, the result), <code>VoiceRecorder</code> (16 kHz mono), <code>VoiceEngine</code> (the recogniser process), <code>VoiceMatcher</code> (the heard text against the library), <code>VoiceSounds</code> (the sound code of names and of IPA), <code>VoiceNames</code> (the saved readings of the names, <code>voice-names.tsv</code>), <code>VoiceTargets</code> (albums, playlists, audiobooks), <code>VoiceModel</code> (the models for a download, their files and checksums), <code>VoiceModels</code> (the models on the player and on the storage), <code>VoiceFormat</code> (the file names and the options of the recogniser) and <code>VoiceModelDownload</code>.</li>
       <li><strong>Recogniser:</strong> <code>classy-asr</code>, a static ARMv7 program on sherpa-onnx. The models are Moonshine tiny (English) and ZIPA small (any language, writes IPA). It is in the APK as <code>libclassy_asr.so</code>. Source, build script and protocol: <code>tools/voice_search/</code>.</li>
       <li><strong>Setting:</strong> <code>Prefs.VOICE_SEARCH</code> (<code>voice_search</code>, default off) and <code>Prefs.VOICE_IN_…</code> (<em>Search In</em>), <code>Prefs.VOICE_SONG_IN_ALBUM</code> (<em>Song Queue</em>).</li>
       <li><strong>Limits of a match:</strong> <code>VoiceMatcher.decide</code> (play, list or no match) and <code>blindChoice</code> (screen off).</li>

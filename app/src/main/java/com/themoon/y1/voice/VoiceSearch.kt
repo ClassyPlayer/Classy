@@ -92,7 +92,7 @@ object VoiceSearch {
         val usb = main.usbStorageManager
         if (!isEnabled(main) || usb.usbStorageBusy || usb.isStorageOverlayActive) return@Runnable
         // With no model there is nothing to search with
-        if ((VoiceEngine.model ?: VoiceEngine.installed(main)) != null) prepareIndex(main)
+        if ((VoiceEngine.model ?: VoiceEngine.active(main)) != null) prepareIndex(main)
     }
 
     /** The setting changed: load the model now, or free its memory. */
@@ -112,6 +112,14 @@ object VoiceSearch {
             resume()
         }
         VoiceEngine.stop()
+    }
+
+    /** Another model is selected: it takes the place of the loaded one. A search that runs gives no result. */
+    fun onModelChanged(main: MainActivity) {
+        if (!isEnabled(main)) return
+        VoiceEngine.stop()
+        VoiceEngine.start(main)
+        onLibraryChanged(main)
     }
 
     /**
@@ -250,14 +258,14 @@ object VoiceSearch {
         VoiceRecorder.writeWav(wav, speech)
         val heard = VoiceEngine.recognize(wav) ?: return null
         // The model changed during the recording: the index is for the other one
-        if (heard.model.bySound != index.bySound) return null
+        if (heard.bySound != index.bySound) return null
         val t1 = System.currentTimeMillis()
         // With the screen off, opening a book has no use
         val hits = index.matcher.search(heard.text, MAX_CHOICES).filter { screenOn || it.kind != VoiceMatcher.Kind.BOOK }
         val decision = VoiceMatcher.decide(hits, index.bySound)
         Log.i(TAG, "heard \"${heard.text}\" (${speech.size * 1000L / VoiceRecorder.RATE} ms of speech, model ${t1 - t0} ms, match ${System.currentTimeMillis() - t1} ms): " +
             hits.joinToString(" | ") { "${it.kind} ${it.label} ${it.score}" })
-        return Result(if (heard.model.bySound && heard.text.isNotEmpty()) null else heard.text, decision, index)
+        return Result(if (heard.bySound && heard.text.isNotEmpty()) null else heard.text, decision, index)
     }
 
     /**
@@ -268,7 +276,7 @@ object VoiceSearch {
      */
     private fun prepareIndex(main: MainActivity): FutureTask<Index> {
         val prefs = main.prefs
-        val bySound = (VoiceEngine.model ?: VoiceEngine.installed(main))?.bySound ?: indexKey?.bySound ?: false
+        val bySound = (VoiceEngine.model ?: VoiceEngine.active(main))?.bySound ?: indexKey?.bySound ?: false
         val artists = Prefs.VOICE_IN_ARTISTS.get(prefs)
         val songs = Prefs.VOICE_IN_SONGS.get(prefs)
         val albums = Prefs.VOICE_IN_ALBUMS.get(prefs)

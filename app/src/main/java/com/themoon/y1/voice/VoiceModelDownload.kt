@@ -84,7 +84,7 @@ object VoiceModelDownload {
         if (!WifiConnect.await(app) { run.cancelled }) return Result.NO_WIFI
         val fetcher = VoiceModelFetcher(run.model.files, VoiceEngine.modelDir(app, run.model), { run.cancelled }) { url -> open(run, url) }
         fetcher.fetch(onProgress)
-        VoiceEngine.replaceModel(app, run.model) { fetcher.install() }
+        VoiceEngine.changeModels { fetcher.install() }
         return Result.DONE
     }
 

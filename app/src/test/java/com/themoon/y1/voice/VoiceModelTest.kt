@@ -16,14 +16,14 @@ class VoiceModelTest {
 
     @Test
     fun aModelIsCompleteOnlyWithAllItsFiles() {
-        for (model in VoiceModel.values()) {
+        for (model in VoiceModel.values().map { it.format }) {
             val dir = tmp.newFolder()
             assertFalse(model.isComplete(File(dir, "none")))
-            for (file in model.files) {
+            for (file in model.fileNames) {
                 assertFalse(model.isComplete(dir))
-                File(dir, file.name).writeText("x")
+                File(dir, file).writeText("x")
             }
-            assertEquals(listOf(model), VoiceModel.values().filter { it.isComplete(dir) })
+            assertEquals(model, VoiceFormat.of(dir))
         }
     }
 
@@ -50,9 +50,15 @@ class VoiceModelTest {
         val dir = File("/data/voice").absoluteFile
         assertEquals(
             listOf("--moonshine-encoder=$dir/encoder_model.ort", "--moonshine-merged-decoder=$dir/decoder_model_merged.ort", "--tokens=$dir/tokens.txt"),
-            VoiceModel.ENGLISH.arguments(dir)
+            VoiceModel.ENGLISH.format.arguments(dir)
         )
-        assertEquals(listOf("--zipformer-ctc-model=$dir/model.int8.onnx", "--tokens=$dir/tokens.txt"), VoiceModel.ANY_LANGUAGE.arguments(dir))
+        assertEquals(listOf("--zipformer-ctc-model=$dir/model.int8.onnx", "--tokens=$dir/tokens.txt"), VoiceModel.ANY_LANGUAGE.format.arguments(dir))
+    }
+
+    /** The recogniser takes the files by the names of the format: the release must have them. */
+    @Test
+    fun eachReleaseHasTheFilesOfItsFormat() {
+        for (model in VoiceModel.values()) assertEquals(model.format.fileNames.toSet(), model.files.map { it.name }.toSet())
     }
 
     /** The sizes in the choice of the model, and in the docs. */
@@ -67,7 +73,8 @@ class VoiceModelTest {
             "Voice Search", "Song Queue", "Album", "Artist", "Speech Model", "Not Downloaded", "Which language do you say names in? Wi-Fi is needed.", "Cancel Download",
             "Speech model downloaded.", "Hold Play/Pause and say the artist and the title.",
             "Download the speech model in Settings > Voice Search.", "Remove the speech model? Voice Search turns off.",
-            "The files in the Voice folder stay on the storage."
+            "The files in the Voice folder stay on the storage.", "Remove this speech model?",
+            "Files Missing", "Copying...", "Could not copy the model."
         ))
     }
 }

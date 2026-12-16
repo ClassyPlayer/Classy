@@ -278,10 +278,10 @@ class SettingsController(
         )),
         // Hold Play/Pause, and the speech model that it needs (VoiceSettings)
         SettingsGroup("Voice Search", listOf(
-            // On: the model loads now (about 8 s), or the question to download it; Off: its memory is free again
+            // On: the model loads now (about 8 s), or the list to select one; Off: its memory is free again
             toggle("Voice Search", { Prefs.VOICE_SEARCH.get(prefs) }, { on -> mainActivity?.let { VoiceSettings.setVoiceSearch(it, on) } }),
             action("Speech Model", { VoiceSettings.modelValue(activity, localize) }, opens = true) {
-                mainActivity?.let { VoiceSettings.openModel(it) }
+                openPage(VoiceSettings.MODELS)
             },
             action("Search In") { openPage("VoiceSearchIn") },
             // What plays after a song that was found
@@ -406,6 +406,7 @@ class SettingsController(
                 "MainMenuItems" -> return mainMenuItemsSpec()
                 "MusicMenuItems" -> return musicMenuItemsSpec()
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
+                VoiceSettings.MODELS -> mainActivity?.let { return VoiceSettings.modelList(it, turnOn = shown.arg.isNotEmpty()) }
                 "VoiceSearchIn" -> return ListSpec(localize("Search In"), voiceSearchInRows.map { it.make() })
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
@@ -454,7 +455,7 @@ class SettingsController(
             // The same action screen again (new info rows): buildActionUI keeps the selected row; onEnter would not
             shownAction is SettingsSubMode.Action -> buildActionUI(shownAction, ActionScreens.spec(shownAction.key))
             shownAction != null -> buildPowerUI()
-            page is SettingsSubMode.Root || page is SettingsSubMode.Group -> refresh()
+            page is SettingsSubMode.Root || page is SettingsSubMode.Group || (page as? SettingsSubMode.Page)?.id == VoiceSettings.MODELS -> refresh()
         }
     }
 

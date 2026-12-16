@@ -228,6 +228,8 @@ object Prefs {
     val BACK_HOLD_NOW_PLAYING = add(BoolPref("back_hold_now_playing", true, PrefGroup.CONTROLS, resettable = true))
     /** Voice Search: a hold of Play/Pause records a phrase and plays what it names ([com.themoon.y1.voice.VoiceSearch]). Off: the hold is Stop. */
     val VOICE_SEARCH = add(BoolPref("voice_search", false, PrefGroup.CONTROLS, resettable = true))
+    /** Settings → Voice Search → Speech Model: the id of the selected model ([com.themoon.y1.voice.VoiceModels.Model.id]); empty or not on the player: the first one that is. */
+    val VOICE_MODEL = add(StringPref("voice_model", "", PrefGroup.CONTROLS))
     /** Settings → Voice Search → Search In: what Voice Search finds. Each kind adds names that a phrase can match by mistake, so the rare ones are off. */
     val VOICE_IN_ARTISTS = add(BoolPref("voice_in_artists", true, PrefGroup.CONTROLS, resettable = true))
     val VOICE_IN_SONGS = add(BoolPref("voice_in_songs", true, PrefGroup.CONTROLS, resettable = true))

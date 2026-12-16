@@ -363,6 +363,22 @@ object ListItemViewFactory {
         return row
     }
 
+    /** A row of a single-choice list ([createCheckListButton]) with a [value] on the right, in the look of the Settings values. */
+    fun createChoiceRowWithValue(context: Context, text: String, isChecked: Boolean, value: String): View {
+        val row = createCheckListButton(context, text, isChecked) as LinearLayout
+        val end = ClassyTextView(context).apply {
+            this.text = value
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = ClassyLayout.px(ClassyMetrics.ROW_TEXT_GAP, context.resources.displayMetrics.density)
+            }
+        }
+        row.addView(end)
+        ClassyLists.styleRow(row, row.getChildAt(1) as TextView, end)
+        FocusLook.of(row).text(end) { ThemeManager.getValueTextColor() }.refresh()
+        return row
+    }
+
     /**
      * A row of the Wi-Fi and Bluetooth lists, like macOS: a tick column on the left (the tick shows only on the
      * chosen row, so the text does not move), the name, then status glyphs in fixed slots on the right (lock, signal,

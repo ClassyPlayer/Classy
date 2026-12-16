@@ -338,7 +338,8 @@ class ListScreen(
             }
             RowLook.VALUE -> ListItemViewFactory.createSettingRow(context, row.label, row.value, row.opens)
             RowLook.CHOICE ->
-                if (row.glyphs.isEmpty()) ListItemViewFactory.createCheckListButton(context, row.label, row.checked)
+                if (row.value.isNotEmpty()) ListItemViewFactory.createChoiceRowWithValue(context, row.label, row.checked, row.value)
+                else if (row.glyphs.isEmpty()) ListItemViewFactory.createCheckListButton(context, row.label, row.checked)
                 else ListItemViewFactory.createChoiceRowWithRightIcons(context, row.label, row.checked, row.glyphs)
             RowLook.SHOWN -> ListItemViewFactory.createShownRow(context, row.label, row.checked)
             RowLook.ICON -> ListItemViewFactory.createTablerListButton(context, row.icon, row.label, row.color)
