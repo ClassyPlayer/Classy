@@ -66,6 +66,15 @@ class VoiceDictionaryTest {
         assertTrue(dictionary(true).read("海").isEmpty())
     }
 
+    /** A truncated or damaged file returns no reading instead of throwing. */
+    @Test
+    fun aTruncatedFileDoesNotThrow() {
+        for (raw in listOf("", "米", "米津", "米津\t", "感\tかん\n米津")) {
+            val d = VoiceDictionary(ByteBuffer.wrap(raw.toByteArray()), japanese = true)
+            assertTrue(raw, d.read("米津玄師").isEmpty())
+        }
+    }
+
     @Test
     fun everyEntryOfTheFileIsFound() {
         val keys = (0x4e00..0x4e00 + 300).map { it.toChar().toString() }
