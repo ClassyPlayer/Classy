@@ -44,6 +44,8 @@ class PrefsTest {
         )
         // Added after the model: Settings → Click Wheel → Letter Jump and Letter Jump Speed
         val added = setOf("letter_jump", "letter_jump_sensitivity", "back_hold_now_playing", "voice_search",
+            // Settings → Voice Search → Search In and Song Queue
+            "voice_in_artists", "voice_in_songs", "voice_in_albums", "voice_in_playlists", "voice_in_audiobooks", "voice_in_books", "voice_song_in_album",
             // Settings → Photos (the slideshow)
             "photos_slide_time", "photos_repeat", "photos_shuffle", "photos_transition",
             // Settings → Click Wheel → Wheel Mode (Y2) and List Glide

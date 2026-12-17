@@ -112,6 +112,7 @@ internal fun MainActivity.rebuildUniqueAlbumListInternal(libraryChanged: Boolean
         // The library index of this library (Music lists, Cover Flow), made now on a background thread from a copy of
         // the songs. The Cover Flow list follows when it is ready; until then the list of the last library stays.
         val version = ++MainActivity.musicLibraryVersion
+        com.themoon.y1.voice.VoiceSearch.onLibraryChanged(this)
         com.themoon.y1.models.LibraryIndexCache.prepare(
             version, synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }, com.themoon.y1.models.AlbumKey.byArtist
         ) { index ->

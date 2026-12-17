@@ -228,6 +228,17 @@ object Prefs {
     val BACK_HOLD_NOW_PLAYING = add(BoolPref("back_hold_now_playing", true, PrefGroup.CONTROLS, resettable = true))
     /** Voice Search: a hold of Play/Pause records a phrase and plays what it names ([com.themoon.y1.voice.VoiceSearch]). Off: the hold is Stop. */
     val VOICE_SEARCH = add(BoolPref("voice_search", false, PrefGroup.CONTROLS, resettable = true))
+    /** Settings → Voice Search → Speech Model: the id of the selected model ([com.themoon.y1.voice.VoiceModels.Model.id]); empty or not on the player: the first one that is. */
+    val VOICE_MODEL = add(StringPref("voice_model", "", PrefGroup.CONTROLS))
+    /** Settings → Voice Search → Search In: what Voice Search finds. Each kind adds names that a phrase can match by mistake, so the rare ones are off. */
+    val VOICE_IN_ARTISTS = add(BoolPref("voice_in_artists", true, PrefGroup.CONTROLS, resettable = true))
+    val VOICE_IN_SONGS = add(BoolPref("voice_in_songs", true, PrefGroup.CONTROLS, resettable = true))
+    val VOICE_IN_ALBUMS = add(BoolPref("voice_in_albums", true, PrefGroup.CONTROLS, resettable = true))
+    val VOICE_IN_PLAYLISTS = add(BoolPref("voice_in_playlists", false, PrefGroup.CONTROLS, resettable = true))
+    val VOICE_IN_AUDIOBOOKS = add(BoolPref("voice_in_audiobooks", false, PrefGroup.CONTROLS, resettable = true))
+    val VOICE_IN_BOOKS = add(BoolPref("voice_in_books", false, PrefGroup.CONTROLS, resettable = true))
+    /** Settings → Voice Search → Song Queue: a song that Voice Search finds plays in its album (on) or with all songs of its artist (off). */
+    val VOICE_SONG_IN_ALBUM = add(BoolPref("voice_song_in_album", true, PrefGroup.CONTROLS, resettable = true))
 
     // --- Connectivity ---
     /** USB Drive: Ask, Always or Never ([UsbDrive]). */
