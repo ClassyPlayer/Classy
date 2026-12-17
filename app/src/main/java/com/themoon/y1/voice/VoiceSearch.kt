@@ -307,11 +307,13 @@ object VoiceSearch {
             targets += VoiceTargets.audiobooks(spoken) { AudiobookSeriesIndex.orderedFiles(it, VoiceTargets.commonFolder(it)) }
             targets += books.map { VoiceTarget(VoiceMatcher.Item(VoiceMatcher.Kind.BOOK, it.title, it.author), listOf(it.file)) }
             val file = File(app.filesDir, NAMES_FILE)
-            val names = if (bySound) VoiceNames(true, loadNames(app, file, key.readings), openReadings(app)) else VoiceNames()
+            val dictionaries = if (bySound) openReadings(app) else null
+            val names = if (bySound) VoiceNames(true, loadNames(app, file, key.readings), dictionaries.orEmpty()) else VoiceNames()
             val tracks = library.map { VoiceMatcher.Track(it.artist, it.title, it.getArtists()) }
             val made = Index(library, targets, VoiceMatcher(tracks, bySound, targets.map { it.item }, artists, songs, names), bySound)
             Log.i(TAG, "index of ${library.size} songs and ${targets.size} others in ${System.currentTimeMillis() - t0} ms, ${names.newNames} new names")
-            if (bySound && names.newNames > 0) synchronized(NAMES_FILE) {
+            // With dictionaries that did not open, the names have no readings: the next start tries again
+            if (dictionaries != null && names.newNames > 0) synchronized(NAMES_FILE) {
                 try { names.save(file, namesStamp(app, key.readings)) } catch (t: Throwable) { Log.w(TAG, "names: $t") }
             }
             made
@@ -322,8 +324,9 @@ object VoiceSearch {
         return task
     }
 
-    private fun openReadings(context: Context): List<VoiceDictionary> =
-        try { VoiceReadings.open(context.filesDir) } catch (t: Throwable) { Log.w(TAG, "name readings: $t"); emptyList() }
+    /** The dictionaries on the player, or null when one does not open. */
+    private fun openReadings(context: Context): List<VoiceDictionary>? =
+        try { VoiceReadings.open(context.filesDir) } catch (t: Throwable) { Log.w(TAG, "name readings: $t"); null }
 
     private fun loadNames(context: Context, file: File, readings: String): Map<String, VoiceNames.Name> = synchronized(NAMES_FILE) {
         try { VoiceNames.load(file, namesStamp(context, readings)) } catch (t: Throwable) { Log.w(TAG, "names: $t"); emptyMap() }

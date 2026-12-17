@@ -54,16 +54,14 @@ class VoiceDictionary(private val data: ByteBuffer, val japanese: Boolean) {
         }
     }
 
-    /** The longest entries that [word] is made of, each with its readings. Kana stays as it is. Null when a character is not known. */
+    /**
+     * The longest entries that [word] is made of, each with its readings. An entry can start with kana (お巡り); other
+     * kana stays as it is. Null when a character is not known.
+     */
     private fun segments(word: String): List<List<String>>? {
         val out = ArrayList<List<String>>()
         var i = 0
         while (i < word.length) {
-            if (!isIdeograph(word[i])) {
-                out.add(listOf(word[i].toString()))
-                i++
-                continue
-            }
             var end = minOf(word.length, i + MAX_KEY)
             while (end > i) {
                 val found = find(word.substring(i, end))?.column(WORD).orEmpty()
@@ -73,7 +71,11 @@ class VoiceDictionary(private val data: ByteBuffer, val japanese: Boolean) {
                 }
                 end--
             }
-            if (end == i) return null
+            if (end == i) {
+                if (isIdeograph(word[i])) return null
+                out.add(listOf(word[i].toString()))
+                end++
+            }
             i = end
         }
         return out
