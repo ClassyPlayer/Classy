@@ -15,6 +15,7 @@ import com.themoon.y1.controllers.connectivity.WebServerController
 import com.themoon.y1.controllers.connectivity.WifiController
 import com.themoon.y1.controllers.connectivity.WifiKeyboardController
 import com.themoon.y1.controllers.coverflow.CoverFlowController
+import com.themoon.y1.controllers.coverflow.AudiobookBookmarks
 import com.themoon.y1.controllers.coverflow.AudiobookSeriesIndex
 import com.themoon.y1.controllers.home.HomeWidgetsController
 import com.themoon.y1.controllers.menu.MainMenuController
@@ -35,6 +36,7 @@ import com.themoon.y1.controllers.sync.WebDavUiController
 import com.themoon.y1.controllers.videos.VideoBrowserController
 import com.themoon.y1.controllers.videos.VideoPlayerController
 import com.themoon.y1.managers.AudioPlayerManager
+import com.themoon.y1.managers.LibrarySongs
 import com.themoon.y1.managers.MediaLibraryManager
 import com.themoon.y1.managers.OtaUpdateManager
 import com.themoon.y1.managers.ShuffleMode
@@ -256,17 +258,13 @@ internal fun MainActivity.initControllers() {
                 if (files.isNotEmpty()) {
                     isAudiobookLibraryMode = true
                     val series = entry.seriesFolder
-                    val ownPath = entry.folder?.let { prefs.getString("audiobook_last_in_${it.absolutePath}", null) }
-                    val resumePath = if (!ownPath.isNullOrEmpty() && files.any { it.absolutePath == ownPath }) ownPath
-                    else if (series != null) {
-                        prefs.getString("audiobook_series_last_book_${series.absolutePath}", null)
-                    } else prefs.getString("last_played_audiobook_path", null)
                     if (series != null) {
                         prefs.edit().putString("audiobook_series_last_played", series.absolutePath).apply()
                     }
                     // A saved place that is not one of this book's files (or none) starts at the first file in order
-                    val selected = if (resumePath.isNullOrEmpty()) 0
-                    else files.indexOfFirst { it.absolutePath == resumePath }.let { if (it < 0) 0 else it }
+                    val selected = AudiobookBookmarks.startIndex(
+                        files, entry.folder, series, { LibrarySongs.byPath(it.absolutePath) }, { prefs.getString(it, null) }
+                    )
                     val offset = prefs.getInt("book_pos_${files[selected].absolutePath}", 0)
                     AudioPlayerManager.getInstance().playTrackListWithOffset(files, selected, offset)
                     changeScreen(ScreenState.Player)
