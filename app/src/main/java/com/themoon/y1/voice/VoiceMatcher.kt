@@ -199,7 +199,10 @@ class VoiceMatcher(
 
         private const val SLOTS = 38
 
-        /** The places of the artist's and the title's reading in their lists, together (only names with a dictionary have so many). */
+        /**
+         * The places of the artist's and the title's reading in their lists, together. Names with a dictionary and some
+         * Cyrillic names have more readings: their last ones are not tried together, to keep the index small.
+         */
         private const val MAX_RARE = 3
 
         private val WORDS = HashMap<String, String>().apply {
