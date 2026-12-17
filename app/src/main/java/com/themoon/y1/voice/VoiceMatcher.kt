@@ -318,6 +318,8 @@ class VoiceMatcher(
             val pick = same.filter { it.score == top.score }.minByOrNull { if (it.kind == Kind.ARTIST) 0 else if (it.kind.isSong) 2 else 1 } ?: top
             val next = hits.firstOrNull { it !in same || (it !== pick && (it.kind == pick.kind || (it.kind.isSong && pick.kind.isSong))) }
             if (top.score < BLIND_SCORE || (bySound && next != null && top.score - next.score < SOUND_PLAY_MARGIN)) return null
+            val rival = same.firstOrNull { it !== pick && it.kind == pick.kind && !it.kind.isSong }
+            if (rival != null && pick.score - rival.score < PLAY_MARGIN) return null
             return pick
         }
 

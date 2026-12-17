@@ -254,12 +254,18 @@ class VoiceMatcherTest {
     @Test
     fun withTheScreenOffTwoAlbumsOfOneNameDoNotPlay() {
         val albums = listOf(VoiceMatcher.Item(Kind.ALBUM, "Home", "Alpha"), VoiceMatcher.Item(Kind.ALBUM, "Home", "Beta"))
-        fun blind(tracks: List<Track>, items: List<VoiceMatcher.Item>) =
-            VoiceMatcher.blindChoice(VoiceMatcher(tracks, true, items).search("ho\u028Am", 5), bySound = true)?.kind
-        assertEquals(null, blind(listOf(Track("Zed", "Home")), albums))
-        assertEquals(Kind.ALBUM, blind(listOf(Track("Zed", "Home")), albums.take(1)))
-        // One artist of that name is not a guess
-        assertEquals(Kind.ARTIST, blind(listOf(Track("Home", "Other")), albums))
+        for (bySound in listOf(true, false)) {
+            fun blind(tracks: List<Track>, items: List<VoiceMatcher.Item>) =
+                VoiceMatcher.blindChoice(VoiceMatcher(tracks, bySound, items).search(if (bySound) "ho\u028Am" else "Home.", 5), bySound)?.kind
+            assertEquals(null, blind(listOf(Track("Zed", "Home")), albums))
+            assertEquals(null, blind(listOf(Track("Zed", "Other")), albums))
+            assertEquals(Kind.ALBUM, blind(listOf(Track("Zed", "Home")), albums.take(1)))
+            // One artist of that name is not a guess
+            assertEquals(Kind.ARTIST, blind(listOf(Track("Home", "Other")), albums))
+        }
+        // With the artist it is clear which one
+        val words = VoiceMatcher(listOf(Track("Zed", "Other")), items = albums)
+        assertEquals(1, VoiceMatcher.blindChoice(words.search("Home by Beta", 5))?.item)
     }
 
     @Test
