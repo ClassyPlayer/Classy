@@ -2,6 +2,8 @@ package com.themoon.y1.voice
 
 import android.content.Context
 import android.util.Log
+import com.themoon.y1.AppPrefs
+import com.themoon.y1.Prefs
 import com.themoon.y1.StoragePaths
 import java.io.BufferedReader
 import java.io.File
@@ -11,12 +13,12 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
- * The speech recogniser: a separate program (`classy-asr`, a static build of sherpa-onnx with the Moonshine tiny
- * model) that stays loaded, because the model load takes about 8 s on the Y2 and one phrase about 1.5 s.
+ * The speech recogniser: a separate program (`classy-asr`, a static build of sherpa-onnx) that stays loaded with its
+ * model, because the load of the English model takes about 8 s on the Y2 and one phrase about 1.5 s.
  * The program is in the APK, with the native libraries (`libclassy_asr.so`; source and build: `tools/voice_search`),
- * so nothing on the storage can take its place. The model ([VoiceModel], 44 MB) is not in the APK: Settings > Voice
- * downloads it to the app's own files ([VoiceModelDownload]), or the user puts it in a `Voice` folder of the storage,
- * and [start] copies it from there (the storage can go away, for example in USB storage mode).
+ * so nothing on the storage can take its place. The models ([VoiceModels]) are not in the APK: Settings > Voice Search
+ * downloads them ([VoiceModelDownload]) or copies them from a `Voice` folder of the storage. More than one can be on the
+ * player, and the selected one ([Prefs.VOICE_MODEL]) is loaded.
  * A crash of the program cannot stop the app. The program ends by itself when the app ends (its input closes).
  */
 object VoiceEngine {
@@ -27,6 +29,23 @@ object VoiceEngine {
     private const val PROGRAM_LIB = "libclassy_asr.so"
 
     @Volatile var state: State = State.OFF
+        private set
+
+    /** What the recogniser heard: words, or sounds when [bySound]. */
+    class Heard(val text: String, val bySound: Boolean)
+
+    /** The model that is loaded, or null. */
+    @Volatile var model: VoiceModels.Model? = null
+        private set
+
+    /** The model that a load starts the program with; null before the load has found it. */
+    private var loadingModel: VoiceModels.Model? = null
+
+    /** The model that is loaded or that loads now, or null. */
+    val current: VoiceModels.Model? get() = synchronized(lock) { model ?: loadingModel }
+
+    /** True while a model is copied from the storage: a USB share must wait. */
+    @Volatile var readsStorage = false
         private set
 
     /** Runs after the model was copied from a `Voice` folder (not on the main thread). */
@@ -63,9 +82,11 @@ object VoiceEngine {
             try { process?.destroy() } catch (_: Throwable) {}
             try { loading?.destroy() } catch (_: Throwable) {}
             loading = null
+            loadingModel = null
             process = null
             input = null
             lines = null
+            model = null
         }
     }
 
@@ -79,22 +100,20 @@ object VoiceEngine {
             val files = synchronized(installLock) {
                 // Stopped while it waited for the lock: after a removal, a copy of the Voice folder would bring the model back
                 if (synchronized(lock) { mine != generation }) return
-                installModel(context)?.let { it to program(context, it) }
+                prepare(context)?.let {
+                    synchronized(lock) { if (mine == generation) loadingModel = it }
+                    it to program(context, it.dir)
+                }
             }
-            val dir = files?.first
+            val found = files?.first
             val program = files?.second
-            if (dir == null || program == null) {
+            if (found == null || program == null) {
                 finish(mine, State.MISSING)
-                Log.w(TAG, if (dir == null) "model files not found" else "no recogniser program in this build")
+                Log.w(TAG, if (found == null) "model files not found" else "no recogniser program in this build")
                 return
             }
             val t0 = System.currentTimeMillis()
-            val p = ProcessBuilder(
-                program.absolutePath, "--num-threads=2",
-                "--moonshine-encoder=${File(dir, VoiceModel.ENCODER).absolutePath}",
-                "--moonshine-merged-decoder=${File(dir, VoiceModel.DECODER).absolutePath}",
-                "--tokens=${File(dir, VoiceModel.TOKENS).absolutePath}"
-            ).directory(dir).start()
+            val p = ProcessBuilder(listOf(program.absolutePath, "--num-threads=2") + found.format.arguments(found.dir)).directory(found.dir).start()
             synchronized(lock) {
                 if (mine != generation) {
                     // Stopped (or stopped and started again) during the start of the program
@@ -121,6 +140,7 @@ object VoiceEngine {
                         process = null
                         input = null
                         lines = null
+                        model = null
                         if (state != State.OFF) state = State.FAILED
                     }
                 }
@@ -133,8 +153,9 @@ object VoiceEngine {
                     process = p
                     input = p.outputStream
                     lines = queue
+                    model = found
                     state = State.READY
-                    Log.i(TAG, "engine ready in ${System.currentTimeMillis() - t0} ms")
+                    Log.i(TAG, "engine (${found.id}) ready in ${System.currentTimeMillis() - t0} ms")
                 } else {
                     try { p.destroy() } catch (_: Throwable) {}
                     if (mine == generation && state == State.LOADING) state = State.FAILED
@@ -148,17 +169,19 @@ object VoiceEngine {
     }
 
     /**
-     * The text that the model hears in [wav], or null when the program does not answer. Takes about 1.5 s for a
+     * What the model hears in [wav], or null when the program does not answer. Takes about 1.5 s for a
      * phrase on the Y2: call it from a background thread. One request at a time: the answers have no number.
      */
     @Synchronized
-    fun recognize(wav: File): String? {
+    fun recognize(wav: File): Heard? {
         val out: OutputStream
+        val by: VoiceModels.Model
         val queue: LinkedBlockingQueue<String>
         synchronized(lock) {
             if (state != State.READY) return null
             out = input ?: return null
             queue = lines ?: return null
+            by = model ?: return null
         }
         return try {
             queue.clear()
@@ -171,8 +194,8 @@ object VoiceEngine {
                     synchronized(lock) { if (lines === queue) { stop(); state = State.FAILED } }
                     null
                 }
-                line.startsWith("OK") -> line.substring(2).trim()
-                else -> ""
+                line.startsWith("OK") -> Heard(line.substring(2).trim(), by.bySound)
+                else -> Heard("", by.bySound)
             }
         } catch (t: Throwable) {
             // The program does not take the request (it ended): the next hold starts it again
@@ -182,34 +205,44 @@ object VoiceEngine {
         }
     }
 
-    /** The folder of the model in the app's files. */
-    fun modelDir(context: Context): File = File(context.filesDir, "voice")
+    /** The folder of [model] in the app's files. */
+    fun modelDir(context: Context, model: VoiceModel): File = File(context.filesDir, model.folder)
 
-    /** True when the model is in the app's files (a download, or a copy of a `Voice` folder). */
-    fun isInstalled(context: Context): Boolean = VoiceModel.isComplete(modelDir(context))
+    /** The model that Voice Search uses (the selected one, if it is on the player), or null with no model. */
+    fun active(context: Context): VoiceModels.Model? = VoiceModels.active(context.filesDir, Prefs.VOICE_MODEL.get(AppPrefs.get(context)))
 
-    /** The `Voice` folder of the storage that has the model, or null. */
-    fun storageFolder(): File? = StoragePaths.getAllRoots().map { File(it, "Voice") }.firstOrNull { VoiceModel.isComplete(it) }
+    /** Runs [change] on the files of the models while no load reads or copies them. Can wait for a copy: not for the main thread. */
+    fun <T> changeModels(change: () -> T): T = synchronized(installLock) { change() }
 
-    /** Runs [change] on the files of the model while no load reads or copies them. Can wait for a copy: not for the main thread. */
-    fun changeModel(change: () -> Unit) = synchronized(installLock) { change() }
-
-    /** Ends the program and deletes the model from the app's files; a `Voice` folder stays. Not for the main thread. */
-    fun removeModel(context: Context) {
-        stop()
-        changeModel { modelDir(context).deleteRecursively() }
+    /** Copies [source] of a storage into the app's files ([VoiceModels.copyIn]). Not for the main thread. */
+    fun copyModel(context: Context, source: VoiceModels.Model) = changeModels {
+        readsStorage = true
+        try { VoiceModels.copyIn(context.filesDir, source) } finally { readsStorage = false }
     }
 
-    /** The folder with the model in the app's files, after a copy from a `Voice` folder of the storage when needed. */
-    private fun installModel(context: Context): File? {
-        val dir = modelDir(context)
-        val source = storageFolder()
-        if (source != null) {
-            dir.mkdirs()
-            for (file in VoiceModel.FILES) copyWhenNewer(File(source, file.name), File(dir, file.name))
-            onCopied?.invoke()
+    /** Deletes [model] from the app's files; a `Voice` folder stays. Not for the main thread. */
+    fun removeModel(model: VoiceModels.Model) {
+        if (this.model?.id == model.id) stop()
+        changeModels { model.dir.deleteRecursively() }
+    }
+
+    /**
+     * The model to load. With none in the app's files (for example Voice Search is On after Import Settings), the first
+     * one of a `Voice` folder is copied. A model of the user that changed in its folder is copied again; when that fails,
+     * the one that is here loads (a failed copy does not change it).
+     */
+    private fun prepare(context: Context): VoiceModels.Model? {
+        val have = active(context)
+        // A model of Classy is always the same
+        if (have?.builtIn != null) return have
+        val source = VoiceModels.inStorage(StoragePaths.getAllRoots()).firstOrNull { have == null || (it.id == have.id && it.format == have.format) } ?: return have
+        try {
+            copyModel(context, source)
+        } catch (t: Throwable) {
+            Log.w(TAG, "copy of ${source.dir}: $t")
         }
-        return if (VoiceModel.isComplete(dir)) dir else null
+        onCopied?.invoke()
+        return active(context)
     }
 
     /**
@@ -224,16 +257,9 @@ object VoiceEngine {
             copy.delete()
             return lib
         }
-        copyWhenNewer(lib, copy)
+        VoiceModels.copyWhenNewer(lib, copy)
         copy.setExecutable(true, true)
         return if (copy.canExecute()) copy else null
-    }
-
-    private fun copyWhenNewer(from: File, to: File) {
-        if (to.isFile && to.length() == from.length() && to.lastModified() >= from.lastModified()) return
-        val tmp = File(to.parentFile, to.name + ".tmp")
-        from.copyTo(tmp, overwrite = true)
-        if (!tmp.renameTo(to)) { to.delete(); tmp.renameTo(to) }
     }
 
     private val END = String(charArrayOf('\u0000'))

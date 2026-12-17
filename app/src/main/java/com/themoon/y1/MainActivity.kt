@@ -321,6 +321,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     /** The Books list reads the books on the card. */
     fun isBookScanRunning(): Boolean = ::booksController.isInitialized && booksController.isScanning
 
+    fun booksControllerOrNull(): com.themoon.y1.controllers.books.BooksController? = if (::booksController.isInitialized) booksController else null
+
     /** The card was shared over USB: the Books lists scan the folders again. */
     fun forgetBooks() {
         if (::booksController.isInitialized) booksController.forget()

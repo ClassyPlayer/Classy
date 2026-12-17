@@ -23,7 +23,7 @@ class VoiceModelFetcherTest {
     private lateinit var dir: File
 
     private fun modelFile(name: String, content: ByteArray) =
-        VoiceModel.ModelFile(name, content.size.toLong(), UpdateSignature.sha256Hex(content))
+        VoiceModel.ModelFile(name, content.size.toLong(), UpdateSignature.sha256Hex(content), "https://example.org/$name")
 
     @Before
     fun setUp() {

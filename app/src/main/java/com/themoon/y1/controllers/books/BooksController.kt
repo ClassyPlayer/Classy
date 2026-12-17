@@ -82,7 +82,12 @@ class BooksController(
     private val screen: ListScreen
 
     private var level: BooksLevel = BooksLevel.Root
-    private var books: List<BookItem>? = null
+    /** The books of the last scan; null before the first one. */
+    var books: List<BookItem>? = null
+        private set
+    /** Changes with each completed scan, for a search that keeps its own list. */
+    var booksVersion = 0
+        private set
     private var byPath: Map<String, BookItem> = emptyMap()
     var isScanning = false
         private set
@@ -179,6 +184,11 @@ class BooksController(
 
     // --- Library ---
 
+    /** Voice Search needs the list, also when Books was not opened yet. */
+    fun scanIfNeeded() {
+        if (books == null && !isScanning) scan()
+    }
+
     private fun scan() {
         isScanning = true
         scanProgress = localize("Indexing books...")
@@ -193,6 +203,7 @@ class BooksController(
             })
             activity.runOnUiThread {
                 setBooks(found)
+                booksVersion++
                 isScanning = false
                 scanProgress = null
                 if (rescanPending) {
