@@ -1,6 +1,7 @@
 package com.themoon.y1.voice
 
 import java.io.File
+import java.io.IOException
 
 private const val READINGS_RELEASE = "https://github.com/ClassyPlayer/voice-models/releases/download/name-readings-2026-12-16"
 
@@ -23,11 +24,23 @@ enum class VoiceReadings(override val label: String, private val japanese: Boole
     fun remove(filesDir: File) { file(filesDir).delete() }
 
     companion object {
+        /** The dictionaries that were opened, with the [stamp] of those files. */
+        class Opened(val stamp: String, val dictionaries: List<VoiceDictionary>)
+
         fun installed(filesDir: File): List<VoiceReadings> = values().filter { it.isInstalled(filesDir) }
 
         /** Another text: other dictionaries are on the player, so the names must be read again. */
-        fun stamp(filesDir: File): String = installed(filesDir).joinToString(",") { "${it.files[0].name}:${it.file(filesDir).lastModified()}" }
+        fun stamp(filesDir: File): String = stampOf(filesDir, installed(filesDir))
 
-        fun open(filesDir: File): List<VoiceDictionary> = installed(filesDir).map { VoiceDictionary.open(it.file(filesDir), it.japanese) }
+        private fun stampOf(filesDir: File, entries: List<VoiceReadings>): String =
+            entries.joinToString(",") { "${it.files[0].name}:${it.file(filesDir).lastModified()}" }
+
+        fun open(filesDir: File): Opened {
+            val entries = installed(filesDir)
+            val stamp = stampOf(filesDir, entries)
+            val dictionaries = entries.map { VoiceDictionary.open(it.file(filesDir), it.japanese) }
+            if (stamp(filesDir) != stamp) throw IOException("readings changed")
+            return Opened(stamp, dictionaries)
+        }
     }
 }

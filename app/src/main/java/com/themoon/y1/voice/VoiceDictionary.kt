@@ -119,11 +119,14 @@ class VoiceDictionary(private val data: ByteBuffer, val japanese: Boolean) {
 
     /** The key of the line at [start] against [wanted]: below 0 when it comes before it. */
     private fun compare(start: Int, wanted: ByteArray): Int {
+        val limit = data.limit()
         for (i in wanted.indices) {
+            if (start + i >= limit) return -1
             val b = data.get(start + i)
             if (b == TAB || b == NEW_LINE) return -1
             if (b != wanted[i]) return (b.toInt() and 0xff) - (wanted[i].toInt() and 0xff)
         }
+        if (start + wanted.size >= limit) return -1
         return if (data.get(start + wanted.size) == TAB) 0 else 1
     }
 
