@@ -48,6 +48,16 @@ class VoiceDictionaryTest {
         assertEquals("chong qing", zh.said("重庆").first().replace("  ", " "))
     }
 
+    /** The kana at the start belongs to the word: 巡り alone is "meguri", and 飯 alone is "meshi". */
+    @Test
+    fun aWordCanStartWithKana() {
+        val d = dictionary(true, "お巡り\tおまわり", "巡り\tめぐり", "ご飯\tごはん", "飯\tめし,はん", "花\tはな")
+        assertEquals("おまわり", d.said("お巡り").first())
+        assertEquals("はなとごはん", d.said("花とご飯").first())
+        assertEquals("おはな", d.said("お花").first())
+        assertTrue(d.read("お龍").isEmpty())
+    }
+
     @Test
     fun aNameWithAnUnknownCharacterHasNoReading() {
         assertTrue(ja.read("海龍").isEmpty())
