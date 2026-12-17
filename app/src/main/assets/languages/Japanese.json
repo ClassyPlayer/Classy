@@ -885,4 +885,8 @@
   "START SERVER": "サーバを開始",
   "Flat": "フラット",
   "Normal": "ノーマル",
-  "Speaker": "スピーカー"}
+  "Speaker": "スピーカー",
+  "Screenshot": "スクリーンショット",
+  "Screenshot saved": "スクリーンショットを保存しました",
+  "Screenshot failed": "スクリーンショットの保存に失敗しました"
+}

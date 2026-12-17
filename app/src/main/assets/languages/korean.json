@@ -885,4 +885,8 @@
   "START SERVER": "서버 시작",
   "Flat": "플랫",
   "Normal": "보통",
-  "Speaker": "스피커"}
+  "Speaker": "스피커",
+  "Screenshot": "스크린샷",
+  "Screenshot saved": "스크린샷이 저장되었습니다",
+  "Screenshot failed": "스크린샷 저장에 실패했습니다"
+}

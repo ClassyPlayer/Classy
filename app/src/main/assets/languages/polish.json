@@ -886,5 +886,8 @@
   "One podcast per line: Name|RSS URL": "Jeden podcast w wierszu: Nazwa|RSS URL",
   "Android does not let the app turn the player off.": "Android nie pozwala aplikacji wyłączyć odtwarzacza.",
   "Delete every downloaded cover and the saved song details (title and artist)?": "Usunąć wszystkie pobrane okładki i zapisane dane utworów (tytuł i wykonawcę)?",
-  "Menu order saved.": "Zapisano kolejność menu."
+  "Menu order saved.": "Zapisano kolejność menu.",
+  "Screenshot": "Zrzut ekranu",
+  "Screenshot saved": "Zapisano zrzut ekranu",
+  "Screenshot failed": "Nie udało się zapisać zrzutu ekranu"
 }

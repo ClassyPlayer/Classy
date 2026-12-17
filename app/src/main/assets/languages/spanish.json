@@ -885,4 +885,8 @@
   "START SERVER": "INICIAR SERVIDOR",
   "Flat": "Plano",
   "Normal": "Normal",
-  "Speaker": "Altavoz"}
+  "Speaker": "Altavoz",
+  "Screenshot": "Captura de pantalla",
+  "Screenshot saved": "Captura de pantalla guardada",
+  "Screenshot failed": "Error al guardar la captura de pantalla"
+}

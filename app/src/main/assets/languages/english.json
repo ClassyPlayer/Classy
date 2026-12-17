@@ -885,4 +885,8 @@
   "START SERVER": "START SERVER",
   "Flat": "Flat",
   "Normal": "Normal",
-  "Speaker": "Speaker"}
+  "Speaker": "Speaker",
+  "Screenshot": "Screenshot",
+  "Screenshot saved": "Screenshot saved",
+  "Screenshot failed": "Screenshot failed"
+}
