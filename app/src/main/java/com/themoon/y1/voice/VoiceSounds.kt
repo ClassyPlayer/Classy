@@ -130,6 +130,8 @@ object VoiceSounds {
             val said = words.map { inRussian(it) }
             out.add(said)
             out.add(said.map { withWeakO(it) })
+            // Names such as "Лего" and "Диего" keep a hard г
+            if (said != words) out.add(words)
         }
         if (ukrainian || !russian) {
             val said = words.map { it.replace("щ", "шч") }

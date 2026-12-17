@@ -179,6 +179,8 @@ class VoiceSoundsTest {
         assertEquals("netcevo", VoiceSounds.ofName("Ничего").first())
         assertEquals("sevodnea", VoiceSounds.ofName("Сегодня").first())
         assertEquals("mnogo", VoiceSounds.ofName("Много").first())
+        assertTrue("lego" in VoiceSounds.ofName("Лего"))
+        assertTrue("dego" in VoiceSounds.ofName("Диего"))
     }
 
     /** The matcher multiplies the readings of the artist by those of the title. */
