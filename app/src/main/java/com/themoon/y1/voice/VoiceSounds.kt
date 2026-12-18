@@ -5,7 +5,7 @@ import java.text.Normalizer
 /**
  * One rough sound code for the two sides of a search by sound: the IPA that the model writes ([ofIpa]) and the names
  * of the library ([ofName]). The language of a name is not known, so a name gets two readings: English rules, and "as
- * it is written" (near to Spanish, Polish, German and others).
+ * it is written" (near to Spanish, Polish, German and others). A Cyrillic name is read as Russian, as Ukrainian or as both.
  *
  * The code has three vowels (a, e, o) and the consonants b d f g h k l m n p r s t v, with c for "sh". Sounds that
  * speakers, languages or the model mix are one letter: z is s, "th" is t or d, w and u are o, y and i are e. The
@@ -27,13 +27,18 @@ object VoiceSounds {
     fun ofName(name: String): List<String> {
         val words = words(name)
         if (words.any { w -> w.any { isIdeograph(it) } }) return emptyList()
-        val written = StringBuilder()
-        val english = StringBuilder()
-        for (word in words) {
-            for (c in asWritten(word)) written.add(c)
-            for (c in inEnglish(word)) english.add(c)
-        }
-        return listOf(written.toString(), english.toString()).filter { it.isNotEmpty() }.distinct()
+        val spellings = respelled(words)
+        return (spellings.map { code(it, ::asWritten) } + spellings.map { code(it, ::inEnglish) })
+            .filter { it.isNotEmpty() }.distinct().take(MAX_READINGS)
+    }
+
+    /** The matcher makes an entry of each reading of the artist with each reading of the title. */
+    private const val MAX_READINGS = 4
+
+    private fun code(words: List<String>, read: (String) -> String): String {
+        val out = StringBuilder()
+        for (word in words) out.add(read(word))
+        return out.toString()
     }
 
     /** The words of [name] in lower case, with no "(…)" and "feat. …" parts. A digit is its English word. */
@@ -95,7 +100,7 @@ object VoiceSounds {
                 i += group.first.length
                 continue
             }
-            out.append(letter(word[i]))
+            out.append(if (isHangul(word[i])) hangul(word, i) else letter(word[i]))
             i++
         }
         return out.toString()
@@ -103,20 +108,118 @@ object VoiceSounds {
 
     private fun letter(c: Char): String {
         LETTERS[c]?.let { return it }
-        if (c in '가'..'힣') return hangul(c - '가')
         if (c.code < 128) return ""
         // Another accent: the letter without it
         val base = Normalizer.normalize(c.toString(), Normalizer.Form.NFD)[0]
         return if (base != c) LETTERS[base].orEmpty() else ""
     }
 
-    private val HANGUL_FIRST = "k k n t t r m p p s s - tc tc tc k t p h".split(' ')
-    private val HANGUL_VOWEL = "a e ea e o e eo e o oa oe oe eo o o oe oe eo o e e".split(' ')
-    private val HANGUL_LAST = "- k k k n n n t l k m l l l p l m p p t t n t t k t p t".split(' ')
+    // ---- Cyrillic
 
-    /** A Hangul sign is one syllable: its place in the table tells its three parts. */
-    private fun hangul(index: Int): String =
-        (HANGUL_FIRST[index / 588] + HANGUL_VOWEL[index % 588 / 28] + HANGUL_LAST[index % 28]).replace("-", "")
+    /**
+     * [words] as their languages say them, written with letters that have these sounds in [LETTERS]. Ukrainian: щ is
+     * "shch" and г is "h", which the model also writes as "g". Russian: the two as in the table, and one more spelling
+     * with the weak о as "a" ("молоко" is "malako"). A name with no letter of only one language gets the spellings of both.
+     */
+    private fun respelled(words: List<String>): List<List<String>> {
+        if (words.none { w -> w.any { it in 'Ѐ'..'ӿ' } }) return listOf(words)
+        val ukrainian = words.any { w -> w.any { it in "іїєґ" } }
+        val russian = words.any { w -> w.any { it in "ыэёъ" } }
+        val out = ArrayList<List<String>>()
+        if (russian || !ukrainian) {
+            val said = words.map { inRussian(it) }
+            out.add(said)
+            out.add(said.map { withWeakO(it) })
+            // Names such as "Лего" and "Диего" keep a hard г
+            if (said != words) out.add(words)
+        }
+        if (ukrainian || !russian) {
+            val said = words.map { it.replace("щ", "шч") }
+            out.add(said.map { it.replace('г', 'х') })
+            if (!russian && ukrainian) out.add(said)
+        }
+        return out
+    }
+
+    /** The г of the ending "-ого", "-его" and of "сегодня" is "v". */
+    private fun inRussian(word: String): String = when {
+        word.startsWith("сегодн") -> "севодн" + word.substring(6)
+        word.endsWith("его") || (word.length > 3 && word.endsWith("ого") && word !in HARD_G) -> word.dropLast(2) + "во"
+        else -> word
+    }
+
+    private val HARD_G = setOf("много", "немного", "строго", "дорого")
+
+    /** The stress is not known: each о before the last vowel is read as weak. */
+    private fun withWeakO(word: String): String {
+        val last = word.indexOfLast { it in "аеёиоуыэюя" }
+        return if (last <= 0) word else word.substring(0, last).replace('о', 'а') + word.substring(last)
+    }
+
+    // ---- Hangul
+
+    private val HANGUL_FIRST = "k k n t t r m p p s s - tc tc tc k t p h".split(' ')
+    /** The first consonant after a vowel or after n, l, m, ng. */
+    private val HANGUL_VOICED = "g k n d t r m b p s s - dc tc tc k t p h".split(' ')
+    private val HANGUL_VOWEL = "a e ea e o e eo e o oa oe oe eo o o oe oe eo o e e".split(' ')
+    private val HANGUL_LAST = "- k k k n n n t l k m l l l p l m p p t t n t t k t p -".split(' ')
+    /** The last consonant before a block that starts with a vowel: it is said at the start of that block. */
+    private val HANGUL_LINKED = "- g k ks n ndc n d r lg lm lb ls lt lp r m b ps s s n dc tc k t p -".split(' ')
+
+    /** The vowels with an i or y sound: before them s is "sh". */
+    private val HANGUL_SOFT = setOf(2, 3, 6, 7, 12, 16, 17, 20)
+
+    private fun isHangul(c: Char): Boolean = c in '가'..'힣'
+
+    /** A Hangul sign is one syllable: its place in the table tells its three parts. The signs next to it change its consonants. */
+    private fun hangul(word: String, i: Int): String {
+        val index = word[i] - '가'
+        val before = if (i > 0 && isHangul(word[i - 1])) (word[i - 1] - '가') % 28 else -1
+        val next = if (i + 1 < word.length && isHangul(word[i + 1])) word[i + 1] - '가' else -1
+        val vowel = index % 588 / 28
+        return (hangulFirst(index / 588, vowel, before) + HANGUL_VOWEL[vowel] + hangulLast(index % 28, next)).replace("-", "")
+    }
+
+    /** [before]: the last consonant of the sign before, 0 when it has none, -1 at the start of the word. */
+    private fun hangulFirst(first: Int, vowel: Int, before: Int): String {
+        val sound = if (before > 0) HANGUL_LAST[before] else ""
+        return when {
+            // ㅅ, ㅆ
+            (first == 9 || first == 10) && vowel in HANGUL_SOFT -> "c"
+            // ㄴ, ㄹ: "설날" is "seollal", "종로" is "jongno"
+            first == 2 && sound == "l" -> "l"
+            first == 5 && before > 0 -> if (sound == "l" || before == 4) "l" else "n"
+            // ㅎ only makes the consonant before it stronger
+            first == 18 && (sound == "k" || sound == "t" || sound == "p") -> ""
+            before == 0 || before == 4 || before == 8 || before == 16 || before == 21 -> HANGUL_VOICED[first]
+            else -> HANGUL_FIRST[first]
+        }
+    }
+
+    /** [next]: the place of the next sign in the table, -1 at the end of the word. */
+    private fun hangulLast(last: Int, next: Int): String {
+        val sound = HANGUL_LAST[last]
+        val vowel = if (next < 0) -1 else next % 588 / 28
+        return when (if (next < 0) -1 else next / 588) {
+            // No first consonant. "같이" is "gachi"
+            11 -> when {
+                vowel == 20 && last == 7 -> "dc"
+                vowel == 20 && last == 25 -> "tc"
+                vowel in HANGUL_SOFT && HANGUL_LINKED[last].endsWith("s") -> HANGUL_LINKED[last].dropLast(1) + "c"
+                else -> HANGUL_LINKED[last]
+            }
+            // ㄴ, ㄹ, ㅁ: through the nose ("작년" is "jangnyeon")
+            2, 5, 6 -> when {
+                last == 4 && next / 588 == 5 -> "l"
+                sound == "k" || sound == "t" -> "n"
+                sound == "p" -> "m"
+                else -> sound
+            }
+            // ㅈ and ㅎ are one sound: "잊혀진" is "ichyeojin"
+            18 -> if (last == 22) "tc" else sound
+            else -> sound
+        }
+    }
 
     // ---- English
 
