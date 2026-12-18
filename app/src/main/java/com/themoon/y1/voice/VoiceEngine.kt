@@ -205,9 +205,6 @@ object VoiceEngine {
         }
     }
 
-    /** The folder of [model] in the app's files. */
-    fun modelDir(context: Context, model: VoiceModel): File = File(context.filesDir, model.folder)
-
     /** The model that Voice Search uses (the selected one, if it is on the player), or null with no model. */
     fun active(context: Context): VoiceModels.Model? = VoiceModels.active(context.filesDir, Prefs.VOICE_MODEL.get(AppPrefs.get(context)))
 

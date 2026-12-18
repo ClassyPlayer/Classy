@@ -1,10 +1,15 @@
 package com.themoon.y1.voice
 
+import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipException
 
 /**
  * Gets [files] into [dir], each under a temporary name (`.part`), and checks their sizes and SHA-256 checksums.
@@ -49,19 +54,28 @@ class VoiceModelFetcher(
         if (isCancelled()) throw CancelledException()
         val digest = MessageDigest.getInstance("SHA-256")
         var size = 0L
-        open(file.url).use { input ->
-            FileOutputStream(part(file)).use { out ->
-                val buffer = ByteArray(BUFFER)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
+        open(file.url).use { server ->
+            // What comes from the server is counted and checked, before it is unpacked
+            val input = object : FilterInputStream(server) {
+                override fun read(): Int = ByteArray(1).let { if (read(it, 0, 1) < 0) -1 else it[0].toInt() and 0xff }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    val n = super.read(b, off, len)
                     if (isCancelled()) throw CancelledException()
+                    if (n <= 0) return n
                     size += n
                     if (size > file.size) throw WrongFileException("${file.name}: more than ${file.size} bytes")
-                    out.write(buffer, 0, n)
-                    digest.update(buffer, 0, n)
+                    digest.update(b, off, n)
                     onBytes(n)
+                    return n
                 }
+            }
+            FileOutputStream(part(file)).use { out ->
+                if (file.gzip) {
+                    try { GZIPInputStream(input, BUFFER).copyTo(out, BUFFER) } catch (e: ZipException) { throw WrongFileException("${file.name}: $e") } catch (e: EOFException) { throw WrongFileException("${file.name}: $e") }
+                }
+                // All of it, or what is after the packed data: it counts for the size
+                input.copyTo(if (file.gzip) NOWHERE else out, BUFFER)
                 // On the storage before the file gets its name: the player can lose its power at any time
                 out.fd.sync()
             }
@@ -101,5 +115,8 @@ class VoiceModelFetcher(
 
     private companion object {
         const val BUFFER = 32 * 1024
+        val NOWHERE = object : OutputStream() {
+            override fun write(b: Int) {}
+        }
     }
 }
