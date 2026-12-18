@@ -885,4 +885,8 @@
   "START SERVER": "启动服务器",
   "Flat": "平坦",
   "Normal": "标准",
-  "Speaker": "扬声器"}
+  "Speaker": "扬声器",
+  "Screenshot": "截屏",
+  "Screenshot saved": "截屏已保存",
+  "Screenshot failed": "截屏失败"
+}

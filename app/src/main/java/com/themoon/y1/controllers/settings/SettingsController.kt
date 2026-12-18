@@ -35,6 +35,7 @@ import com.themoon.y1.managers.LanguageManager
 import com.themoon.y1.managers.LanguageNames
 import com.themoon.y1.managers.LastFmScrobbler
 import com.themoon.y1.managers.PowerMenu
+import com.themoon.y1.managers.ScreenCapture
 import com.themoon.y1.managers.SleepTimer
 import com.themoon.y1.managers.SleepTimerMath
 import com.themoon.y1.managers.WirelessAdbManager
@@ -560,7 +561,10 @@ class SettingsController(
         val sleep = ActionScreens.Action(localize("Sleep Timer"), opensList = true, key = "sleep_timer", value = sleepTimerValue()) {
             showSleepTimerList()
         }
-        val spec = ActionScreens.Spec(localize("Power"), actions = radios + brightness + sleep + PowerMenu.Action.values().map { action ->
+        val screenshot = ActionScreens.Action(localize("Screenshot"), key = "screenshot") {
+            mainActivity?.let { ScreenCapture.captureAfterClose(it, localize) }
+        }
+        val spec = ActionScreens.Spec(localize("Power"), actions = radios + brightness + sleep + screenshot + PowerMenu.Action.values().map { action ->
             ActionScreens.Action(localize(action.label)) {
                 PowerMenu.run(activity, action) {
                     Notice.error(

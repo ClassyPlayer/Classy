@@ -779,10 +779,15 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
 
     fun getActiveScreenController(): ScreenController? = NavigationManager.getInstance().activeController
 
-    /** The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off). Back goes to the screen that was open before. */
+    /** The Power screen (Wi-Fi, Bluetooth, Brightness, Sleep Timer, Screenshot, Restart, Power Off). Back goes to the screen that was open before. */
     fun showPowerMenu() {
         wakeFromFakeScreenOff()
         changeScreen(ScreenState.Settings(SettingsSubMode.Power))
+    }
+
+    /** Ends any active menu slide transition immediately. */
+    fun finishMenuSlide() {
+        menuSlide?.finishNow()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

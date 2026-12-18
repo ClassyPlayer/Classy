@@ -885,4 +885,8 @@
   "START SERVER": "ЗАПУСТИТЬ СЕРВЕР",
   "Flat": "Ровный",
   "Normal": "Обычный",
-  "Speaker": "Динамик"}
+  "Speaker": "Динамик",
+  "Screenshot": "Снимок экрана",
+  "Screenshot saved": "Снимок экрана сохранён",
+  "Screenshot failed": "Не удалось сохранить снимок экрана"
+}
