@@ -124,6 +124,76 @@ class SettingsBackupTest {
         assertEquals(mapOf<String, Any>("shuffle" to true), backup.prefs["AppPrefs"])
     }
 
+    private fun backupWith(file: String, key: String, type: String, value: String): String =
+        "{\"format\":\"classy-settings\",\"version\":1,\"prefs\":{\"$file\":{" +
+            "\"shuffle\":{\"type\":\"boolean\",\"value\":true}," +
+            "\"$key\":{\"type\":\"$type\",\"value\":$value}}}}"
+
+    @Test
+    fun rejectsValuesOfAnotherTypeThanTheAppReads() {
+        val bad = listOf(
+            // BoolPref, read at startup (ListEdges.isFade).
+            Triple("list_edges_fade", "string", "\"x\""),
+            Triple("list_edges_fade", "int", "1"),
+            // IntPref.
+            Triple("repeat_mode", "boolean", "true"),
+            Triple("repeat_mode", "long", "1"),
+            // StringPref.
+            Triple("app_language", "int", "3"),
+            Triple("custom_menu_order", "string_set", "[\"btn_music\"]"),
+            // Families: main menu visibility (read at startup), video positions.
+            Triple("hide_btn_btn_videos", "string", "\"true\""),
+            Triple("video_pos_/storage/sdcard1/Movies/a.mp4", "int", "5"),
+        )
+        for ((key, type, value) in bad) {
+            try {
+                SettingsBackup.parse(backupWith("AppPrefs", key, type, value))
+                fail("Accepted $key as $type")
+            } catch (e: SettingsBackup.InvalidBackupException) {
+                assertEquals("Bad type for $key", e.message)
+            }
+        }
+    }
+
+    @Test
+    fun rejectedBackupWritesNothing() {
+        val target = MapPrefs()
+        target.map["list_edges_fade"] = true
+        target.map["shuffle"] = false
+        try {
+            // As SettingsBackup.import does it.
+            SettingsBackup.apply(SettingsBackup.parse(backupWith("AppPrefs", "list_edges_fade", "string", "\"x\"")), mapOf("AppPrefs" to target))
+            fail("Accepted a string for list_edges_fade")
+        } catch (_: SettingsBackup.InvalidBackupException) {
+        }
+        assertEquals(mapOf<String, Any?>("list_edges_fade" to true, "shuffle" to false), target.map)
+    }
+
+    @Test
+    fun importsValuesOfTheRightTypeAndKeysTheAppDoesNotKnow() {
+        val text = "{\"format\":\"classy-settings\",\"version\":1,\"prefs\":{\"AppPrefs\":{" +
+            "\"list_edges_fade\":{\"type\":\"boolean\",\"value\":false}," +
+            "\"repeat_mode\":{\"type\":\"int\",\"value\":2}," +
+            "\"app_language\":{\"type\":\"string\",\"value\":\"Polski\"}," +
+            "\"hide_btn_btn_videos\":{\"type\":\"boolean\",\"value\":true}," +
+            "\"video_pos_/a.mp4\":{\"type\":\"long\",\"value\":5}," +
+            "\"radio_level\":{\"type\":\"float\",\"value\":0.5}," +
+            "\"some_future_key\":{\"type\":\"string\",\"value\":\"x\"}}," +
+            // Y1_SETTINGS is not the file that Prefs describes: no check there.
+            "\"Y1_SETTINGS\":{\"repeat_mode\":{\"type\":\"string\",\"value\":\"x\"}}}}"
+        val target = MapPrefs()
+        val music = MapPrefs()
+        SettingsBackup.apply(SettingsBackup.parse(text), mapOf("AppPrefs" to target, "Y1_SETTINGS" to music))
+        assertEquals(false, target.map["list_edges_fade"])
+        assertEquals(2, target.map["repeat_mode"])
+        assertEquals("Polski", target.map["app_language"])
+        assertEquals(true, target.map["hide_btn_btn_videos"])
+        assertEquals(5L, target.map["video_pos_/a.mp4"])
+        assertEquals(0.5f, target.map["radio_level"])
+        assertEquals("x", target.map["some_future_key"])
+        assertEquals("x", music.map["repeat_mode"])
+    }
+
     /** SharedPreferences in memory. */
     private class MapPrefs : SharedPreferences {
         val map = LinkedHashMap<String, Any?>()
