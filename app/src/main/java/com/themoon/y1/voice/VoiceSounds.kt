@@ -134,7 +134,7 @@ object VoiceSounds {
                 continue
             }
             // しょ is one sound ("sho"), not "shi" and "yo"
-            if (word[i] in "ゃゅょャュョ" && i > 0 && word[i - 1] in "しちじぢシチジヂ") out.setLength(out.length - 1)
+            if (word[i] in "ゃゅょャュョ" && i > 0 && word[i - 1] in "しちじぢシチジヂ" && out.endsWith("e")) out.setLength(out.length - 1)
             out.append(if (isHangul(word[i])) hangul(word, i) else letter(word[i]))
             i++
         }

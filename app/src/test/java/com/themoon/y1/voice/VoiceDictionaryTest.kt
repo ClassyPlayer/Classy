@@ -91,8 +91,9 @@ class VoiceDictionaryTest {
         assertEquals(listOf("eonesokence", "metcencence"), VoiceSounds.ofName("米津玄師", listOf(ja, zh)).take(2))
         // Two scripts in one word
         assertEquals("hamos", VoiceSounds.ofName("海Muse", listOf(dictionary(false, "海\tha"))).first())
-        // しょ is one sound
+        // しょ is one sound, and じ keeps its consonant ("jo")
         assertEquals("co", VoiceSounds.ofName("しょう").first())
+        assertEquals("dco", VoiceSounds.ofName("じょう").first())
         assertEquals("tcontcen", Pinyin.code("chong qing"))
         assertEquals("cen", Pinyin.code("xuan"))
     }

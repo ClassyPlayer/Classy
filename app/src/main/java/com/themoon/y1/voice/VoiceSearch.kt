@@ -54,7 +54,7 @@ object VoiceSearch {
     private var wakeLock: PowerManager.WakeLock? = null
 
     /** The matcher of one library version, with the lists of songs and of other things that its numbers are for. */
-    private class Index(val songs: List<SongItem>, val targets: List<VoiceTarget>, val matcher: VoiceMatcher, val bySound: Boolean)
+    private class Index(val songs: List<SongItem>, val targets: List<VoiceTarget>, val matcher: VoiceMatcher, val bySound: Boolean, val complete: Boolean)
 
     /** All that an index is made from: another value needs a new index. */
     private data class IndexKey(
@@ -292,7 +292,7 @@ object VoiceSearch {
             if (audiobooks) MainActivity.audiobookLibraryVersion else 0, playlists, bookList?.booksVersion ?: 0,
             if (bySound) VoiceReadings.stamp(main.filesDir) else ""
         )
-        indexTask?.let { if (indexKey == key) return it }
+        indexTask?.let { if (indexKey == key && (!it.isDone || runCatching { it.get().complete }.getOrDefault(false))) return it }
         val library = synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }
         val spoken = if (audiobooks) synchronized(MainActivity.audiobookLibrary) { ArrayList(MainActivity.audiobookLibrary) } else emptyList<SongItem>()
         val trackNumbers = if (albums) HashMap(MainActivity.trackNumberMap) else emptyMap<String, Int>()
@@ -311,7 +311,7 @@ object VoiceSearch {
             val dictionaries = opened?.takeIf { it.stamp == key.readings }?.dictionaries
             val names = if (bySound) VoiceNames(true, loadNames(app, file, key.readings), dictionaries.orEmpty()) else VoiceNames()
             val tracks = library.map { VoiceMatcher.Track(it.artist, it.title, it.getArtists()) }
-            val made = Index(library, targets, VoiceMatcher(tracks, bySound, targets.map { it.item }, artists, songs, names), bySound)
+            val made = Index(library, targets, VoiceMatcher(tracks, bySound, targets.map { it.item }, artists, songs, names), bySound, !bySound || dictionaries != null)
             Log.i(TAG, "index of ${library.size} songs and ${targets.size} others in ${System.currentTimeMillis() - t0} ms, ${names.newNames} new names")
             // With dictionaries that did not open or changed during indexing, the names are not saved under this stamp
             if (dictionaries != null && names.newNames > 0) synchronized(NAMES_FILE) {
