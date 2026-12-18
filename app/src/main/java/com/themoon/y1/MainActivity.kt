@@ -1110,8 +1110,9 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 val count = mgr.applyPendingMigrations()
                 com.themoon.y1.migrations.Migration003MigrateVideoDirectories.updateSyncLedgerPaths()
                 // Not a migration: a new module version must also arrive with a later app update
-                if (com.themoon.y1.managers.WheelModules.ensure(applicationContext)) {
-                    runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                val reopenWheel = { runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() } }
+                if (com.themoon.y1.managers.WheelModules.ensure(applicationContext, onChanged = reopenWheel)) {
+                    reopenWheel()
                 }
                 if (count > 0 && mgr.migrationContext?.isMediaRescanRequested == true) {
                     runOnUiThread {
@@ -1539,6 +1540,9 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 Intent.ACTION_SCREEN_ON -> {
                     isScreenSleeping = false
                     com.themoon.y1.navigation.PadWheel.onScreenOn()
+                    com.themoon.y1.managers.WheelModules.onScreenOn(applicationContext) {
+                        runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                    }
                     powerBacklightManager?.resetTimer()
                     updateScreenOffFeedback(true)
                     updateStatusBarClock()
