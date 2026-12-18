@@ -10,29 +10,50 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Pure-Kotlin file selection and atomic PNG writing for screenshots.
+ * Pure-Kotlin file selection, PNG validation, and atomic writing for screenshots.
  */
 object ScreenshotFiles {
 
     const val SUBDIR = "Photos/Screenshots"
     private const val PREFIX = "Screenshot_"
     private const val EXT = ".png"
+    private val PNG_SIGNATURE = byteArrayOf(
+        0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+    )
 
     /**
-     * Picks `<cardRoot>/Photos/Screenshots` when [cardRoot] is present and writable,
-     * falling back to `<primaryRoot>/Photos/Screenshots`.
+     * Picks `<root>/Photos/Screenshots` from the first writable distinct root in [roots]
+     * (for example card root first, then distinct internal storage). Falls back to the first root
+     * if none are writable.
      */
-    fun chooseDir(cardRoot: File?, primaryRoot: File, ensureDir: (File) -> File): File {
-        if (cardRoot != null) {
-            val onCard = ensureDir(File(cardRoot, SUBDIR))
+    fun chooseDir(roots: List<File>, ensureDir: (File) -> File): File {
+        require(roots.isNotEmpty()) { "roots must not be empty" }
+        val seen = HashSet<String>()
+        for (root in roots) {
+            val key = try {
+                root.canonicalPath
+            } catch (_: Exception) {
+                root.absolutePath
+            }
+            if (!seen.add(key)) continue
+            val candidate = ensureDir(File(root, SUBDIR))
             val writable = try {
-                onCard.isDirectory && onCard.canWrite()
+                candidate.isDirectory && candidate.canWrite()
             } catch (_: Exception) {
                 false
             }
-            if (writable) return onCard
+            if (writable) return candidate
         }
-        return ensureDir(File(primaryRoot, SUBDIR))
+        return ensureDir(File(roots.first(), SUBDIR))
+    }
+
+    /** True when [bytes] starts with the 8-byte PNG file signature. */
+    fun isPng(bytes: ByteArray): Boolean {
+        if (bytes.size < PNG_SIGNATURE.size) return false
+        for (i in PNG_SIGNATURE.indices) {
+            if (bytes[i] != PNG_SIGNATURE[i]) return false
+        }
+        return true
     }
 
     /**
@@ -70,16 +91,17 @@ object ScreenshotFiles {
             }
         }
         val tmp = tempFile(target)
-        var ok = false
-        try {
+        val ok = try {
+            var written = false
             FileOutputStream(tmp).use { fos ->
                 BufferedOutputStream(fos).use { bos ->
-                    ok = write(bos)
-                    if (ok) bos.flush()
+                    written = write(bos)
+                    if (written) bos.flush()
                 }
             }
+            written
         } catch (_: Exception) {
-            ok = false
+            false
         }
         if (!ok) {
             tmp.delete()

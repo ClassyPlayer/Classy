@@ -156,10 +156,13 @@ object StoragePaths {
 
     /**
      * Where screenshots are saved: Photos/Screenshots on the microSD card (reachable over USB Mass Storage and visible
-     * in Photos), falling back to internal storage if the card is unavailable or read-only.
+     * in Photos), falling back to a distinct internal-storage root if the card is unavailable or read-only.
      */
     fun getScreenshotsDir(): File =
-        com.themoon.y1.managers.ScreenshotFiles.chooseDir(getCardRoot(), getPrimaryRoot(), ::ensureDir)
+        com.themoon.y1.managers.ScreenshotFiles.chooseDir(
+            listOfNotNull(getCardRoot(), getPrimaryRoot(), getSecondaryRoot()),
+            ::ensureDir
+        )
 
     /**
      * The Books folders (ebooks: EPUB and TXT) on each storage, and the Ebook folder of the stock Innioasis firmware.

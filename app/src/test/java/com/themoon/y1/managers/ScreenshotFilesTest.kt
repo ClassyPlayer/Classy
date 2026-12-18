@@ -39,23 +39,41 @@ class ScreenshotFilesTest {
     }
 
     @Test
-    fun chooseDirPrefersWritableCardAndFallsBackToPrimary() {
+    fun chooseDirPrefersWritableCardAndFallsBackToDistinctStorage() {
         val card = temp.newFolder("card")
         val primary = temp.newFolder("primary")
+        val secondary = temp.newFolder("secondary")
         val ensure: (File) -> File = { d -> d.apply { mkdirs() } }
 
-        val chosen = ScreenshotFiles.chooseDir(card, primary, ensure)
+        // Y2 layout: card (sdcard1) preferred over internal (sdcard0)
+        val chosen = ScreenshotFiles.chooseDir(listOf(card, primary, card), ensure)
         assertEquals(File(card, ScreenshotFiles.SUBDIR), chosen)
         assertTrue(chosen.isDirectory)
 
-        val fallbackNull = ScreenshotFiles.chooseDir(null, primary, ensure)
-        assertEquals(File(primary, ScreenshotFiles.SUBDIR), fallbackNull)
-        assertTrue(fallbackNull.isDirectory)
-
-        // When the card path is a regular file (not a writable directory), fall back to primary
+        // When card is unwritable (regular file), fall back to primary
         val brokenCard = temp.newFile("not_a_dir")
-        val fallbackBroken = ScreenshotFiles.chooseDir(brokenCard, primary, ensure)
-        assertEquals(File(primary, ScreenshotFiles.SUBDIR), fallbackBroken)
+        val fallbackPrimary = ScreenshotFiles.chooseDir(listOf(brokenCard, primary), ensure)
+        assertEquals(File(primary, ScreenshotFiles.SUBDIR), fallbackPrimary)
+        assertTrue(fallbackPrimary.isDirectory)
+
+        // Y1 layout: card and primary alias sdcard0; if Photos is a regular file on sdcard0, fall back to sdcard1
+        val y1Card = temp.newFolder("y1_sdcard0")
+        File(y1Card, "Photos").writeText("not a directory")
+        val fallbackY1Internal = ScreenshotFiles.chooseDir(listOf(y1Card, y1Card, secondary), ensure)
+        assertEquals(File(secondary, ScreenshotFiles.SUBDIR), fallbackY1Internal)
+        assertTrue(fallbackY1Internal.isDirectory)
+    }
+
+    @Test
+    fun isPngValidatesHeaderSignature() {
+        assertTrue(
+            ScreenshotFiles.isPng(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00)
+            )
+        )
+        assertFalse(ScreenshotFiles.isPng(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)))
+        assertFalse(ScreenshotFiles.isPng("not a png".toByteArray()))
+        assertFalse(ScreenshotFiles.isPng(ByteArray(0)))
     }
 
     @Test
