@@ -32,17 +32,13 @@ jobs:
         id: fetch
         env:
           INPUT_TAG: ${{ inputs.tag }}
-          DEST_SO: app/src/main/jniLibs/armeabi-v7a/libfliwheel_android.so
+          DEST_SO: app/src/main/jniLibs/armeabi-v7a/liblitewheel_android.so
           NOTICES_FILE: app/src/main/assets/licenses/THIRD_PARTY_NOTICES.md
         run: |
           set -euo pipefail
 
           REPO="JonaszPotoniec/litewheel"
           if [ -n "$INPUT_TAG" ]; then
-            [[ "$INPUT_TAG" =~ ^[A-Za-z0-9._+-]+$ ]] || {
-              echo "::error::Invalid tag '$INPUT_TAG'"
-              exit 1
-            }
             API_URL="https://api.github.com/repos/${REPO}/releases/tags/${INPUT_TAG}"
           else
             API_URL="https://api.github.com/repos/${REPO}/releases/latest"
@@ -53,12 +49,10 @@ jobs:
           curl -fsSL -H "Accept: application/vnd.github+json" "$API_URL" -o "$WORK/release.json"
 
           eval "$(python3 - "$WORK/release.json" << 'PY'
-          import json, re, shlex, sys
+          import json, shlex, sys
 
           data = json.load(open(sys.argv[1]))
-          tag = data.get("tag_name", "")
-          if not re.fullmatch(r"[A-Za-z0-9._+-]+", tag):
-              sys.exit(f"Invalid release tag: {tag!r}")
+          tag = data["tag_name"]
           so_name = f"litewheel-{tag}-armeabi-v7a.so"
           assets = {a["name"]: a["browser_download_url"] for a in data.get("assets", [])}
           if so_name not in assets or "SHA256SUMS.txt" not in assets:
@@ -93,29 +87,15 @@ jobs:
           chmod 644 "$DEST_SO"
 
           python3 - "$NOTICES_FILE" "$TAG" << 'PY'
-          import re, sys
+          import sys
           from pathlib import Path
 
           path = Path(sys.argv[1])
           tag = sys.argv[2]
+          marker = "https://github.com/JonaszPotoniec/litewheel/tree/"
           text = path.read_text(encoding="utf-8")
-          text = re.sub(
-              r"^\| (?:fliwheel|litewheel) \(`libfliwheel_android\.so`\) \| iPod games \| GPL-3\.0 \| https://github\.com/JonaszPotoniec/(?:fliwheel|litewheel)/tree/[^\s|]+ \|$",
-              f"| litewheel (`libfliwheel_android.so`) | iPod games | GPL-3.0 | https://github.com/JonaszPotoniec/litewheel/tree/{tag} |",
-              text,
-              flags=re.MULTILINE,
-          )
-          text = re.sub(
-              r"^\| armv4t_emu, in (?:fliwheel|litewheel) \| iPod games \| MIT \| https://github\.com/JonaszPotoniec/(?:fliwheel|litewheel)/tree/[^\s|]+/vendor/armv4t_emu \|$",
-              f"| armv4t_emu, in litewheel | iPod games | MIT | https://github.com/JonaszPotoniec/litewheel/tree/{tag}/vendor/armv4t_emu |",
-              text,
-              flags=re.MULTILINE,
-          )
-          text = text.replace(
-              "The Rust libraries in fliwheel are in its",
-              "The Rust libraries in litewheel are in its",
-          )
-          path.write_text(text, encoding="utf-8")
+          old_tag = text.split(marker, 1)[1].split()[0]
+          path.write_text(text.replace(marker + old_tag, marker + tag), encoding="utf-8")
           PY
 
           echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -133,7 +113,7 @@ jobs:
           commit-message: "chore(games): update litewheel to ${{ steps.fetch.outputs.tag }}"
           title: "chore(games): update litewheel to ${{ steps.fetch.outputs.tag }}"
           body: |
-            Updates the bundled ARMv7 iPod game core (`libfliwheel_android.so`) and `THIRD_PARTY_NOTICES.md` to litewheel `${{ steps.fetch.outputs.tag }}`.
+            Updates the bundled ARMv7 iPod game core (`liblitewheel_android.so`) and `THIRD_PARTY_NOTICES.md` to litewheel `${{ steps.fetch.outputs.tag }}`.
 
             Release: ${{ steps.fetch.outputs.release_url }}
             SHA-256: `${{ steps.fetch.outputs.sha256 }}`
