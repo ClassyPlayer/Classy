@@ -20,7 +20,7 @@ A=/sys/module/y2_adc/parameters; B=/sys/class/power_supply/battery; i=0
 # a failed read is -1: a pair with one is dropped
 while [ $i -lt 15 ]; do a=$(cat $A/isense_mv); b=$(cat $A/vbat_mv); [ $a -ge 0 ] && [ $b -ge 0 ] && echo $((a - b)); sleep 1; i=$((i+1)); done
 echo K $(( $(cat $B/ISenseVoltage) - $(cat $B/batt_vol) ))' | tr -d '\r')
-    med=$(echo "$out" | grep -v K | sort -n | awk '{a[NR]=$1} END{print (NR >= 8 ? a[int((NR+1)/2)] : "n/a")}')
+    med=$(echo "$out" | awk '!/^K/' | sort -n | awk '{a[NR]=$1} END{print (NR >= 8 ? a[int((NR+1)/2)] : "n/a")}')
     kern=$(echo "$out" | awk '/^K/{print $2}')
     gi=$("${adb[@]}" shell dmesg | grep -o ',I=([0-9-]*)' | tail -1 | tr -d ',I=()\r' || true)
     printf '%-8s %-10s %-10s %-10s\n' "$lim" "${gi:-?}" "$med" "$kern"
