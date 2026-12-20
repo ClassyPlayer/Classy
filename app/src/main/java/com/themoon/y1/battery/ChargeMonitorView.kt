@@ -62,7 +62,7 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
     /** The numbers of the charger; null = not readable. Temp in 0.1 C. */
     class Values(
         val status: String?, val charger: Int?, val sense: Int?, val battery: Int?, val cpu: Int?, val pmic: Int?,
-        val level: Int?, val limit: Int?, val shown: Int? = null
+        val level: Int?, val limit: Int?, val shown: Int? = null, val buck: Int? = null
     )
 
     private fun read(): Values = Values(
@@ -104,6 +104,8 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
                     ChargeSpeed.OFF_MA -> localize("charging off")
                     else -> "${v.limit} mA"
                 }),
+                // The PMIC's buck current meter: it changes every second (the battery numbers only each ~10 s); the unit is not known
+                line("Buck", v.buck?.toString() ?: "?"),
             ).joinToString("\n")
         }
     }
