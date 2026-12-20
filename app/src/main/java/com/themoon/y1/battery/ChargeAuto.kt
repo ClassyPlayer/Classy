@@ -48,6 +48,8 @@ object ChargeAuto {
     private const val MAX_DOWN = 400f
     /** How far over the measured current the limit can stay (mA): the driver's steps and the noise of the reading. */
     private const val MARGIN_MA = 150
+    /** 2 updates (20 s): the kernel takes a new charger and a new limit at its next tick (~10 s), the current follows in ~2 s. */
+    private const val GRACE_UPDATES = 2
     /** The charger's sense resistor: 0.2 ohm (the calibration of tools/y2-adc-calibrate.sh: 59, 90, 139, 178, 218 mV at 300 to 1100 mA). */
     private const val MA_PER_MV = 5
     /** The limit when the temperature cannot be read: not full speed. */
@@ -57,12 +59,15 @@ object ChargeAuto {
     private var lastTemp: Int? = null
 
     private var seeded = false
+    /** Updates after a plug that do not use the measured current: the charger takes seconds to come up, and 0 mA is not a limit. */
+    private var grace = 0
 
     /** Full power again, and the temperature of the last update is not valid (tests; a charger does not do this, see [plugged]). */
     @Synchronized fun reset() {
         limit = MAX_MA.toFloat()
         lastTemp = null
         seeded = true
+        grace = 0
     }
 
     /**
@@ -71,7 +76,10 @@ object ChargeAuto {
      */
     @Synchronized fun plugged() {
         lastTemp = null
+        grace = GRACE_UPDATES
     }
+
+    @Synchronized fun isSeeded(): Boolean = seeded
 
     /**
      * Starts from [ma], the limit that the kernel has (it keeps it until the next boot, also over a restart of the app), one
@@ -91,7 +99,8 @@ object ChargeAuto {
      * in mA (null = unknown): the new limit (mA, -1 = none).
      */
     @Synchronized fun update(temp: Int?, target: Int, measured: Int? = null): Int {
-        limit = control(capped(limit, measured), temp, lastTemp, target)
+        val m = if (grace > 0) { grace--; null } else measured
+        limit = control(capped(limit, m), temp, lastTemp, target)
         lastTemp = temp
         return toMa(limit)
     }

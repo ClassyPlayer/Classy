@@ -9,14 +9,17 @@
  * /sys/module/y2_adc/parameters/isense_mv: the voltage on the charger side of the sense resistor, in mV
  * /sys/module/y2_adc/parameters/vbat_mv:   the battery voltage, in mV
  *
- * (their difference follows the charge current, as ISenseVoltage - batt_vol does). -1 when a read fails.
+ * (their difference follows the charge current, as ISenseVoltage - batt_vol does). -1 when a read fails. A read can still be wrong
+ * now and then when it meets a read of the battery thread (about 1 in 6 s was, on a Y2): use the median of some reads.
  */
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/kallsyms.h>
+#include <linux/mutex.h>
 
 typedef int (*adc_fn)(void *data);
 static adc_fn read_isense, read_vbat;
+static DEFINE_MUTEX(adc_lock); /* one read of ours at a time; the battery thread has its own lock, if any (none is exported) */
 static int samples = 5; /* the ADC averages this many conversions */
 module_param(samples, int, 0600);
 
@@ -24,8 +27,10 @@ static int adc_get(adc_fn fn, char *buf)
 {
 	int data = samples;
 
+	mutex_lock(&adc_lock);
 	if (!fn || samples < 1 || samples > 32 || fn(&data) != 0)
 		data = -1;
+	mutex_unlock(&adc_lock);
 	return scnprintf(buf, PAGE_SIZE, "%d\n", data);
 }
 

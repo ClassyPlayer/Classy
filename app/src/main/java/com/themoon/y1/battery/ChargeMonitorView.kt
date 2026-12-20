@@ -15,12 +15,19 @@ import java.util.Locale
  * current, so it shows what Charge Speed does (about 300 mV at 1100 mA from the wall, about 50 mV at 300 mA).
  */
 class ChargeMonitorView(context: Context, private val localize: (String) -> String) : TextView(context) {
+    @Volatile private var reading = false
+
     private val tick = object : Runnable {
         override fun run() {
-            Thread {
-                val s = format(read(), localize)
-                post { text = s }
-            }.start()
+            // One read at a time: a read that is slow (the ADC) does not start a thread each second
+            if (!reading) {
+                reading = true
+                Thread {
+                    val s = format(read(), localize)
+                    reading = false
+                    post { text = s }
+                }.start()
+            }
             postDelayed(this, 1000)
         }
     }

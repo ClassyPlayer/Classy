@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import com.themoon.y1.DeviceModel
 import com.themoon.y1.AppPrefs
@@ -17,7 +18,9 @@ import java.util.concurrent.Executors
 /**
  * Settings → Battery → Charge Speed (Y2): a wall charger charges the Y2 (1300 mAh) at 1100 mA (0.85 C), which heats it. The kernel module
  * y2_chargelimit (tools/y2_wheel) takes a limit in mA in [PARAM]; this writes it (with root) at each app start and
- * each time a charger comes, and when the setting changes (Auto: also every ${ChargeAuto.UPDATE_MS / 1000} s, by the PMIC temperature). The kernel keeps the limit until the next boot.
+ * each time a charger comes, and when the setting changes (Auto: also every [ChargeAuto.UPDATE_MS], by the PMIC temperature). The kernel keeps the
+ * limit until the next boot. Auto and Off keep the CPU awake (a timed wake lock) while a charger is in, so the limit follows the temperature also
+ * with the screen off.
  */
 object ChargeSpeed {
     private const val TAG = "ChargeSpeed"
@@ -72,12 +75,19 @@ object ChargeSpeed {
         val c = context.applicationContext
         c.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_POWER_DISCONNECTED) {
+                    holdAwake(context)
+                    return
+                }
                 ChargeAuto.plugged()
                 apply(context)
                 // The kernel can set the current again while it identifies the charger
                 Handler(Looper.getMainLooper()).postDelayed({ apply(context) }, REAPPLY_MS)
             }
-        }, IntentFilter(Intent.ACTION_POWER_CONNECTED))
+        }, IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        })
         apply(c)
         // Auto: the temperature changes the step while the charger is in (no wake lock: it runs only while the CPU is awake)
         val main = Handler(Looper.getMainLooper())
@@ -92,12 +102,14 @@ object ChargeSpeed {
     /** Writes the chosen limit (on a thread, with root); nothing when the module is not loaded. */
     fun apply(context: Context, update: Boolean = false) {
         if (!available()) return
+        holdAwake(context)
         // One worker, in order, and the setting is read when the job runs: an older request cannot write over a newer one
         worker.execute {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
-                if (value == AUTO) ChargeAuto.seed(kernelLimit())
-                // The 30 s tick does nothing without a charger, so it never runs su for nothing
+                // The kernel's limit is read one time (su): not at each tick
+                if (value == AUTO && !ChargeAuto.isSeeded()) ChargeAuto.seed(kernelLimit())
+                // The tick does nothing without a charger, so it never runs su for nothing
                 if (update && (value == AUTO || value == OFF) && !charging()) return@execute
                 var ma = when {
                     value == OFF -> if (holds(int("capacity"), int("batt_vol"), applied == OFF_MA)) OFF_MA else -1
@@ -115,6 +127,21 @@ object ChargeSpeed {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
         }
+    }
+
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    /**
+     * Auto and Off need a tick each [ChargeAuto.UPDATE_MS] while a charger is in, but the CPU sleeps with the screen off and the
+     * handler does not run: a wake lock for a few ticks, taken again at each tick (so it ends by itself if the app stops, and it is
+     * released when the setting is another or no charger is in).
+     */
+    @Synchronized private fun holdAwake(context: Context) {
+        val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
+        val lock = wakeLock ?: (context.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "classy:charge").apply { setReferenceCounted(false) }.also { wakeLock = it }
+        if ((value == AUTO || value == OFF) && charging()) lock.acquire(3 * ChargeAuto.UPDATE_MS)
+        else if (lock.isHeld) lock.release()
     }
 
     /** The limit that the module has (root only: the file is 0600); -1 when it cannot be read. */

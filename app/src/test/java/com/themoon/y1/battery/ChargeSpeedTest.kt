@@ -112,6 +112,24 @@ class ChargeAutoTest {
     }
 
     @Test
+    fun theMeasuredCurrentIsNotUsedRightAfterAPlug() {
+        ChargeAuto.reset()
+        ChargeAuto.plugged()
+        // The charger has not come up (0 mA): the limit stays, for 2 updates
+        assertEquals(-1, ChargeAuto.update(350, 400, 0))
+        assertEquals(-1, ChargeAuto.update(350, 400, 0))
+        // Then the measure counts: 0 mA holds the limit near 200 (200, and the biggest rise of one update)
+        assertEquals(233, ChargeAuto.update(350, 400, 0))
+        ChargeAuto.reset()
+    }
+
+    @Test
+    fun theKernelLimitIsReadOnce() {
+        ChargeAuto.reset()
+        assertTrue(ChargeAuto.isSeeded())
+    }
+
+    @Test
     fun theCurrentIsFivefoldTheSenseDifference() {
         // From the calibration: 218 mV at 1100 mA
         assertEquals(1090, ChargeAuto.milliamps(4118, 3900))

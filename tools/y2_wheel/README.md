@@ -67,7 +67,7 @@ from `/system/lib/modules`. Also remove `/system/etc/classy_wheel.sh`. Note: the
 A wall charger charges the Y2 at 1100 mA, which heats it; the stock kernel has no setting for it (`Charging_CallState`
 only pauses the charge). The module finds the battery driver's `set_bat_charging_current_limit(mA)` (not exported; -1 = no
 limit) and gives it `/sys/module/y2_chargelimit/parameters/ma` (root, -1 to 2000). The app's Settings → Battery → Charge
-Speed (`ChargeSpeed`) writes 500 or 300 there at each start and each charger plug; `boot.sh` loads the module. Measured
+Speed (`ChargeSpeed`) writes there the limit of its setting (Gentle 500, Slow 300, Auto from the PMIC temperature, Off 1 = no current; Fast -1) at each start, each charger plug and each setting change, and Auto each 10 s; `boot.sh` loads the module. Measured
 on a Y2: the charger's sense voltage above the battery falls from ~170 mV to ~120 mV (300 mA) and ~85 mV (200 mA).
 
 ## Live ADC reads (`y2_adc.ko`)
