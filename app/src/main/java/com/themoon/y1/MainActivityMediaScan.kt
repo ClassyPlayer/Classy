@@ -67,7 +67,7 @@ internal fun MainActivity.startMediaLibraryScanInternal() {
     if (isCustomScanning) return
     isCustomScanning = true
     mediaLibraryScanCount++
-    showLoadingPopup(t("Preparing to scan...\nPlease wait."))
+    showLoadingPopup(t("Getting ready to scan...\nOne moment."))
     val mlm = MediaLibraryManager.getInstance()
     mlm.startMediaLibraryScan(this, blacklist, object : MediaLibraryManager.ScanProgressListener {
         override fun onProgress(scanned: Int, total: Int) {
@@ -87,8 +87,11 @@ internal fun MainActivity.startMediaLibraryScanInternal() {
                 MainActivity.audiobookLibrary.clear()
                 MainActivity.audiobookLibrary.addAll(mlm.audiobookLibrary)
                 MainActivity.audiobookLibraryVersion++
-                MainActivity.trackNumberMap.clear()
-                MainActivity.trackNumberMap.putAll(mlm.trackNumberMap)
+                // With the lock: the order of Shuffle Albums reads the map on its own thread (AudioPlayerManager.albumPlaces)
+                synchronized(MainActivity.trackNumberMap) {
+                    MainActivity.trackNumberMap.clear()
+                    MainActivity.trackNumberMap.putAll(mlm.trackNumberMap)
+                }
                 rebuildUniqueAlbumListInternal(libraryChanged = true)
                 scanVideosInternal()
                 isCustomScanning = false
@@ -109,6 +112,7 @@ internal fun MainActivity.rebuildUniqueAlbumListInternal(libraryChanged: Boolean
         // The library index of this library (Music lists, Cover Flow), made now on a background thread from a copy of
         // the songs. The Cover Flow list follows when it is ready; until then the list of the last library stays.
         val version = ++MainActivity.musicLibraryVersion
+        com.themoon.y1.voice.VoiceSearch.onLibraryChanged(this)
         com.themoon.y1.models.LibraryIndexCache.prepare(
             version, synchronized(MainActivity.customLibrary) { ArrayList(MainActivity.customLibrary) }, com.themoon.y1.models.AlbumKey.byArtist
         ) { index ->

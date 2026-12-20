@@ -353,10 +353,6 @@ internal fun MainActivity.applyThemeInternal() {
                     setTextColor(primary)
                 }
             }
-            findViewById<android.widget.TextView>(R.id.tv_storage_header)?.apply {
-                text = t("About")
-                setTextColor(primary)
-            }
             (layoutWebServerMode as? android.view.ViewGroup)?.let { vg ->
                 (vg.getChildAt(0) as? android.widget.TextView)?.apply {
                     text = t("Wireless PC Upload")

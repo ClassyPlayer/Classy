@@ -5,16 +5,23 @@
 #
 # Usage: build-rom.sh <a|b|y2> [--launcher-apk PATH] [--launcher-tag TAG] [--launcher-apk-url URL] [output.zip]
 #
-# Type a|b — Y1 stock bases from rockbox-y1.
+# Type a|b — Y1 bases from the y1-community/y1-ata-rom release 0.1 (the ROMs that the rockbox-y1 releases
+#            type-a-base and type-b-base had, until those releases were removed). Checked by SHA-256.
+#            Only the partition images and the scatter file go into the output.
 # Type y2  — base ROM from y2-test release (Solar Y2 pack), strip Solar
 #            artefacts, install Classy launcher as /system/priv-app/com.themoon.y1.apk,
 #            pin scripts/Y2.kl (wheel -> DPAD_LEFT/RIGHT), add the stock
 #            Bluetooth.apk + Bluetooth.odex from tools/rom_assets (the base has none) with
 #            the phone profiles (HFP, PBAP, MAP) turned off in the installed Bluetooth.apk,
 #            and turn off the SystemUI low-battery dialog (the launcher shows its own).
+#            The boot chain (preloader, lk.bin, the kernel in boot.img and recovery.img) and the
+#            partition table (scatter file) are the ones of Innioasis stock firmware 3.2.8, from
+#            y1-community/y1-stock-rom; the ramdisks (root ADB) stay the ones of the base
+#            (tools/y2_boot_chain.py, tools/rom_assets/README.md). Both archives are checked by SHA-256.
 #
-# Optional override:
-#   Y2_BASE_URL=https://.../rom_y2.zip ./scripts/build-rom.sh y2 out.zip
+# Optional override (Y2_BASE_SHA256: the hash of another base, or empty for no check):
+#   Y2_BASE_URL=https://.../rom_y2.zip Y2_BASE_SHA256= ./scripts/build-rom.sh y2 out.zip
+#   Y2_STOCK_URL=file:///.../rom_y2.zip ./scripts/build-rom.sh y2 out.zip   (a local copy of stock 3.2.8)
 set -euo pipefail
 
 TYPE=""
@@ -22,6 +29,8 @@ LAUNCHER_APK_PATH=""
 LAUNCHER_TAG=""
 LAUNCHER_APK_URL=""
 OUTPUT=""
+# SHA-256 of the base archive; empty = not checked (Y2: the base URL and its hash can be set from outside)
+BASE_SHA256=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORK_DIR=""
@@ -34,6 +43,22 @@ LAUNCHER_LIB_ABI_DIR="lib/armeabi-v7a"
 
 # Published Y2 base (Solar-built pack for stripping + Classy install).
 Y2_BASE_URL="${Y2_BASE_URL:-https://github.com/ryan-specter/jj_auto/releases/download/y2-test/rom_y2.zip}"
+Y2_BASE_SHA256="${Y2_BASE_SHA256-c2b0b33258264e8661d5ff7575691874b241cbda72a66ad062281c850768cb78}"
+
+# Innioasis stock firmware 3.2.8 for the Y2 (a read-back of a retail player): the Y2 ROM takes its boot chain and
+# its partition table. The preloader and lk.bin are the files of the archive. The kernel (with its MediaTek
+# header: Linux 3.4.67, build@113, #1 SMP PREEMPT Wed Aug 19 10:55:30 CST 2026) is the one in its boot.img and
+# recovery.img. See tools/rom_assets/README.md.
+Y2_STOCK_URL="${Y2_STOCK_URL:-https://github.com/y1-community/y1-stock-rom/releases/download/3.2.8-fm/rom_y2.zip}"
+Y2_STOCK_SHA256="72255744d040f6348c9b4d2b71555f6826f87829fd75a91fedebef2943aa8113"
+Y2_PRELOADER="preloader_eastaeon82_wet_kk.bin"
+Y2_SCATTER="MT6582_Android_scatter.txt"
+Y2_PRELOADER_SHA256="7c9957cdb7d8c81c76272e9fe595ae5cde96a4429e68ef93e2b10c833023e3db"
+Y2_LK_SHA256="f90386d286f98d447b5b0ea7e02cafc3a76121c3818246f932949ab48f33bdb5"
+Y2_KERNEL_SHA256="e7f0466fc32f3653659d15f563f4ab74bc66b3bad9e49d25dec930c6c4a85f6c"
+Y2_SCATTER_SHA256="e5fe03e9f3219cc9b5ead27892f2ddb722acc16adce3306d27feb87893cd977e"
+# Build leftovers in the Y2 base archive: copies of its own kernel, ramdisks and lk.bin. They do not go into the output.
+Y2_BASE_LEFTOVERS="kernel kernel_eastaeon82_wet_kk.bin ramdisk.img ramdisk-recovery.img appsboot.mbn appsboot.raw"
 
 # Original /system/app/Bluetooth.apk + Bluetooth.odex of the Innioasis build the Y2 base uses
 # (see tools/rom_assets/README.md). The y2-test base has none, so Bluetooth cannot turn on.
@@ -49,9 +74,9 @@ BOOT_ANIMATION_SHA256="409d4708d60db5b438cc3a042980e901236328cc118f32f08f9338553
 # The wheel kernel modules of tools/y1_wheel (Y1 wheel pads) and tools/y2_wheel (Y2 wheel angle), built by
 # tools/wheel_kmod/build.sh into app/src/<flavor>/assets/wheel
 Y1_TESTADC_SHA256="d28b74087240acddfeca38d5a761830ab63fd896a4ec5f226d19b9a4f5f872c3"
-Y1_WHEELFW_SHA256="cc7b974ea201fa0177bfe61915099aaa944105e4d81afe2ffcd584e620ff0031"
-Y2_WHEELANGLE_SHA256="857468dc99b363f82f1dd0e26db8c30302d57da6d287c5d5661c8868cf714bfa"
-Y2_WHEELFW_SHA256="410c35dc33beb3b5ae5d82ebdd674e3366c684556d3e6e6ba9ca56d63106ef8c"
+Y1_WHEELFW_SHA256="ba1aa976a37e6e436ec945dbe5e84e806ab436769f4ed4749b84d590299eb9ad"
+Y2_WHEELANGLE_SHA256="62906621a2e17255bd12b61773f7d4979e7f5eaab7d56d54694229f2f5275267"
+Y2_WHEELFW_SHA256="16a10d1fb595ff991883c55494c7259904f52ead148d13df54df3a1d63413c7b"
 Y2_CHARGELIMIT_SHA256="fbe9512f09397aa514f11dde5c9d56f6a563088f7bc9de69d1d528e31454169a"
 Y2_ADC_SHA256="f534df9974b06f417af87b3407d897af93baad3a807e574ddaf2053c069f19bd"
 
@@ -130,15 +155,18 @@ require_cmd() {
 
 case "$TYPE" in
     a)
-        BASE_URL="https://github.com/rockbox-y1/rockbox/releases/download/type-a-base/rom.zip"
+        BASE_URL="https://github.com/y1-community/y1-ata-rom/releases/download/0.1/rom.zip"
+        BASE_SHA256="d3b79ca460a3d3ec2c41ba57893127a0f9a90278e374dd33cdb5de5bb46e367e"
         OUTPUT="${OUTPUT:-$REPO_ROOT/rom_y1_type_a.zip}"
         ;;
     b)
-        BASE_URL="https://github.com/rockbox-y1/rockbox/releases/download/type-b-base/rom.zip"
+        BASE_URL="https://github.com/y1-community/y1-ata-rom/releases/download/0.1/rom_type_b.zip"
+        BASE_SHA256="b7956fddd768f5ff4ae9a84c4f33820a0eac9919d02fe4f315c1e83785e7cb88"
         OUTPUT="${OUTPUT:-$REPO_ROOT/rom_y1_type_b.zip}"
         ;;
     y2)
         BASE_URL="$Y2_BASE_URL"
+        BASE_SHA256="$Y2_BASE_SHA256"
         OUTPUT="${OUTPUT:-$REPO_ROOT/rom_y2.zip}"
         ;;
 esac
@@ -489,6 +517,23 @@ audit_rom_contents() {
             fi
         done
 
+        # The boot chain and the partition table of stock 3.2.8, and root ADB in the ramdisk of boot.img
+        if ! python3 -B "$REPO_ROOT/tools/y2_boot_chain.py" check "$base_dir" \
+            --preloader-sha256 "$Y2_PRELOADER_SHA256" --lk-sha256 "$Y2_LK_SHA256" \
+            --kernel-sha256 "$Y2_KERNEL_SHA256" --scatter-sha256 "$Y2_SCATTER_SHA256"; then
+            echo "audit fail: the preloader, lk.bin, the kernel or the partition table is not the one of stock 3.2.8, or boot.img has no root ADB" >&2
+            errors=$((errors + 1))
+        fi
+
+        # Build leftovers of the base with its own kernel, ramdisks and lk.bin
+        local y2_leftover=""
+        for y2_leftover in $Y2_BASE_LEFTOVERS; do
+            if [ -e "$base_dir/$y2_leftover" ]; then
+                echo "audit fail: $y2_leftover of the base (old boot chain) still present in ROM archive" >&2
+                errors=$((errors + 1))
+            fi
+        done
+
         local y2_kl=""
         for y2_kl in Generic.kl Stock.kl mtk-tpd-kpd.kl mtk-kpd.kl Rockbox.kl Y2-Rockbox.kl; do
             if [ ! -f "$sys_mount/usr/keylayout/$y2_kl" ]; then
@@ -580,6 +625,9 @@ fi
 echo "==> Downloading type-${TYPE} base firmware"
 echo "    $BASE_URL"
 curl -fsSL --retry 5 --retry-delay 5 -o "$BASE_DIR/rom.zip" "$BASE_URL"
+if [ -n "$BASE_SHA256" ]; then
+    verify_sha256 "$BASE_DIR/rom.zip" "$BASE_SHA256"
+fi
 unzip -q "$BASE_DIR/rom.zip" -d "$BASE_DIR"
 
 # Some packs nest images one directory deep.
@@ -600,8 +648,62 @@ if [ ! -f "$BASE_DIR/system.img" ]; then
     fi
 fi
 
+# The Y1 base archives also hold SP Flash Tool for Windows and build leftovers (kernel, ramdisk images): the output
+# keeps the files that the Y1 ROMs always had
+if [ "$TYPE" != "y2" ]; then
+    echo "==> Keeping only the partition images and the scatter file of the base"
+    shopt -s dotglob nullglob
+    for item in "$BASE_DIR"/*; do
+        case "$(basename "$item")" in
+            mount_sys|mount_user|rom.zip) ;;
+            EBR1|MBR|MT6572_Android_scatter.txt|boot.img|cache.img|lk.bin|logo.bin|preloader_g368_nyx.bin|recovery.img|secro.img|system.img|userdata.img) ;;
+            *) rm -rf "$item" ;;
+        esac
+    done
+    shopt -u dotglob nullglob
+fi
+
 [ -f "$BASE_DIR/system.img" ] || die "system.img not found after extracting base ROM"
 [ -f "$BASE_DIR/userdata.img" ] || die "userdata.img not found after extracting base ROM"
+
+# Y2: the boot chain and the partition table of stock 3.2.8 (tools/y2_boot_chain.py, tools/rom_assets/README.md).
+# The stock preloader, lk.bin and kernel have the stock partition table in their code, so the ROM needs the stock
+# scatter file with them. The ramdisks stay the ones of the base: the stock ones have no adbd and no root ADB.
+if [ "$TYPE" = "y2" ]; then
+    STOCK_DIR="$WORK_DIR/stock"
+    mkdir -p "$STOCK_DIR"
+    echo "==> Downloading stock firmware 3.2.8 (boot chain and partition table)"
+    echo "    $Y2_STOCK_URL"
+    curl -fsSL --retry 5 --retry-delay 5 -o "$WORK_DIR/stock.zip" "$Y2_STOCK_URL"
+    verify_sha256 "$WORK_DIR/stock.zip" "$Y2_STOCK_SHA256"
+    unzip -q "$WORK_DIR/stock.zip" "$Y2_PRELOADER" lk.bin boot.img recovery.img EBR1 "$Y2_SCATTER" -d "$STOCK_DIR"
+    rm -f "$WORK_DIR/stock.zip"
+
+    echo "==> Installing the stock preloader and lk.bin"
+    verify_sha256 "$STOCK_DIR/$Y2_PRELOADER" "$Y2_PRELOADER_SHA256"
+    verify_sha256 "$STOCK_DIR/lk.bin" "$Y2_LK_SHA256"
+    cp -f "$STOCK_DIR/$Y2_PRELOADER" "$BASE_DIR/$Y2_PRELOADER"
+    cp -f "$STOCK_DIR/lk.bin" "$BASE_DIR/lk.bin"
+
+    echo "==> Building boot.img and recovery.img: the stock kernel with the ramdisk of the base"
+    for boot_image in boot.img recovery.img; do
+        [ -f "$BASE_DIR/$boot_image" ] || die "$boot_image not found after extracting base ROM"
+        python3 -B "$REPO_ROOT/tools/y2_boot_chain.py" boot \
+            "$STOCK_DIR/$boot_image" "$BASE_DIR/$boot_image" "$STOCK_DIR/$boot_image.new"
+        mv -f "$STOCK_DIR/$boot_image.new" "$BASE_DIR/$boot_image"
+    done
+
+    # USRDATA goes to the end of the flash, as in the base (music in /data/media): no FAT partition
+    echo "==> Installing the stock scatter file, with EBR1 and EBR2 for it"
+    verify_sha256 "$STOCK_DIR/$Y2_SCATTER" "$Y2_SCATTER_SHA256"
+    [ -f "$BASE_DIR/MBR" ] || die "MBR not found after extracting base ROM"
+    cp -f "$STOCK_DIR/$Y2_SCATTER" "$BASE_DIR/$Y2_SCATTER"
+    python3 -B "$REPO_ROOT/tools/y2_boot_chain.py" ebr "$STOCK_DIR/EBR1" "$BASE_DIR/EBR1" "$BASE_DIR/EBR2"
+
+    for leftover in $Y2_BASE_LEFTOVERS; do
+        rm -f "$BASE_DIR/$leftover"
+    done
+fi
 
 # Replace boot logo if logo_classy.bin or logo_inniclassic.bin is present
 if [ -f "$REPO_ROOT/tools/rom_assets/logo_classy.bin" ]; then

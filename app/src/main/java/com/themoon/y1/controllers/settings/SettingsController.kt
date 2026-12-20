@@ -40,12 +40,14 @@ import com.themoon.y1.managers.LanguageManager
 import com.themoon.y1.managers.LanguageNames
 import com.themoon.y1.managers.LastFmScrobbler
 import com.themoon.y1.managers.PowerMenu
+import com.themoon.y1.managers.ScreenCapture
 import com.themoon.y1.managers.SleepTimer
 import com.themoon.y1.managers.SleepTimerMath
 import com.themoon.y1.managers.WirelessAdbManager
 import com.themoon.y1.managers.RadioSwitch
 import com.themoon.y1.managers.UpdateChannel
 import com.themoon.y1.managers.UsbDrive
+import com.themoon.y1.managers.ShuffleMode
 import com.themoon.y1.lists.Focus
 import com.themoon.y1.lists.ListSpec
 import com.themoon.y1.lists.Pane
@@ -88,7 +90,7 @@ class SettingsController(
     private val resetBacklightTimer: () -> Unit,
     private val applySoundSetting: () -> Unit,
     private val applyAlbumTiltSetting: () -> Unit,
-    private val setShuffle: (Boolean) -> Unit,
+    private val setShuffle: (Int) -> Unit,
     private val setRepeatMode: (Int) -> Unit,
     private val localize: (String) -> String,
     /** Puts the art into the cover pane of the top level (each time it shows). */
@@ -179,7 +181,7 @@ class SettingsController(
      */
     private val groups: List<SettingsGroup> by lazy { with(rows) { listOf(
         SettingsGroup("Playback", listOf(
-            toggle("Shuffle", { Prefs.SHUFFLE.get(prefs) }, setShuffle),
+            cycle("Shuffle", { ShuffleMode.get(prefs) }, setShuffle, ShuffleMode.LABELS),
             cycle("Repeat", { Prefs.REPEAT_MODE.get(prefs).let { if (it in 0..2) it else 0 } }, setRepeatMode, arrayOf("Off", "One", "All")),
             // Previous after a few seconds of a song goes back to its start (PreviousButton)
             toggle("Previous Restarts Song", Prefs.PREVIOUS_RESTARTS),
@@ -279,10 +281,17 @@ class SettingsController(
             toggle("Screen-Off Control", Prefs.SCREEN_OFF_CONTROL),
             toggle("Double-Click to Favorite", Prefs.DOUBLE_CLICK_FAVORITE),
             toggle("Hold Back for Now Playing", Prefs.BACK_HOLD_NOW_PLAYING),
-            // On: the model loads now (about 8 s); Off: its memory is free again
-            toggle("Hold Play/Pause for Voice Search", Prefs.VOICE_SEARCH) { on ->
-                MainActivity.instance?.let { com.themoon.y1.voice.VoiceSearch.onSettingChanged(it, on) }
+        )),
+        // Hold Play/Pause, and the speech model that it needs (VoiceSettings)
+        SettingsGroup("Voice Search", listOf(
+            // On: the model loads now (about 8 s), or the list to select one; Off: its memory is free again
+            toggle("Voice Search", { Prefs.VOICE_SEARCH.get(prefs) }, { on -> mainActivity?.let { VoiceSettings.setVoiceSearch(it, on) } }),
+            action("Speech Model", { VoiceSettings.modelValue(activity, localize) }, opens = true) {
+                openPage(VoiceSettings.MODELS)
             },
+            action("Search In") { openPage("VoiceSearchIn") },
+            // What plays after a song that was found
+            toggle("Song Queue", Prefs.VOICE_SONG_IN_ALBUM, { localize(if (it) "Album" else "Artist") }),
         )),
         SettingsGroup("Connectivity", listOf(
             // On, Off or Wait..., as on the Power screen (onRadioStateChanged shows a change)
@@ -324,7 +333,7 @@ class SettingsController(
             action("Clear Album Art & Info") {
                 ActionScreens.open(confirmScreen(
                     localize("Clear Album Art & Info"),
-                    localize("Delete all downloaded album covers and saved track information (Title/Artist)?"),
+                    localize("Delete every downloaded cover and the saved song details (title and artist)?"),
                     localize("Clear")
                 ) { onClearCacheConfirmed() })
             },
@@ -411,6 +420,8 @@ class SettingsController(
                 "MainMenuItems" -> return mainMenuItemsSpec()
                 "MusicMenuItems" -> return musicMenuItemsSpec()
                 "CoverFlow" -> return ListSpec(localize("Cover Flow"), coverFlowRows.filter { it.visible() }.map { it.make() })
+                VoiceSettings.MODELS -> mainActivity?.let { return VoiceSettings.modelList(it, turnOn = shown.arg.isNotEmpty()) }
+                "VoiceSearchIn" -> return ListSpec(localize("Search In"), voiceSearchInRows.map { it.make() })
                 "SoundEffects" -> return ListSpec(localize("Sound Effects"), soundEffectRows.map { it.make() })
                 BATTERY_USAGE -> return batteryUsageSpec()
                 "ChargeTarget" -> return chargeTargetSpec()
@@ -461,7 +472,7 @@ class SettingsController(
             // The same action screen again (new info rows): buildActionUI keeps the selected row; onEnter would not
             shownAction is SettingsSubMode.Action -> buildActionUI(shownAction, ActionScreens.spec(shownAction.key))
             shownAction != null -> buildPowerUI()
-            page is SettingsSubMode.Root || page is SettingsSubMode.Group -> refresh()
+            page is SettingsSubMode.Root || page is SettingsSubMode.Group || (page as? SettingsSubMode.Page)?.id == VoiceSettings.MODELS -> refresh()
         }
     }
 
@@ -572,12 +583,15 @@ class SettingsController(
         val sleep = ActionScreens.Action(localize("Sleep Timer"), opensList = true, key = "sleep_timer", value = sleepTimerValue()) {
             showSleepTimerList()
         }
-        val spec = ActionScreens.Spec(localize("Power"), actions = radios + brightness + sleep + PowerMenu.Action.values().map { action ->
+        val screenshot = ActionScreens.Action(localize("Screenshot"), key = "screenshot") {
+            mainActivity?.let { ScreenCapture.captureAfterClose(it, localize) }
+        }
+        val spec = ActionScreens.Spec(localize("Power"), actions = radios + brightness + sleep + screenshot + PowerMenu.Action.values().map { action ->
             ActionScreens.Action(localize(action.label)) {
                 PowerMenu.run(activity, action) {
                     Notice.error(
                         activity,
-                        localize("System security prevents powering off directly from the app.")
+                        localize("Android does not let the app turn the player off.")
                     )
                 }
             }
@@ -883,15 +897,26 @@ class SettingsController(
             text = "Classy\n\n" +
                 "A classic click wheel launcher and media player for Innioasis Y1 and Y2 devices, " +
                 "originally based on JJ Launcher (github.com/ismileblue/y1_launcher) and InniClassic (github.com/FabianZettl/inniclassic).\n\n" +
+                localize("Classy is free software under the GNU General Public License, version 3 or later, and comes with no warranty.") + "\n\n" +
                 "This software is an independent open-source project and is not affiliated with or endorsed by Apple Inc.\n\n" +
                 "Open source components used:\n" +
                 "- ExoPlayer (Apache License 2.0)\n" +
+                "- FFmpeg (LGPL 2.1 or later), libFLAC and libopus (BSD 3-Clause)\n" +
+                "- LibVLC (LGPL 2.1)\n" +
+                "- fliwheel (GPL 3.0)\n" +
+                "- sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT)\n" +
+                "- Moonshine speech model, English (MIT; a separate download)\n" +
+                "- ZIPA speech model by Zhu et al. (CC BY 4.0; a separate download)\n" +
                 "- OkHttp (Apache License 2.0)\n" +
                 "- Conscrypt (Apache License 2.0)\n" +
+                "- ZXing (Apache License 2.0)\n" +
                 "- TagSoup (Apache License 2.0)\n" +
-                "- juniversalchardet (Mozilla Public License 1.1)\n" +
-                "- Nimbus Sans (URW++, GUST Font License)\n\n" +
-                "See the project repository for full license texts and source code."
+                "- juniversalchardet (MPL 1.1 / GPL 3.0 / LGPL 3.0)\n" +
+                "- Kotlin and AndroidX (Apache License 2.0)\n" +
+                "- Tabler Icons (MIT)\n" +
+                "- Nimbus Sans (URW++, AGPL 3.0 with font exception)\n\n" +
+                "See the project repository (github.com/ClassyPlayer/Classy) for the source code and the full license texts " +
+                "(app/src/main/assets/licenses, also in the app package)."
             setTextColor(ThemeManager.getTextColorPrimary())
             textSize = 14f
             setLineSpacing(6f, 1.2f)
@@ -907,7 +932,7 @@ class SettingsController(
     private fun confirmPower(action: PowerMenu.Action, question: String) {
         ActionScreens.open(confirmScreen(localize(action.label), localize(question), localize(action.label)) {
             PowerMenu.run(activity, action) {
-                Notice.error(activity, localize("System security prevents powering off directly from the app."))
+                Notice.error(activity, localize("Android does not let the app turn the player off."))
             }
         })
     }
@@ -1014,8 +1039,16 @@ class SettingsController(
             })
         }, reorder = { ids ->
             menu.saveOrder(prefs, ids)
-            Notice.show(activity, localize("Menu order saved!"))
+            Notice.show(activity, localize("Menu order saved."))
         })
+
+    /** Settings → Voice Search → Search In. */
+    private val voiceSearchInRows: List<SettingRow> by lazy {
+        listOf(
+            "Artists" to Prefs.VOICE_IN_ARTISTS, "Albums" to Prefs.VOICE_IN_ALBUMS, "Songs" to Prefs.VOICE_IN_SONGS,
+            "Playlists" to Prefs.VOICE_IN_PLAYLISTS, "Audiobooks" to Prefs.VOICE_IN_AUDIOBOOKS, "Books" to Prefs.VOICE_IN_BOOKS
+        ).map { (label, pref) -> rows.toggle(label, pref) { mainActivity?.let { com.themoon.y1.voice.VoiceSearch.onLibraryChanged(it) } } }
+    }
 
     /**
      * Settings → Menus → Cover Flow: the albums with the release type Single or EP show or not (ReleaseTypes). Untagged
@@ -1027,6 +1060,8 @@ class SettingsController(
         cycle("Untagged Singles", Prefs.COVER_FLOW_UNTAGGED_SINGLES, CoverFlowAlbums.UNTAGGED_SINGLE_LABELS, CoverFlowAlbums::validUntaggedStep,
             enabled = { !Prefs.COVER_FLOW_SINGLES.get(prefs) }) { mainActivity?.rebuildUniqueAlbumList() },
         toggle("Show EPs", Prefs.COVER_FLOW_EPS) { mainActivity?.rebuildUniqueAlbumList() },
+        // "(12 / 584)" after the status bar title of Cover Flow (the iPod has no count)
+        toggle("Album Count", Prefs.COVER_FLOW_COUNT),
     ) } }
 
     /** Playback → Sound Effects: the effects of the platform bundle and the Crossfeed of the app, each Off to Strong. */

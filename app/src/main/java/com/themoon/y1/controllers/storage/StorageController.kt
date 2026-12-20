@@ -3,121 +3,176 @@ package com.themoon.y1.controllers.storage
 import android.app.Activity
 import android.os.Build
 import android.os.StatFs
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.themoon.y1.R
 import com.themoon.y1.StoragePaths
 import com.themoon.y1.ThemeManager
 import com.themoon.y1.controllers.ScreenController
-import com.themoon.y1.lists.ListScreen
-import com.themoon.y1.lists.ListSpec
-import com.themoon.y1.lists.RowLook
-import com.themoon.y1.lists.RowSpec
 import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.models.SongItem
 import com.themoon.y1.navigation.ScreenState
+import com.themoon.y1.navigation.WheelKind
+import com.themoon.y1.views.AboutPagesView
 import java.io.File
 import java.util.HashSet
-import java.util.Locale
 
 /**
- * Controller for Settings → About → Library & Storage:
- * Song, video, album, artist counts, internal and SD card storage stats,
- * and software version.
+ * Controller for Settings → About → Library & Storage: the About pages of the iPod classic ([AboutPagesView]).
+ * The centre button shows the next page; the wheel goes to the next page or back.
  */
 class StorageController(
     private val activity: Activity,
     override val rootView: ViewGroup,
     private val songsProvider: () -> List<SongItem>,
     private val videosProvider: () -> List<File>,
-    clickFeedback: () -> Unit,
+    private val clickFeedback: () -> Unit,
     private val localize: (String) -> String
 ) : ScreenController {
 
-    private val layoutStorage: LinearLayout = rootView.findViewById(R.id.layout_storage_mode)
-    private val tvStorageHeader: TextView? = rootView.findViewById(R.id.tv_storage_header)
-    override val listScreen: ListScreen get() = screen
+    private val layoutStorage: View = rootView.findViewById(R.id.layout_storage_mode)
+    private val pages: AboutPagesView = rootView.findViewById(R.id.view_about_pages)
 
-    private val screen = ListScreen(rootView.findViewById(R.id.container_storage_items), clickFeedback = clickFeedback)
+    private var page = AboutPages.CAPACITY
+
+    /** The folder sizes of the last measure (the measure takes some seconds on a full card). */
+    private var measured: Measured? = null
+    private var isShown = false
+    private var isMeasuring = false
+
+    private class Measured(val audio: Long, val video: Long, val photos: Long, val photoFiles: Int, val podcastFiles: Int)
 
     override fun onEnter(state: ScreenState) {
-        showColours()
-        screen.show(spec())
+        isShown = true
+        page = AboutPages.CAPACITY
+        show()
+        measure()
     }
 
     override fun onExit() {
+        isShown = false
         layoutStorage.visibility = View.GONE
-        screen.clear()
     }
 
-    override fun onLibraryLoaded() {
-        screen.update(spec())
+    override fun onLibraryLoaded() = show()
+
+    override fun onThemeChanged() = show()
+
+    override fun wheelKind(): WheelKind = WheelKind.VALUE
+
+    override fun onWheel(delta: Int, event: KeyEvent): Boolean {
+        showPage(AboutPages.stepped(page, delta))
+        return true
     }
 
-    override fun onThemeChanged() {
-        showColours()
-        screen.update(spec())
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> { showPage(AboutPages.stepped(page, -1)); true }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> { showPage(AboutPages.stepped(page, 1)); true }
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> true
+        else -> false
     }
 
-    private fun showColours() {
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+            if (!event.isCanceled) showPage(AboutPages.next(page))
+            true
+        }
+        else -> false
+    }
+
+    private fun showPage(target: Int) {
+        if (target == page) return
+        page = target
+        clickFeedback()
+        show()
+    }
+
+    private fun show() {
         layoutStorage.setBackgroundColor(ThemeManager.getOverlayBackgroundColor())
-        tvStorageHeader?.text = localize("Library & Storage")
-        tvStorageHeader?.setTextColor(ThemeManager.getTextColorPrimary())
+        pages.show(content(), page)
     }
 
-    /** One row for each value; the centre button only gives the click feedback. */
-    private fun spec(): ListSpec {
-        val rows = ArrayList<RowSpec>()
-        fun row(title: String, value: String) {
-            rows += RowSpec(localize(title), RowLook.VALUE, value = value, key = title, onClick = {})
-        }
+    /** Measures the media folders on a thread of its own, then shows the pages again. */
+    private fun measure() {
+        if (isMeasuring) return
+        isMeasuring = true
+        Thread({
+            val result = try {
+                val podcasts = AboutPages.measure(listOf(StoragePaths.getPodcastsDir()), AboutPages.AUDIO_EXTENSIONS)
+                val audio = AboutPages.measure(StoragePaths.getMusicDirs() + StoragePaths.getAudiobooksDirs() + StoragePaths.getPodcastsDir())
+                val video = AboutPages.measure(StoragePaths.getVideosDirs())
+                val photos = AboutPages.measure(StoragePaths.getPhotosDirs(), AboutPages.PHOTO_EXTENSIONS)
+                Measured(audio.bytes, video.bytes, photos.bytes, photos.files, podcasts.files)
+            } catch (_: Exception) {
+                null
+            }
+            activity.runOnUiThread {
+                isMeasuring = false
+                if (result != null) measured = result
+                if (isShown) show()
+            }
+        }, "about-measure").start()
+    }
 
-        row("Name", "Classy")
-        val songs = songsProvider()
-        row("Songs", songs.size.toString())
-        row("Videos", videosProvider().size.toString())
-
-        val uniqueAlbums = HashSet<String>()
-        val uniqueArtists = HashSet<String>()
-        for (song in songs) {
-            if (song.album.isNotBlank()) uniqueAlbums.add(AlbumKey.of(song))
-            if (song.albumArtist.isNotBlank()) uniqueArtists.add(song.albumArtist)
-        }
-        row("Albums", uniqueAlbums.size.toString())
-        row("Artists", uniqueArtists.size.toString())
-
+    private fun content(): AboutPagesView.Content {
+        var capacity = 0L
+        var free = 0L
+        var card: String? = null
         try {
-            val statInternal = StatFs(StoragePaths.getPrimaryRoot().absolutePath)
-            val blockSize = statInternal.blockSize.toLong()
-            row("Internal Capacity", formatSize(statInternal.blockCount.toLong() * blockSize))
-            row("Internal Available", formatSize(statInternal.availableBlocks.toLong() * blockSize))
-        } catch (e: Exception) {
-            row("Internal Capacity", "0 MB")
-        }
+            val stat = StatFs(StoragePaths.getPrimaryRoot().absolutePath)
+            capacity += stat.blockCount.toLong() * stat.blockSize
+            free += stat.availableBlocks.toLong() * stat.blockSize
+        } catch (_: Exception) {}
+        if (StoragePaths.hasSecondaryStorage()) try {
+            val stat = StatFs(StoragePaths.SECONDARY_PATH)
+            val size = stat.blockCount.toLong() * stat.blockSize
+            capacity += size
+            free += stat.availableBlocks.toLong() * stat.blockSize
+            card = AboutPages.formatSize(size)
+        } catch (_: Exception) {}
 
-        val statSd = if (StoragePaths.hasSecondaryStorage()) try { StatFs(StoragePaths.SECONDARY_PATH) } catch (e: Exception) { null } else null
-        if (statSd != null) {
-            val sdBlockSize = statSd.blockSize.toLong()
-            row("SD Card Capacity", formatSize(statSd.blockCount.toLong() * sdBlockSize))
-            row("SD Card Available", formatSize(statSd.availableBlocks.toLong() * sdBlockSize))
-        } else {
-            row("SD Card", localize("Not Inserted"))
-        }
+        val m = measured
+        val use = StorageUse(capacity, free, m?.audio ?: 0, m?.video ?: 0, m?.photos ?: 0)
+        val legend = listOf(
+            AboutPagesView.Part(localize("Audio"), AboutPagesView.AUDIO, use.audio),
+            AboutPagesView.Part(localize("Video"), AboutPagesView.VIDEO, use.video),
+            AboutPagesView.Part(localize("Photos"), AboutPagesView.PHOTOS, use.photos),
+            AboutPagesView.Part(localize("Other"), AboutPagesView.OTHER, use.other)
+        )
 
-        row("Model", Build.MODEL)
-        row("Format", "FAT32")
-        return ListSpec(localize("Library & Storage"), rows)
+        val songs = songsProvider()
+        val albums = HashSet<String>()
+        val artists = HashSet<String>()
+        for (song in songs) {
+            if (song.album.isNotBlank()) albums.add(AlbumKey.of(song))
+            if (song.albumArtist.isNotBlank()) artists.add(song.albumArtist)
+        }
+        val notYet = "–"
+        return AboutPagesView.Content(
+            name = "Classy",
+            used = String.format(localize("%s Used"), AboutPages.formatSize(use.used)),
+            free = String.format(localize("%s Free"), AboutPages.formatSize(use.free)),
+            capacity = capacity, usedBytes = use.used, parts = if (m != null) legend else null, legend = legend,
+            counts = listOf(
+                localize("Songs") to songs.size.toString(),
+                localize("Albums") to albums.size.toString(),
+                localize("Artists") to artists.size.toString(),
+                localize("Videos") to videosProvider().size.toString(),
+                localize("Photos") to (m?.photoFiles?.toString() ?: notYet),
+                localize("Podcasts") to (m?.podcastFiles?.toString() ?: notYet)
+            ),
+            info = listOf(
+                localize("Model") to Build.MODEL,
+                localize("Software Version") to versionName(),
+                localize("SD Card") to (card ?: localize("Not Inserted"))
+            )
+        )
     }
 
-    private fun formatSize(bytes: Long): String {
-        if (bytes <= 0) return "0 MB"
-        val gb = bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
-        if (gb >= 1.0) {
-            return String.format(Locale.US, "%.1f GB", gb)
-        }
-        val mb = bytes / (1024 * 1024)
-        return "$mb MB"
+    private fun versionName(): String = try {
+        (activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "").removePrefix("v")
+    } catch (_: Exception) {
+        ""
     }
 }

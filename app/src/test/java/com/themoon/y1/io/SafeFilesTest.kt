@@ -19,7 +19,8 @@ class SafeFilesTest {
 
     @Test
     fun protectsPathsAndPreservesInterruptedUploads() {
-        val root = Files.createTempDirectory("inni-files-test").toFile()
+        // The real path: SafeFiles gives real paths, and the temporary folder of macOS is behind a link (/var -> /private/var)
+        val root = Files.createTempDirectory("inni-files-test").toFile().canonicalFile
         val target = File(root, "song.mp3")
         try {
             rejects { SafeFiles.resolve(root, "../outside") }

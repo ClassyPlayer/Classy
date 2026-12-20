@@ -37,6 +37,7 @@ import com.google.android.exoplayer2.upstream.DefaultAllocator
 import com.google.android.exoplayer2.upstream.DefaultDataSourceFactory
 import com.google.android.exoplayer2.util.Util
 import com.themoon.y1.MainActivity
+import com.themoon.y1.controllers.coverflow.AudiobookBookmarks
 import com.themoon.y1.controllers.coverflow.AudiobookSeriesIndex
 import com.themoon.y1.R
 import com.themoon.y1.StoragePaths
@@ -46,6 +47,7 @@ import com.themoon.y1.podcasts.PodcastCover
 import com.themoon.y1.podcasts.PodcastHttp
 import com.themoon.y1.podcasts.PodcastStreamError
 import com.themoon.y1.views.Notice
+import com.themoon.y1.models.AlbumPlaces
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -95,6 +97,10 @@ class AudioPlayerManager private constructor() {
         }, "y1-cover-prefetch")
     }
     private val coverPrefetchHandler = Handler(Looper.getMainLooper())
+    // A Shuffle change: the wait for the last change of a run, then the new order of the queue from its own thread
+    private val shuffleApplyHandler = Handler(Looper.getMainLooper())
+    private val shuffleOrder = Executors.newSingleThreadExecutor { r -> Thread(r, "y1-shuffle-order") }
+    private var shuffleRun = 0
 
     /**
      * The delayed skip after a track that cannot play. A new track (Next, Previous, a jump, a list row) cancels it: the
@@ -276,32 +282,71 @@ class AudioPlayerManager private constructor() {
         if (StoragePaths.isUnderAudiobooks(path)) audiobookSpeed() else generalSpeed
 
     /**
-     * Shuffle changed (Now Playing or Settings): the queue that plays changes now, as on the iPod. On: the playing
-     * song becomes the first entry and the others follow in random order. Off: the order the queue was opened in,
-     * at the playing song. The song plays on (or stays paused). An audiobook never shuffles.
+     * Shuffle changed (Now Playing or Settings): the queue that plays changes, as on the iPod. On: the playing
+     * song becomes the first entry and the others follow in random order (Songs), or album by album (Albums,
+     * [QueueShuffle.shuffledByAlbum]); a change from Songs to Albums comes here too. Off: the order the queue was
+     * opened in, at the playing song. The song plays on (or stays paused). An audiobook never shuffles.
+     *
+     * The new order comes [SHUFFLE_APPLY_DELAY_MS] after the last change: a run of changes (the wheel in the Shuffle
+     * selector of Now Playing) then reorders and saves a long queue one time, not at each step.
      */
     fun setShuffleMode(isShuffle: Boolean) {
+        shuffleRun++
+        shuffleApplyHandler.removeCallbacksAndMessages(null)
+        shuffleApplyHandler.postDelayed({ applyShuffleMode(isShuffle) }, SHUFFLE_APPLY_DELAY_MS)
+    }
+
+    private fun applyShuffleMode(isShuffle: Boolean) {
         val main = MainActivity.instance ?: return
         val queue = main.currentPlaylist
         val playing = queue.getOrNull(main.currentIndex) ?: return
         if (queue.size < 2 || StoragePaths.isUnderAudiobooks(playing.absolutePath)) return
         val stampBefore = queueStamp(queue, main.originalPlaylist)
 
-        if (isShuffle) {
-            // ExoPlayer keeps only the playing track: the next ones come from our shuffled queue
-            if (isGaplessQueueActive) leaveGaplessQueue(main.currentIndex)
-            val shuffled = QueueShuffle.shuffledFrom(queue, main.currentIndex)
-            queue.clear()
-            queue.addAll(shuffled)
-            main.currentIndex = 0
-        } else {
+        if (!isShuffle) {
             val index = QueueShuffle.indexIn(main.originalPlaylist, playing)
-            if (index < 0) return
-            queue.clear()
-            queue.addAll(main.originalPlaylist)
-            main.currentIndex = index
-            if (!isGaplessQueueActive && shouldUseGaplessQueue(queue)) enterGaplessQueue(index)
+            if (index >= 0) reorderQueue(main, main.originalPlaylist, index, shuffled = false, stampBefore = stampBefore)
+            return
         }
+        // From the order the queue was opened in, when it is known: a queue that is shuffled by song already
+        // then gets its albums back in their track order
+        val originalIndex = if (main.originalPlaylist.size == queue.size) QueueShuffle.indexIn(main.originalPlaylist, playing) else -1
+        // The order is made on another thread (a long queue took 20 to 140 ms), from a copy: the lists change on this one
+        val source = ArrayList(if (originalIndex >= 0) main.originalPlaylist else queue)
+        val index = if (originalIndex >= 0) originalIndex else main.currentIndex
+        val byAlbum = Prefs.SHUFFLE_ALBUMS.get(main.prefs)
+        val run = shuffleRun
+        shuffleOrder.execute {
+            val shuffled = try {
+                shuffledQueue(byAlbum, source, index)
+            } catch (e: Exception) {
+                android.util.Log.e("AudioPlayerManager", "Failed to shuffle the queue: ${e.message}")
+                return@execute
+            }
+            shuffleApplyHandler.post {
+                // Shuffle changed again: the order of that change comes
+                if (run != shuffleRun) return@post
+                val now = MainActivity.instance ?: return@post
+                val nowQueue = now.currentPlaylist
+                if (nowQueue.getOrNull(now.currentIndex) !== playing || queueStamp(nowQueue, now.originalPlaylist) != stampBefore) {
+                    // The song or the queue changed in this time: the order of the queue now
+                    applyShuffleMode(true)
+                } else {
+                    reorderQueue(now, shuffled, 0, shuffled = true, stampBefore = stampBefore)
+                }
+            }
+        }
+    }
+
+    /** The queue gets [order] with the playing song at [index]. [shuffled]: [order] is not the order it was opened in. */
+    private fun reorderQueue(main: MainActivity, order: List<File>, index: Int, shuffled: Boolean, stampBefore: List<Int>) {
+        val queue = main.currentPlaylist
+        // ExoPlayer keeps only the playing track: the next ones come from our shuffled queue
+        if (shuffled && isGaplessQueueActive) leaveGaplessQueue(main.currentIndex)
+        queue.clear()
+        queue.addAll(order)
+        main.currentIndex = index
+        if (!shuffled && !isGaplessQueueActive && shouldUseGaplessQueue(queue)) enterGaplessQueue(index)
         // A queue that the restore loaded without some of its files is still that queue in another order: the
         // queue files keep the full one
         incompleteQueueStamp = incompleteAfterReorder(incompleteQueueStamp, stampBefore, queueStamp(queue, main.originalPlaylist))
@@ -310,6 +355,21 @@ class AudioPlayerManager private constructor() {
         scheduleCoverPrefetch()
         savePlaybackState()
         main.updatePlayerUI()
+    }
+
+    /** [list] in the order of Shuffle Songs or Shuffle Albums ([byAlbum]), with entry [index] first. */
+    private fun shuffledQueue(byAlbum: Boolean, list: List<File>, index: Int): ArrayList<File> {
+        if (!byAlbum) return QueueShuffle.shuffledFrom(list, index)
+        // The album of a file: its album of Music → Albums, else its folder. The tracks of an album play in the
+        // order of the album screen
+        val places = albumPlaces()
+        return QueueShuffle.shuffledByAlbum(list, index, { places.albumOf(it) ?: it.parent }, albumOrder = places.order)
+    }
+
+    /** The album and the track place of each song of the library now. Made one time for a library (to wait for). */
+    private fun albumPlaces(): AlbumPlaces {
+        val albums = com.themoon.y1.libraryIndex().albums
+        return synchronized(MainActivity.trackNumberMap) { AlbumPlaces.of(albums, MainActivity.trackNumberMap) }
     }
 
     /**
@@ -471,7 +531,7 @@ class AudioPlayerManager private constructor() {
         val isShuffle = Prefs.SHUFFLE.get(main.prefs) && !StoragePaths.isUnderAudiobooks(targetSong.absolutePath)
         val repeatPref = Prefs.REPEAT_MODE.get(main.prefs)
         if (isShuffle) {
-            val shuffled = QueueShuffle.shuffledFrom(newList, targetIndex)
+            val shuffled = shuffledQueue(Prefs.SHUFFLE_ALBUMS.get(main.prefs), newList, targetIndex)
             main.currentPlaylist.clear()
             main.currentPlaylist.addAll(shuffled)
             main.currentIndex = 0
@@ -1184,6 +1244,36 @@ class AudioPlayerManager private constructor() {
 
         /** A cover to show; without one the cache keeps nothing (a cover file can come later). */
         val isFound: Boolean get() = embedded != null || podcastCover != null || fileCover != null
+
+        /** The cover that Now Playing shows for this art. */
+        val shown: Bitmap? get() = embedded ?: podcastCover ?: fileCover
+    }
+
+    /**
+     * Reads the cover of [track] as Now Playing shows it, for a screen that shows it before the track starts (the
+     * move of a Cover Flow cover to Now Playing). The read is on the prefetch thread; [done] gets the cover on the
+     * main thread. A cover with the same embedded picture as [same] has the bitmap of [same] (no second decode: the
+     * tracks of an album have the same picture).
+     */
+    internal fun readTrackArtAhead(track: File, same: TrackArt?, done: (TrackArt) -> Unit) {
+        val main = MainActivity.instance ?: return
+        val cached = neighbourCovers.get(track.absolutePath)
+        if (cached != null) {
+            done(cached)
+            return
+        }
+        coverPrefetch.execute {
+            val art = TrackArt()
+            try {
+                readTrackArt(main, art, track, same)
+            } catch (ignored: Throwable) {}
+            main.runOnUiThread { done(art) }
+        }
+    }
+
+    /** Main thread: [art] is the cover of [track], which starts now. Now Playing shows it with the track, with no read. */
+    internal fun offerTrackArt(track: File, art: TrackArt) {
+        if (art.isFound) neighbourCovers.put(track.absolutePath, art)
     }
 
     /**
@@ -1244,7 +1334,7 @@ class AudioPlayerManager private constructor() {
     }
 
     /** Any thread: the cover of [track], in the order that prepareMusicTrack shows it. */
-    private fun readTrackArt(main: MainActivity, art: TrackArt, track: File) {
+    private fun readTrackArt(main: MainActivity, art: TrackArt, track: File, same: TrackArt? = null) {
         // A stream has no file to read: its art is the cover that opening the show kept (PodcastCover)
         if (track.absolutePath.startsWith("/PODCAST_STREAM/")) {
             val show = track.parentFile?.name ?: return
@@ -1254,6 +1344,12 @@ class AudioPlayerManager private constructor() {
         art.bytes = try { readEmbeddedArt(track) } catch (ignored: Throwable) { null }
         val bytes = art.bytes
         if (bytes != null && bytes.isNotEmpty()) {
+            val decoded = same?.embedded
+            if (decoded != null && java.util.Arrays.equals(bytes, same.bytes)) {
+                art.bytes = same.bytes
+                art.embedded = decoded
+                return
+            }
             try {
                 art.embedded = ArtDecode.decode(bytes, 2)
             } catch (ignored: Throwable) {}
@@ -1373,12 +1469,11 @@ class AudioPlayerManager private constructor() {
                         // Only a file of the Audiobooks folders: music played while the audiobook mode flag was still
                         // set must not become the audiobook that Continue opens.
                         if (isAudiobook && StoragePaths.isUnderAudiobooks(filePath)) {
-                            editor.putString("last_played_audiobook_path", filePath)
-                            // Each book folder remembers its own current file, so reopening a book from the
-                            // Series Cover Flow resumes at its chapter even after other books were played.
-                            for (dir in AudiobookSeriesIndex.foldersAbove(StoragePaths.getAudiobooksDirs(), java.io.File(filePath))) {
-                                editor.putString("audiobook_last_in_" + dir.absolutePath, filePath)
-                            }
+                            // Each book (and book folder) remembers its own current file, so reopening a book
+                            // resumes at its chapter even after other books were played.
+                            for (key in AudiobookBookmarks.keysFor(
+                                java.io.File(filePath), StoragePaths.getAudiobooksDirs(), LibrarySongs.byPath(filePath)
+                            )) editor.putString(key, filePath)
                         }
                         editor.apply()
                     }
@@ -1534,12 +1629,14 @@ class AudioPlayerManager private constructor() {
             var totalRead = 0
 
             var serial: Int? = null
-            while (totalRead < 1500000 && fis.read(header) == 27) {
+            // The tags are the second packet of the Opus stream (head, tags): not the 1.5 MB after it
+            var tagSerial: Int? = null
+            var packets = 0
+            while (totalRead < 1500000 && packets < 2 && fis.read(header) == 27) {
                 if (header[0] != 'O'.code.toByte() || header[1] != 'g'.code.toByte() || header[2] != 'g'.code.toByte() || header[3] != 'S'.code.toByte()) break
-                if (serial == null) {
-                    serial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
-                        ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
-                }
+                val pageSerial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
+                    ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
+                if (serial == null) serial = pageSerial
 
                 val pageSegments = header[26].toInt() and 0xFF
                 val segmentTable = ByteArray(pageSegments)
@@ -1551,6 +1648,15 @@ class AudioPlayerManager private constructor() {
                 val pageData = ByteArray(pageSize)
                 val read = fis.read(pageData)
                 if (read > 0) bos.write(pageData, 0, read)
+
+                // Only the packets of the stream with the tags count: a file can have more streams, with their pages between
+                if (tagSerial == null && AudioLength.opusPreSkip(pageData) >= 0) tagSerial = pageSerial
+                if (pageSerial == tagSerial) {
+                    // A lacing value below 255 ends a packet
+                    for (i in 0 until pageSegments) if ((segmentTable[i].toInt() and 0xFF) < 255) packets++
+                } else if (tagSerial == null && (header[5].toInt() and 0x02) == 0) {
+                    break // the first pages of all streams are read, and none is Opus
+                }
 
                 totalRead += (27 + pageSegments + pageSize)
             }
@@ -1688,12 +1794,14 @@ class AudioPlayerManager private constructor() {
             var totalRead = 0
 
             var serial: Int? = null
-            while (totalRead < 1500000 && fis.read(header) == 27) {
+            // The tags are the second packet of the Vorbis stream (id, comments; Opus in an .ogg file: head, tags): not the 1.5 MB after it
+            var tagSerial: Int? = null
+            var packets = 0
+            while (totalRead < 1500000 && packets < 2 && fis.read(header) == 27) {
                 if (header[0] != 'O'.code.toByte() || header[1] != 'g'.code.toByte() || header[2] != 'g'.code.toByte() || header[3] != 'S'.code.toByte()) break
-                if (serial == null) {
-                    serial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
-                        ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
-                }
+                val pageSerial = (header[14].toInt() and 0xFF) or ((header[15].toInt() and 0xFF) shl 8) or
+                    ((header[16].toInt() and 0xFF) shl 16) or ((header[17].toInt() and 0xFF) shl 24)
+                if (serial == null) serial = pageSerial
 
                 val pageSegments = header[26].toInt() and 0xFF
                 val segmentTable = ByteArray(pageSegments)
@@ -1705,6 +1813,16 @@ class AudioPlayerManager private constructor() {
                 val pageData = ByteArray(pageSize)
                 val read = fis.read(pageData)
                 if (read > 0) bos.write(pageData, 0, read)
+
+                // Only the packets of the stream with the tags count: a file can have more streams, with their pages between
+                val isId = AudioLength.vorbisRate(pageData) > 0L || (totalRead == 0 && AudioLength.opusPreSkip(pageData) >= 0)
+                if (tagSerial == null && isId) tagSerial = pageSerial
+                if (pageSerial == tagSerial) {
+                    // A lacing value below 255 ends a packet
+                    for (i in 0 until pageSegments) if ((segmentTable[i].toInt() and 0xFF) < 255) packets++
+                } else if (tagSerial == null && (header[5].toInt() and 0x02) == 0) {
+                    break // the first pages of all streams are read, and none is Vorbis
+                }
 
                 totalRead += (27 + pageSegments + pageSize)
             }
@@ -2067,6 +2185,8 @@ class AudioPlayerManager private constructor() {
 
     // The queue that the play queue files hold (queueStamp), or null before the first write
     private var savedQueueStamp: List<Int>? = null
+    // Writes the play queue files, not on the main thread
+    private val queueFiles = Executors.newSingleThreadExecutor { r -> Thread(r, "y1-queue-files") }
     // A queue that the restore loaded without some of its files (queueStamp), or null: see shouldWriteQueue
     private var incompleteQueueStamp: List<Int>? = null
 
@@ -2097,9 +2217,29 @@ class AudioPlayerManager private constructor() {
             // The play queue files change only with the queue: a track change does not write them again
             val queueStamp = queueStamp(main.currentPlaylist, main.originalPlaylist)
             if (shouldWriteQueue(queueStamp, savedQueueStamp, incompleteQueueStamp)) {
-                writeQueueFile(main.filesDir, "last_playback_playlist", main.currentPlaylist)
-                writeQueueFile(main.filesDir, "last_playback_original", main.originalPlaylist)
+                // On the thread of the queue files (5,000 tracks took 60 ms here), one write after the other, from
+                // copies: the lists change on this thread
+                val dir = main.filesDir
+                val queue = ArrayList(main.currentPlaylist)
+                val original = ArrayList(main.originalPlaylist)
+                val write = queueFiles.submit {
+                    try {
+                        writeQueueFile(dir, "last_playback_playlist", queue)
+                        writeQueueFile(dir, "last_playback_original", original)
+                    } catch (e: Exception) {
+                        android.util.Log.e("AudioPlayerManager", "Failed to save the play queue: ${e.message}")
+                        // The next save writes the files again
+                        positionSaveHandler.post { if (savedQueueStamp === queueStamp) savedQueueStamp = null }
+                        throw e
+                    }
+                }
                 savedQueueStamp = queueStamp
+                // The app can end after this save: the files are there first. A write that failed ends this save
+                // here (get throws), so that the prefs below do not get a track that the old queue files do not have
+                if (sync) write.get()
+            } else if (sync) {
+                // The queue is the saved one, but its write (from a save that did not wait) can still run
+                queueFiles.submit {}.get()
             }
 
             val editor = main.prefs.edit()
@@ -2177,6 +2317,8 @@ class AudioPlayerManager private constructor() {
 
         isRestoringPlaybackState = true
         try {
+            // A write of the play queue files that still runs ends first
+            queueFiles.submit {}.get()
             val playlistFile = File(main.filesDir, "last_playback_playlist.txt")
             val origPlaylistFile = File(main.filesDir, "last_playback_original.txt")
             val restoredPlaylist = ArrayList<File>()
@@ -2434,6 +2576,9 @@ class AudioPlayerManager private constructor() {
 
         /** After a USB storage share: the longest wait for the card before the play queue loads again. */
         private const val CARD_WAIT_MS = 60_000L
+
+        /** The time with no Shuffle change after which the queue gets its new order. */
+        private const val SHUFFLE_APPLY_DELAY_MS = 300L
 
         /** The most media data that the main player loads before it stops loading: 2 MB. */
         internal const val BUFFER_TARGET_BYTES = 32 * C.DEFAULT_BUFFER_SEGMENT_SIZE

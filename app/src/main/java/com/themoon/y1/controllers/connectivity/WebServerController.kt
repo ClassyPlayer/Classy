@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.themoon.y1.R
 import com.themoon.y1.ThemeManager
-import com.themoon.y1.Y1WebServer
+import com.themoon.y1.UploadServer
 import com.themoon.y1.controllers.ScreenController
 import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.qr.QrBitmap
@@ -44,7 +44,7 @@ class WebServerController(
     var isServerRunning = false
         private set
 
-    private var webServer: Y1WebServer? = null
+    private var webServer: UploadServer? = null
     private var serverWakeLock: PowerManager.WakeLock? = null
     private var serverWifiLock: WifiManager.WifiLock? = null
 
@@ -102,7 +102,7 @@ class WebServerController(
                 return
             }
 
-            webServer = Y1WebServer(activity.applicationContext)
+            webServer = UploadServer(activity.applicationContext)
             try {
                 webServer?.start()
                 isServerRunning = true

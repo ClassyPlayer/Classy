@@ -59,10 +59,12 @@ object CoverFlowGeometry {
      */
     fun reflectionTransform(coverWidth: Int, coverHeight: Int, left: Float, top: Float, width: Float, height: Float): Affine {
         require(coverWidth > 0 && coverHeight > 0)
-        val rows = reflectionRows(coverHeight).coerceAtLeast(1)
-        val sx = width / coverWidth
+        // The cover view shows the middle square of a bitmap that is not square (centerCrop): its reflection too
+        val side = minOf(coverWidth, coverHeight)
+        val rows = reflectionRows(side).coerceAtLeast(1)
+        val sx = width / side
         val sy = height / rows
-        return Affine(sx, -sy, left, top + sy * coverHeight)
+        return Affine(sx, -sy, left - sx * (coverWidth - side) / 2f, top + sy * (coverHeight + side) / 2f)
     }
 
     /** Top of the cover below the top of an area [areaHeight] tall (the screen below the status bar). */

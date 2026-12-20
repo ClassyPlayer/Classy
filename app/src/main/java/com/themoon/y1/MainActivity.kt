@@ -321,6 +321,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     /** The Books list reads the books on the card. */
     fun isBookScanRunning(): Boolean = ::booksController.isInitialized && booksController.isScanning
 
+    fun booksControllerOrNull(): com.themoon.y1.controllers.books.BooksController? = if (::booksController.isInitialized) booksController else null
+
     /** The card was shared over USB: the Books lists scan the folders again. */
     fun forgetBooks() {
         if (::booksController.isInitialized) booksController.forget()
@@ -777,10 +779,15 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
 
     fun getActiveScreenController(): ScreenController? = NavigationManager.getInstance().activeController
 
-    /** The Power screen (Wi-Fi, Bluetooth, Brightness, Restart, Power Off). Back goes to the screen that was open before. */
+    /** The Power screen (Wi-Fi, Bluetooth, Brightness, Sleep Timer, Screenshot, Restart, Power Off). Back goes to the screen that was open before. */
     fun showPowerMenu() {
         wakeFromFakeScreenOff()
         changeScreen(ScreenState.Settings(SettingsSubMode.Power))
+    }
+
+    /** Ends any active menu slide transition immediately. */
+    fun finishMenuSlide() {
+        menuSlide?.finishNow()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -1328,7 +1335,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 } else {
                     val total = uniqueAlbumList.size
                     if (total > 0 && ::coverFlowController.isInitialized) {
-                        com.themoon.y1.controllers.coverflow.CoverFlowTitle.format(t("Cover Flow"), coverFlowController.currentCoverFlowIndex + 1, total)
+                        com.themoon.y1.controllers.coverflow.CoverFlowTitle.format(t("Cover Flow"), coverFlowController.currentCoverFlowIndex + 1, total,
+                            setting(Prefs.COVER_FLOW_COUNT))
                     } else t("Cover Flow")
                 }
             }

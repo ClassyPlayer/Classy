@@ -1,10 +1,6 @@
 # Classy
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android%204.2%20%7C%204.4-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform">
-  <img src="https://img.shields.io/badge/Device-Innioasis%20Y1%20%7C%20Y2-blue?style=flat-square" alt="Device">
-  <img src="https://img.shields.io/badge/Status-Beta-Orange?style=flat-square" alt="Status">
-</p>
+<p align="center"><img src="https://img.shields.io/badge/Platform-Android%204.2%20%7C%204.4-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform"> <img src="https://img.shields.io/badge/Device-Innioasis%20Y1%20%7C%20Y2-blue?style=flat-square" alt="Device"> <img src="https://img.shields.io/badge/Status-Beta-Orange?style=flat-square" alt="Status"> <img src="https://img.shields.io/badge/License-GPL%20v3%2B-blue?style=flat-square" alt="License: GPL v3 or later"></p>
 
 Classy is an iPod classic-style launcher, music player and firmware for the Innioasis Y1 and Y2. It brings the click wheel menus, Cover Flow, synced lyrics and Now Playing of the iPod classic, and adds what the iPod never had: Play On to a Sonos or smart TV, Bluetooth in the car, Wi-Fi and FM radio.
 
@@ -19,7 +15,7 @@ The album covers in the screenshots are from Creative Commons albums, for exampl
 ## Features
 
 - **The iPod interface**: Classic Light and Classic Dark (Auto changes at sunrise and sunset), menus that slide, Cover Flow, a letter jump in long lists, and Now Playing with synced and romanised lyrics.
-- **Voice Search**: hold Play/Pause and say the artist and the title; the player recognises the speech itself, with no network ([set-up](https://classyplayer.github.io/Classy/docs.html#voice)).
+- **Voice Search**: hold Play/Pause and say a song, an album or an artist, also with names that are not English; the player recognises the speech itself, with no network ([set-up](https://classyplayer.github.io/Classy/docs.html#voice)).
 - **Library**: music on the internal storage and the microSD card, by artist, album, genre, composer, folder and playlist. Favorites, Recently Played, Top 25 Most Played and Last.fm scrobbles.
 - **More than music**: videos, a photo viewer with slideshows, audiobooks with bookmarks, an ebook reader (EPUB and TXT, with covers, chapters and bookmarks), podcasts, Music Quiz and iPod click wheel games (not on the Y1, which runs Android 4.2).
 - **Wireless**: Play On (Sonos, DLNA, Google Cast), Bluetooth headphones and car audio, Jellyfin and WebDAV sync, upload from a browser, and updates over Wi-Fi.
@@ -42,6 +38,9 @@ File formats, folders, covers, lyrics files, playlists and the known limits: [Fi
 
 > [!WARNING]
 > A full flash erases the internal storage. First copy your files from it to a computer. Music on the microSD card stays.
+
+> [!IMPORTANT]
+> Y2, releases after `20261215-beta`: the firmware has the partition table of stock firmware 3.2.8, and the system and user data partitions are at a new place. The first install on a player with an older Classy firmware must be a full flash. If Updater CE shows **Keep my settings and media**, turn it off: with the old user data, the player does not start. If SP Flash Tool formatted the player with an older Classy firmware, install with SP Flash Tool (*Firmware Upgrade*): [Y2 boot chain and partition table](tools/rom_assets/README.md#y2-boot-chain-and-partition-table-stock-328).
 
 To install a downloaded firmware file or only the app (APK): [Install](https://classyplayer.github.io/Classy/#install) on the website.
 
@@ -69,8 +68,12 @@ You need JDK 17 and the Android SDK:
 
 - Original InniClassic project by Fabian Zettl: [FabianZettl/inniclassic](https://github.com/FabianZettl/inniclassic).
 - Derived from [ismileblue/y1_launcher](https://github.com/ismileblue/y1_launcher) (JJ Launcher / MO-ON Launcher) by ismileblue.
-- The iPod Classic interface uses [Nimbus Sans](https://en.wikipedia.org/wiki/Nimbus_Sans) (URW++), a metric-compatible alternative to Helvetica.
-- Distributed under upstream's license terms; see [LICENSE](LICENSE) for personal and educational use guidelines.
+- The iPod Classic interface uses [Nimbus Sans](https://en.wikipedia.org/wiki/Nimbus_Sans) (URW++), a metric-compatible alternative to Helvetica. The icons are from [Tabler Icons](https://tabler.io/icons).
+- All third-party parts and their licenses: [THIRD_PARTY_NOTICES.md](app/src/main/assets/licenses/THIRD_PARTY_NOTICES.md).
+
+Copyright (C) 2026 the Classy contributors.
+
+Classy is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 Not affiliated with Apple or Innioasis. iPod and Cover Flow are trademarks of Apple Inc.
 

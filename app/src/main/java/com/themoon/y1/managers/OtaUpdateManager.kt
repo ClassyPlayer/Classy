@@ -7,7 +7,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -175,12 +174,6 @@ class OtaUpdateManager(
         }
     }
 
-    private fun isNetworkConnected(): Boolean {
-        val cm = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
-        val net = cm.activeNetworkInfo ?: return false
-        return net.isConnected
-    }
-
     /** About → Check for Updates: a progress screen, then the result screen. Back cancels. */
     fun checkForUpdates() {
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -193,26 +186,7 @@ class OtaUpdateManager(
         Thread {
             var channel = UpdateChannel.STABLE
             try {
-                val wm = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                var connected = isNetworkConnected()
-
-                if (!connected) {
-                    if (wm != null && !wm.isWifiEnabled) {
-                        wm.isWifiEnabled = true
-                    }
-
-                    var waitCount = 0
-                    while (!connected && waitCount < 20) {
-                        if (cancelled.get()) return@Thread
-                        try {
-                            Thread.sleep(500)
-                        } catch (_: InterruptedException) {
-                            return@Thread
-                        }
-                        waitCount++
-                        connected = isNetworkConnected()
-                    }
-                }
+                val connected = WifiConnect.await(activity) { cancelled.get() }
 
                 if (cancelled.get()) return@Thread
 
@@ -300,7 +274,7 @@ class OtaUpdateManager(
         // No row selected at the start (before, OK had the focus): one centre push does not download again
         ActionScreens.open(ActionScreens.Spec(
             localize("Up to Date"),
-            listOf(curVerStr, localize("You are using the latest version.")),
+            listOf(curVerStr, localize("This is the latest version.")),
             listOf(ActionScreens.Action(localize("Reinstall")) { downloadAndInstallApk(apkUrl) }),
             selectAction = false
         ))
@@ -317,7 +291,7 @@ class OtaUpdateManager(
             listOf(curVerStr, localize("This version is newer than the latest stable version."),
                 localize("Check again when the next stable version is out."))
         } else {
-            listOf(curVerStr, localize("You are using the latest version."))
+            listOf(curVerStr, localize("This is the latest version."))
         }
         ActionScreens.open(ActionScreens.Spec(localize("Up to Date"), info))
     }
@@ -482,7 +456,7 @@ class OtaUpdateManager(
                     if (!cancelled.get()) {
                         Notice.error(
                             activity,
-                            localize("Download failed. Check your internet connection.")
+                            localize("The download did not finish. Check the Wi-Fi connection.")
                         )
                     }
                 }

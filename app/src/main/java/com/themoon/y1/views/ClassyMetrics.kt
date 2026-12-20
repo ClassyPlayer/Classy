@@ -38,8 +38,12 @@ object ClassyMetrics {
     // Lists: 25 px rows, cap height 11, text at x = 7 base.
     const val ROW_HEIGHT = 38
     const val LIST_TEXT_SP = 23f
+    // The value at the right of a setting row: bold, cap height 9 to 10 (14 px here), in the value colour.
+    const val VALUE_TEXT_SP = 19f
     const val ROW_PADDING_LEFT = 10
     const val ROW_PADDING_RIGHT = 12
+    /** Space between the title of a row and the text at its right end ([ListItemViewFactory.createTextPairRow]). */
+    const val ROW_TEXT_GAP = 8
     const val CHEVRON_WIDTH = 10
     const val CHEVRON_HEIGHT = 16
     const val CHEVRON_STROKE = 3
@@ -74,6 +78,18 @@ object ClassyMetrics {
     const val PROGRESS_TOP = 309
     const val PROGRESS_WIDTH = 306
     const val PROGRESS_HEIGHT = 21
+    // Shuffle and Repeat selectors of the bottom row, as the Shuffle selector of the iPod classic (video of a 6G:
+    // glyph in x 33..54, box in x 69..269 and y 202..224, centred on the progress bar; the text has the size of the times)
+    const val SELECTOR_GLYPH_CENTRE = 65
+    const val SELECTOR_GLYPH_HEIGHT = 22
+    const val SELECTOR_LEFT = 104
+    const val SELECTOR_TOP = 303
+    const val SELECTOR_WIDTH = 300
+    const val SELECTOR_HEIGHT = 33
+    const val SELECTOR_RADIUS = 5
+    // Longer texts (other languages): the box grows to this width, then the text gets smaller
+    const val SELECTOR_MAX_WIDTH = 348
+    const val SELECTOR_MIN_SPACE = 8
     const val TIME_SP = 19f
     const val TIME_LEFT = 33
     const val TIME_RIGHT = 455
@@ -88,6 +104,34 @@ object ClassyMetrics {
     const val TILT_RIGHT_EDGE_RATIO = 119f / 136f
     const val TILT_WIDTH_RATIO = 1f
     const val TILT_ANGLE_DEG = 18f
+
+    // About pages, as on the iPod classic (photos of a 6G, x 1.5). The y values are from the top of the page, below
+    // the status bar. iPod: used and free text centres x 68 and 253, y 79; bar x 14..306, y 139..157; legend y 183;
+    // rows y 159.5, 177.5, 195.5; labels x 18; column 1 ends x 152, column 2 starts x 174; values of the last page
+    // x 191; dots y 223, 13.3 px apart; text 13 px
+    const val ABOUT_TEXT_SP = 19.5f
+    const val ABOUT_NAME_SP = 34f
+    const val ABOUT_HEADER_CENTRE_Y = 88
+    const val ABOUT_USED_CENTRE = 102
+    const val ABOUT_FREE_CENTRE = 378
+    const val ABOUT_SIDE_WIDTH = 150
+    const val ABOUT_LEFT = 21
+    const val ABOUT_BAR_TOP = 178
+    const val ABOUT_BAR_HEIGHT = 28
+    const val ABOUT_PART_MIN = 4
+    const val ABOUT_LEGEND_CENTRE_Y = 245
+    const val ABOUT_LEGEND_SQUARE = 15
+    const val ABOUT_LEGEND_GAP = 7
+    const val ABOUT_LABEL_LEFT = 27
+    const val ABOUT_COLUMN_1_RIGHT = 228
+    const val ABOUT_COLUMN_2_LEFT = 261
+    const val ABOUT_VALUE_LEFT = 286
+    const val ABOUT_ROW_CENTRE_Y = 209
+    const val ABOUT_ROW_PITCH = 27
+    const val ABOUT_GAP = 10
+    const val ABOUT_DOT_CENTRE_Y = 305
+    const val ABOUT_DOT_PITCH = 20
+    const val ABOUT_DOT_SIZE = 8
 
     /**
      * Top of the status item box. The items are centred above the 1 px line (LinearLayout gravity
@@ -167,6 +211,20 @@ object ClassyMetrics {
         val z = tilt.scaleX * u * sin(a)
         val k = tilt.cameraDistancePx / (tilt.cameraDistancePx + z)
         return Pair((x * k).toFloat(), k.toFloat())
+    }
+}
+
+/**
+ * The metrics of a list row with one line of text, in dp and sp: the height, the size of the title and of the text at
+ * the right end, and the side padding. [LIST] is the row of the lists; a list in a smaller place has its own (the
+ * track panel of Cover Flow).
+ */
+class RowMetrics(val height: Int, val textSp: Float, val valueSp: Float, val paddingLeft: Int, val paddingRight: Int) {
+    companion object {
+        val LIST = RowMetrics(
+            ClassyMetrics.ROW_HEIGHT, ClassyMetrics.LIST_TEXT_SP, ClassyMetrics.VALUE_TEXT_SP,
+            ClassyMetrics.ROW_PADDING_LEFT, ClassyMetrics.ROW_PADDING_RIGHT
+        )
     }
 }
 

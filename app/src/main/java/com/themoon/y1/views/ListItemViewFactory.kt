@@ -2,6 +2,7 @@ package com.themoon.y1.views
 
 import android.content.Context
 import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
@@ -24,11 +25,8 @@ object ListItemViewFactory {
 
     fun createButtonBackground(color: Int): GradientDrawable = GradientDrawable().apply { setColor(color) }
 
-    /** The blue gradient of the selected row. */
-    fun createFocusedButtonBackground(): GradientDrawable = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(0xFF62B7F5.toInt(), 0xFF2588DC.toInt(), 0xFF0865C4.toInt())
-    )
+    /** The background of the selected row: the blue gradient of the iPod ([SelectionBarDrawable]). */
+    fun createFocusedButtonBackground(): Drawable = SelectionBarDrawable()
 
     fun createListButtonWithIcon(
         context: Context,
@@ -164,7 +162,45 @@ object ListItemViewFactory {
         return btn
     }
 
-    /** A Settings row: the title, the value on the right and, for a row that [opens] a page, the arrow on the selected row. */
+    /**
+     * A row with a title and a text at its right end, both in the text colour of the lists (a track and its time: the
+     * track panel of Cover Flow). The long title of the selected row scrolls. The caller sets the two texts (child 0
+     * and child 1) and the actions of the row.
+     */
+    fun createTextPairRow(context: Context, metrics: RowMetrics = RowMetrics.LIST): LinearLayout {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            isFocusable = true
+            isClickable = true
+            isSoundEffectsEnabled = false
+        }
+        val title = ClassyTextView(context).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1
+            isHorizontalFadingEdgeEnabled = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val end = ClassyTextView(context).apply {
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = ClassyLayout.px(ClassyMetrics.ROW_TEXT_GAP, context.resources.displayMetrics.density)
+            }
+        }
+        row.addView(title)
+        row.addView(end)
+        ClassyLists.styleRow(row, title, end, metrics)
+        val look = FocusLook.of(row).text(title).text(end)
+        look.marquee = title
+        look.refresh()
+        return row
+    }
+
+    /**
+     * A Settings row: the title, the value on the right (blue, bold and smaller than the title, as on the iPod) and,
+     * for a row that [opens] a page, the arrow on the selected row.
+     */
     fun createSettingRow(context: Context, title: String, value: String, opens: Boolean = false): LinearLayout {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -185,11 +221,10 @@ object ListItemViewFactory {
         val tvVal = SettingValueView(context).apply {
             stateKey = title
             text = value
-            typeface = ThemeManager.getCustomFont()
         }
         row.addView(tvVal)
         // A row that opens a deeper screen: the arrow of the other lists, only on the selected row (the value keeps its place)
-        val look = FocusLook.of(row).text(tvTitle).text(tvVal) { ThemeManager.getTextColorSecondary() }
+        val look = FocusLook.of(row).text(tvTitle).text(tvVal) { ThemeManager.getValueTextColor() }
         if (opens) look.arrow = ClassyLists.arrow(context, ARROW_MARGIN_DP).also { row.addView(it) }
         look.refresh()
         ClassyLists.styleRow(row, tvTitle, tvVal)
@@ -325,6 +360,22 @@ object ListItemViewFactory {
                 if (focused) focusedColor else actualRightIconColor))
         }.refresh()
         ClassyLists.styleRow(row, tv)
+        return row
+    }
+
+    /** A row of a single-choice list ([createCheckListButton]) with a [value] on the right, in the look of the Settings values. */
+    fun createChoiceRowWithValue(context: Context, text: String, isChecked: Boolean, value: String): View {
+        val row = createCheckListButton(context, text, isChecked) as LinearLayout
+        val end = ClassyTextView(context).apply {
+            this.text = value
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = ClassyLayout.px(ClassyMetrics.ROW_TEXT_GAP, context.resources.displayMetrics.density)
+            }
+        }
+        row.addView(end)
+        ClassyLists.styleRow(row, row.getChildAt(1) as TextView, end)
+        FocusLook.of(row).text(end) { ThemeManager.getValueTextColor() }.refresh()
         return row
     }
 

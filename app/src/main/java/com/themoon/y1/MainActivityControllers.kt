@@ -15,6 +15,7 @@ import com.themoon.y1.controllers.connectivity.WebServerController
 import com.themoon.y1.controllers.connectivity.WifiController
 import com.themoon.y1.controllers.connectivity.WifiKeyboardController
 import com.themoon.y1.controllers.coverflow.CoverFlowController
+import com.themoon.y1.controllers.coverflow.AudiobookBookmarks
 import com.themoon.y1.controllers.coverflow.AudiobookSeriesIndex
 import com.themoon.y1.controllers.home.HomeWidgetsController
 import com.themoon.y1.controllers.menu.MainMenuController
@@ -35,8 +36,10 @@ import com.themoon.y1.controllers.sync.WebDavUiController
 import com.themoon.y1.controllers.videos.VideoBrowserController
 import com.themoon.y1.controllers.videos.VideoPlayerController
 import com.themoon.y1.managers.AudioPlayerManager
+import com.themoon.y1.managers.LibrarySongs
 import com.themoon.y1.managers.MediaLibraryManager
 import com.themoon.y1.managers.OtaUpdateManager
+import com.themoon.y1.managers.ShuffleMode
 import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.navigation.BrowserMode
 import com.themoon.y1.navigation.KeyboardTarget
@@ -174,7 +177,26 @@ internal fun MainActivity.initControllers() {
             if (com.themoon.y1.managers.FmRadioManager.getInstance()?.isPowerUp == true) null
             else currentPlaylist.getOrNull(currentIndex)?.let { file -> MainActivity.customLibrary.firstOrNull { it.file == file } }
         },
-        localize = { t(it) }
+        localize = { t(it) },
+        // The tracks of the album, as the album song list has them
+        albumSongs = { album ->
+            val artist = AlbumKey.artistOf(album)
+            libraryIndex().songs(com.themoon.y1.models.LibraryIndex.Field.ALBUM, album.album)
+                .filter { AlbumKey.matches(it, album.album, artist) }
+                .sortedWith(com.themoon.y1.models.AlbumTrackOrder.songs(MainActivity.trackNumberMap))
+        },
+        onPlaySong = { songs, index, cover ->
+            val player = AudioPlayerManager.getInstance()
+            player.playTrackList(songs.map { it.file }, index)
+            // The art of the track comes from its own thread: until then, Now Playing shows the cover that moved
+            // to its place, not the default picture.
+            if (cover != null && player.isArtLoading()) ivAlbumArt.setImageBitmap(cover)
+            changeScreen(ScreenState.Player)
+            // The cover of Cover Flow is at the place of the album art: the rest shows around it
+            if (isPlayerControllerInitialized()) playerController.fadeInAroundArt()
+        },
+        nowPlayingShowsArt = { !isVisualizerShowing },
+        onHoldSong = { song -> showAddToPlaylistDialog(song.file) }
     )
 
     val audiobookCoverItems = ArrayList<com.themoon.y1.models.SongItem>()
@@ -236,17 +258,13 @@ internal fun MainActivity.initControllers() {
                 if (files.isNotEmpty()) {
                     isAudiobookLibraryMode = true
                     val series = entry.seriesFolder
-                    val ownPath = entry.folder?.let { prefs.getString("audiobook_last_in_${it.absolutePath}", null) }
-                    val resumePath = if (!ownPath.isNullOrEmpty() && files.any { it.absolutePath == ownPath }) ownPath
-                    else if (series != null) {
-                        prefs.getString("audiobook_series_last_book_${series.absolutePath}", null)
-                    } else prefs.getString("last_played_audiobook_path", null)
                     if (series != null) {
                         prefs.edit().putString("audiobook_series_last_played", series.absolutePath).apply()
                     }
                     // A saved place that is not one of this book's files (or none) starts at the first file in order
-                    val selected = if (resumePath.isNullOrEmpty()) 0
-                    else files.indexOfFirst { it.absolutePath == resumePath }.let { if (it < 0) 0 else it }
+                    val selected = AudiobookBookmarks.startIndex(
+                        files, entry.folder, series, { LibrarySongs.byPath(it.absolutePath) }, { prefs.getString(it, null) }
+                    )
                     val offset = prefs.getInt("book_pos_${files[selected].absolutePath}", 0)
                     AudioPlayerManager.getInstance().playTrackListWithOffset(files, selected, offset)
                     changeScreen(ScreenState.Player)
@@ -664,9 +682,9 @@ internal fun MainActivity.initControllers() {
         applyAlbumTiltSetting = {
             playerController.applyAlbumTiltSetting()
         },
-        setShuffle = { on ->
-            Prefs.SHUFFLE.setAsync(prefs, on)
-            AudioPlayerManager.getInstance().setShuffleMode(on)
+        setShuffle = { mode ->
+            ShuffleMode.set(prefs, mode)
+            AudioPlayerManager.getInstance().setShuffleMode(mode != ShuffleMode.OFF)
             updatePlayerUI()
         },
         setRepeatMode = { mode ->
@@ -723,7 +741,7 @@ internal fun MainActivity.shuffleAllSongs() {
         Notice.show(this, t("No playable audio files found."))
         return
     }
-    Prefs.SHUFFLE.setAsync(prefs, true)
+    ShuffleMode.set(prefs, ShuffleMode.SONGS)
     AudioPlayerManager.getInstance().playTrackList(tracks, tracks.indices.random())
     changeScreen(MainActivity.STATE_PLAYER)
 }
@@ -784,7 +802,7 @@ internal fun MainActivity.handleMainMenuAction(action: String) {
         }
         "OPEN_PLAYER" -> {
             if (currentPlaylist.isEmpty()) {
-                Notice.show(this@handleMainMenuAction, t("No music is currently playing."))
+                Notice.show(this@handleMainMenuAction, t("Nothing is playing."))
             } else {
                 changeScreen(MainActivity.STATE_PLAYER)
             }

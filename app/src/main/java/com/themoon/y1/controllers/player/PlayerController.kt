@@ -28,6 +28,7 @@ import com.themoon.y1.ThemeManager
 import com.themoon.y1.controllers.ScreenController
 import com.themoon.y1.core.TimeFormat
 import com.themoon.y1.managers.AudioPlayerManager
+import com.themoon.y1.managers.ShuffleMode
 import com.themoon.y1.models.SongItem
 import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.navigation.WheelKind
@@ -36,6 +37,7 @@ import com.themoon.y1.views.AudioVisualizerView
 import com.themoon.y1.views.ClassySpinnerView
 import com.themoon.y1.views.SpectrumColors
 import com.themoon.y1.views.TablerIcons
+import com.themoon.y1.views.ModeSelectorView
 import java.io.File
 
 /**
@@ -116,16 +118,17 @@ class PlayerController(
     private val tvPlayerSeekTotal: TextView? = rootView.findViewById(R.id.tv_player_seek_total)
     private val seekPlayerScrub: SeekBar? = rootView.findViewById(R.id.seek_player_scrub)
 
-    private val rowPlayerShuffleRepeat: LinearLayout? = rootView.findViewById(R.id.row_player_shuffle_repeat)
-    private val tvScrubShuffleValue: TextView? = rootView.findViewById(R.id.tv_scrub_shuffle_value)
-    private val tvScrubRepeatValue: TextView? = rootView.findViewById(R.id.tv_scrub_repeat_value)
-    private val ivScrubShuffleIcon: ImageView? = rootView.findViewById(R.id.iv_scrub_shuffle_icon)
-    private val ivScrubRepeatIcon: ImageView? = rootView.findViewById(R.id.iv_scrub_repeat_icon)
-    // The same Tabler glyphs as the shuffle/repeat state icons under the status bar
-    private val scrubGlyphs = HashMap<Array<String>, Bitmap>()
+    // The Shuffle selector and the Repeat selector: two bottom states, as the Shuffle selector of the iPod classic
+    private val rowPlayerShuffle: ModeSelectorView? = rootView.findViewById(R.id.row_player_shuffle)
+    private val rowPlayerRepeat: ModeSelectorView? = rootView.findViewById(R.id.row_player_repeat)
 
     private val rowPlayerRatingScrub: LinearLayout? = rootView.findViewById(R.id.row_player_rating_scrub)
     private val tvScrubStars = arrayOfNulls<TextView>(5)
+
+    /** The rows that show at the bottom, one at a time; a change of the row is a push to the left. */
+    private val bottomRows = BottomRowPush(
+        listOfNotNull(rowPlayerProgress, rowPlayerVolume, rowPlayerSeek, rowPlayerRatingScrub, rowPlayerShuffle, rowPlayerRepeat)
+    )
 
     val lyricsOverlayController: LyricsOverlayController by lazy {
         LyricsOverlayController(
@@ -210,6 +213,7 @@ class PlayerController(
         tvScrubStars[2] = rootView.findViewById(R.id.tv_scrub_star_3)
         tvScrubStars[3] = rootView.findViewById(R.id.tv_scrub_star_4)
         tvScrubStars[4] = rootView.findViewById(R.id.tv_scrub_star_5)
+        rowPlayerProgress?.let { bottomRows.show(it, animate = false) }
 
         // Smooth tilted edges: the reflection is cut and faded in its bitmap, not by a software layer
         (ivAlbumReflection as? com.themoon.y1.views.SmoothEdgeImageView)?.useAsReflection()
@@ -225,7 +229,41 @@ class PlayerController(
         startProgressUpdates()
     }
 
+    /** The views that [fadeInAroundArt] fades in. */
+    private val fadingIn = ArrayList<View>()
+
+    /**
+     * Fades in all of the screen but the album art (the texts, the icons, the bottom row): the cover of Cover Flow
+     * came to the place of the album art, as on the iPod classic. Call it after this screen opened.
+     */
+    fun fadeInAroundArt() {
+        endFadeIn()
+        val root = layoutPlayerMode as? ViewGroup ?: return
+        val artColumn = frameAlbumArt?.parent as? View ?: return
+        val artRow = artColumn.parent as? ViewGroup ?: return
+        val content = artRow.parent
+        for (i in 0 until root.childCount) root.getChildAt(i).let { if (it !== content) fadeIn(it) }
+        for (i in 0 until artRow.childCount) artRow.getChildAt(i).let { if (it !== artColumn) fadeIn(it) }
+    }
+
+    private fun fadeIn(view: View) {
+        if (view.visibility != View.VISIBLE) return
+        fadingIn.add(view)
+        view.alpha = 0f
+        view.animate().alpha(1f).setDuration(ART_FADE_IN_MS).withLayer().start()
+    }
+
+    /** Ends [fadeInAroundArt] at once: all views show. */
+    private fun endFadeIn() {
+        for (view in fadingIn) {
+            view.animate().cancel()
+            view.alpha = 1f
+        }
+        fadingIn.clear()
+    }
+
     override fun onExit() {
+        endFadeIn()
         progressHandler.removeCallbacks(updateProgressTask)
         layoutPlayerMode.visibility = View.GONE
         resetBottomState()
@@ -235,9 +273,9 @@ class PlayerController(
     /** Now Playing always opens in the default state (Progress); a pending seek is discarded. */
     private fun resetBottomState() {
         pendingSeekChanged = false
-        nowPlayingBottomState = 0
+        nowPlayingBottomState = PROGRESS_STATE
         lyricsOverlayController.hide()
-        updateNowPlayingBottomBarState()
+        updateNowPlayingBottomBarState(animate = false)
     }
 
     override fun onRefreshUI() {
@@ -269,6 +307,8 @@ class PlayerController(
             tvPlayerTimeTotal.setTextColor(ThemeManager.getTextColorPrimary())
         }
         NowPlayingTheme.apply(rootView)
+        rowPlayerShuffle?.invalidate()
+        rowPlayerRepeat?.invalidate()
         applyAlbumTiltSetting()
         lyricsOverlayController.onThemeChanged()
     }
@@ -289,8 +329,9 @@ class PlayerController(
                 lyricsOverlayController.loadLyrics(file) { onLyricsLoaded() }
                 updateRatingDisplay()
                 pendingSeekChanged = false
-                nowPlayingBottomState = if (wasShowingLyrics) LYRICS_STATE else 0
-                updateNowPlayingBottomBarState()
+                nowPlayingBottomState = if (wasShowingLyrics) LYRICS_STATE else PROGRESS_STATE
+                // A new track: the row changes with the rest of the screen, with no push
+                updateNowPlayingBottomBarState(animate = false)
             }
 
             val totalCount = playlist.size
@@ -367,7 +408,7 @@ class PlayerController(
         if (lyricsOverlayController.hasLyrics) {
             setLyricsShowing(true)
         } else {
-            nowPlayingBottomState = 0
+            nowPlayingBottomState = PROGRESS_STATE
             setLyricsShowing(false)
             updateNowPlayingBottomBarState()
         }
@@ -383,11 +424,11 @@ class PlayerController(
         val pos = am.getCurrentPosition()
         val dur = am.getDuration()
 
-        if (nowPlayingBottomState == 1 && !pendingSeekChanged) {
+        if (nowPlayingBottomState == SEEK_STATE && !pendingSeekChanged) {
             tvPlayerSeekCurrent?.text = formatTime(pos)
             tvPlayerSeekTotal?.text = rightTimeText(pos, dur)
             seekPlayerScrub?.progress = pos
-        } else if (nowPlayingBottomState == 0 || nowPlayingBottomState == LYRICS_STATE) {
+        } else if (nowPlayingBottomState == PROGRESS_STATE || nowPlayingBottomState == LYRICS_STATE) {
             tvPlayerTimeCurrent.text = formatTime(pos)
             tvPlayerTimeTotal.text = rightTimeText(pos, dur)
             if (dur > 0) {
@@ -426,17 +467,25 @@ class PlayerController(
 
     private var volumeShowing = false
 
-    fun updateNowPlayingBottomBarState() {
+    /**
+     * Shows the row of the bottom state and sets its values. [animate]: a change of the row is a push to the left,
+     * as on the iPod classic ([BottomRowPush]); false when the screen opens or the track changes.
+     */
+    fun updateNowPlayingBottomBarState(animate: Boolean = true) {
         val state = if (volumeShowing) VOLUME_STATE else nowPlayingBottomState
-        rowPlayerVolume?.visibility = if (state == VOLUME_STATE) View.VISIBLE else View.GONE
-        rowPlayerProgress?.visibility = if (state == 0 || state == LYRICS_STATE) View.VISIBLE else View.GONE
-        rowPlayerSeek?.visibility = if (state == 1) View.VISIBLE else View.GONE
-        rowPlayerShuffleRepeat?.visibility = if (state == 2) View.VISIBLE else View.GONE
-        rowPlayerRatingScrub?.visibility = if (state == 3) View.VISIBLE else View.GONE
+        val row = when (state) {
+            VOLUME_STATE -> rowPlayerVolume
+            SEEK_STATE -> rowPlayerSeek
+            RATING_STATE -> rowPlayerRatingScrub
+            SHUFFLE_STATE -> rowPlayerShuffle
+            REPEAT_STATE -> rowPlayerRepeat
+            else -> rowPlayerProgress
+        }
+        row?.let { bottomRows.show(it, animate) }
 
         val am = AudioPlayerManager.getInstance()
         when (nowPlayingBottomState) {
-            1 -> {
+            SEEK_STATE -> {
                 val current = if (pendingSeekChanged) pendingSeekPosition else am.getCurrentPosition()
                 val duration = am.getDuration()
                 tvPlayerSeekCurrent?.text = formatTime(current)
@@ -444,8 +493,8 @@ class PlayerController(
                 seekPlayerScrub?.max = if (duration > 0) duration else 1000
                 seekPlayerScrub?.progress = current
             }
-            2 -> updateShuffleRepeatScrubLabels()
-            3 -> updateRatingScrubStars()
+            RATING_STATE -> updateRatingScrubStars()
+            SHUFFLE_STATE, REPEAT_STATE -> updateModeSelectors()
         }
         // A bottom state may have shown or hidden the lyrics overlay in the album art slot
         refreshVisualizerState()
@@ -453,7 +502,7 @@ class PlayerController(
 
     fun handleNowPlayingWheelInput(up: Boolean): Boolean {
         when (nowPlayingBottomState) {
-            1 -> {
+            SEEK_STATE -> {
                 val am = AudioPlayerManager.getInstance()
                 if (!pendingSeekChanged) pendingSeekPosition = am.getCurrentPosition()
                 val delta = if (up) 5000 else -5000
@@ -461,15 +510,20 @@ class PlayerController(
                 pendingSeekChanged = true
                 updateNowPlayingBottomBarState()
             }
-            2 -> {
-                if (up) {
-                    cycleRepeatMode()
-                } else {
-                    toggleShuffleMode()
-                }
-                updateShuffleRepeatScrubLabels()
+            // The wheel moves the selection to the next part, and the mode changes at once
+            SHUFFLE_STATE -> {
+                val mode = ShuffleMode.get(playbackPrefs())
+                val next = (mode + if (up) 1 else -1).coerceIn(ShuffleMode.OFF, ShuffleMode.ALBUMS)
+                if (next != mode) setShuffleMode(next)
+                updateModeSelectors()
             }
-            3 -> {
+            REPEAT_STATE -> {
+                val mode = repeatMode()
+                val next = (mode + if (up) 1 else -1).coerceIn(0, REPEAT_LABELS.size - 1)
+                if (next != mode) setRepeatMode(next)
+                updateModeSelectors()
+            }
+            RATING_STATE -> {
                 val main = MainActivity.instance ?: return true
                 val playlist = main.currentPlaylist
                 val index = main.currentIndex
@@ -492,13 +546,13 @@ class PlayerController(
 
     fun cycleBottomState() {
         val am = AudioPlayerManager.getInstance()
-        if (nowPlayingBottomState == 1 && pendingSeekChanged) {
+        if (nowPlayingBottomState == SEEK_STATE && pendingSeekChanged) {
             am.seekRelative(pendingSeekPosition - am.getCurrentPosition())
             pendingSeekChanged = false
         }
         val previousState = nowPlayingBottomState
-        nowPlayingBottomState = nextBottomState(nowPlayingBottomState, lyricsOverlayController.hasLyrics)
-        if (nowPlayingBottomState == 1) {
+        nowPlayingBottomState = nextBottomState(nowPlayingBottomState, lyricsOverlayController.hasLyrics, canShuffle = !isAudiobookOn())
+        if (nowPlayingBottomState == SEEK_STATE) {
             pendingSeekPosition = am.getCurrentPosition()
             pendingSeekChanged = false
         }
@@ -522,33 +576,14 @@ class PlayerController(
         refreshVisualizerState()
     }
 
-    private fun updateShuffleRepeatScrubLabels() {
-        val prefs = playbackPrefs()
-        val isShuffle = Prefs.SHUFFLE.get(prefs)
-        val repeatMode = Prefs.REPEAT_MODE.get(prefs)
-
-        val repeatText = when (repeatMode) {
-            1 -> localize("One")
-            2 -> localize("All")
-            else -> localize("Off")
-        }
-
-        // Shuffle does not apply to an audiobook: its row is hidden
-        val shuffleShown = if (isAudiobookOn()) View.GONE else View.VISIBLE
-        tvScrubShuffleValue?.visibility = shuffleShown
-        ivScrubShuffleIcon?.visibility = shuffleShown
-        tvScrubShuffleValue?.text = "${localize("Shuffle")}: ${if (isShuffle) localize("Songs") else localize("Off")}"
-        tvScrubRepeatValue?.text = "${localize("Repeat")}: $repeatText"
-        setScrubGlyph(ivScrubShuffleIcon, TablerIcons.SHUFFLE)
-        setScrubGlyph(ivScrubRepeatIcon, if (repeatMode == 1) TablerIcons.REPEAT_ONCE else TablerIcons.REPEAT)
+    private fun updateModeSelectors() {
+        rowPlayerShuffle?.show(TablerIcons.SHUFFLE, ShuffleMode.LABELS.map { localize(it) }, ShuffleMode.get(playbackPrefs()))
+        val repeat = repeatMode()
+        rowPlayerRepeat?.show(if (repeat == 1) TablerIcons.REPEAT_ONCE else TablerIcons.REPEAT, REPEAT_LABELS.map { localize(it) }, repeat)
     }
 
-    private fun setScrubGlyph(iv: ImageView?, glyph: Array<String>) {
-        if (iv == null || iv.getTag(R.id.iv_scrub_repeat_icon) === glyph) return
-        val size = iv.layoutParams?.height?.takeIf { it > 0 } ?: return
-        iv.setImageBitmap(scrubGlyphs.getOrPut(glyph) { TablerIcons.render(glyph, size, SCRUB_GLYPH_COLOR) })
-        iv.setTag(R.id.iv_scrub_repeat_icon, glyph)
-    }
+    /** The Repeat setting: 0 = Off, 1 = One, 2 = All. */
+    private fun repeatMode(): Int = Prefs.REPEAT_MODE.get(playbackPrefs()).let { if (it in REPEAT_LABELS.indices) it else 0 }
 
     private fun updateRatingScrubStars() {
         val main = MainActivity.instance ?: return
@@ -591,18 +626,16 @@ class PlayerController(
     /** An audiobook is on: shuffle never changes it, so the shuffle control and icon are not shown. */
     private fun isAudiobookOn(): Boolean = StoragePaths.isUnderAudiobooks(AudioPlayerManager.getInstance().currentlyPlayingFilePath)
 
-    private fun toggleShuffleMode() {
+    private fun setShuffleMode(mode: Int) {
         if (isAudiobookOn()) return
-        val isShuffle = Prefs.SHUFFLE.toggle(playbackPrefs())
-        AudioPlayerManager.getInstance().setShuffleMode(isShuffle)
+        ShuffleMode.set(playbackPrefs(), mode)
+        AudioPlayerManager.getInstance().setShuffleMode(mode != ShuffleMode.OFF)
         updateShuffleRepeatStatusIcons()
     }
 
-    private fun cycleRepeatMode() {
-        val prefs = playbackPrefs()
-        val repeatMode = (Prefs.REPEAT_MODE.get(prefs) + 1) % 3
-        Prefs.REPEAT_MODE.set(prefs, repeatMode)
-        AudioPlayerManager.getInstance().setRepeatMode(repeatMode)
+    private fun setRepeatMode(mode: Int) {
+        Prefs.REPEAT_MODE.set(playbackPrefs(), mode)
+        AudioPlayerManager.getInstance().setRepeatMode(mode)
         updateShuffleRepeatStatusIcons()
     }
 
@@ -851,11 +884,11 @@ class PlayerController(
     }
 
     override fun onBackPressed(): Boolean {
-        // Back from Lyrics, Scrub, Shuffle/Repeat or Rating returns to Progress; a pending seek is discarded
-        if (nowPlayingBottomState != 0) {
+        // Back from Lyrics, Scrub, Rating, Shuffle or Repeat returns to Progress; a pending seek is discarded
+        if (nowPlayingBottomState != PROGRESS_STATE) {
             if (nowPlayingBottomState == LYRICS_STATE) setLyricsShowing(false)
             pendingSeekChanged = false
-            nowPlayingBottomState = 0
+            nowPlayingBottomState = PROGRESS_STATE
             updateNowPlayingBottomBarState()
             return true
         }
@@ -869,20 +902,35 @@ class PlayerController(
     }
 
     companion object {
+        // The values of nowPlayingBottomState
+        const val PROGRESS_STATE = 0
+        const val SEEK_STATE = 1
+        const val SHUFFLE_STATE = 2
+        const val RATING_STATE = 3
         const val LYRICS_STATE = 4
+        const val REPEAT_STATE = 5
 
-        /** The blue of the shuffle/repeat toggle row (its labels in activity_main.xml). */
-        private const val SCRUB_GLYPH_COLOR = 0xFF6194D1.toInt()
+        /** The texts of the Repeat modes, by mode. */
+        private val REPEAT_LABELS = arrayOf("Off", "One", "All")
+
+        /** Time (ms) of [fadeInAroundArt]: 2 to 3 frames of the iPod video. */
+        private const val ART_FADE_IN_MS = 100L
 
         /** The volume row, for a moment over any bottom state ([showVolume]); never a value of nowPlayingBottomState. */
         const val VOLUME_STATE = -1
 
-        /** Centre press order: Progress -> Lyrics (only if the track has lyrics) -> Scrub -> Shuffle/Repeat -> Rating. */
-        fun nextBottomState(current: Int, hasLyrics: Boolean): Int = when (current) {
-            0 -> if (hasLyrics) LYRICS_STATE else 1
-            LYRICS_STATE -> 1
-            3 -> 0
-            else -> current + 1
+        /**
+         * Centre press order: Progress -> Lyrics (only if the track has lyrics) -> Scrub -> Rating -> Shuffle ->
+         * Repeat. After Lyrics, the order of the iPod classic; Repeat is not on the iPod screen. An audiobook
+         * ([canShuffle] false) has no Shuffle state.
+         */
+        fun nextBottomState(current: Int, hasLyrics: Boolean, canShuffle: Boolean = true): Int = when (current) {
+            PROGRESS_STATE -> if (hasLyrics) LYRICS_STATE else SEEK_STATE
+            LYRICS_STATE -> SEEK_STATE
+            SEEK_STATE -> RATING_STATE
+            RATING_STATE -> if (canShuffle) SHUFFLE_STATE else REPEAT_STATE
+            SHUFFLE_STATE -> REPEAT_STATE
+            else -> PROGRESS_STATE
         }
     }
 }

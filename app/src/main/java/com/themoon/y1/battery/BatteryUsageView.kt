@@ -2,11 +2,9 @@ package com.themoon.y1.battery
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Shader
 import android.view.View
 import com.themoon.y1.ClockSettings
 import com.themoon.y1.ThemeManager
@@ -205,8 +203,7 @@ class BatteryUsageView(
         val half = width / 2f
         val chosenLeft = if (tenDays) x0 + half else x0
         fill.style = Paint.Style.FILL
-        fill.shader = LinearGradient(0f, top.toFloat(), 0f, (top + h).toFloat(),
-            intArrayOf(0xFF62B7F5.toInt(), 0xFF2588DC.toInt(), 0xFF0865C4.toInt()), null, Shader.TileMode.CLAMP)
+        fill.shader = com.themoon.y1.views.SelectionBarDrawable.shader(top, top + h)
         fill.color = ThemeManager.getListButtonFocusedBg()
         canvas.drawRect(chosenLeft, top.toFloat(), chosenLeft + half, (top + h).toFloat(), fill)
         fill.shader = null

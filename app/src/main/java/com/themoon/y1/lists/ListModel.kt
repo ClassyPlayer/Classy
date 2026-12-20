@@ -22,7 +22,7 @@ enum class RowLook {
     /** Label and a value on the right (Settings rows; On/Off shows as a switch with Toggle Style = Switch). */
     VALUE,
 
-    /** Tick column, label and status glyphs on the right (Wi-Fi networks, Bluetooth devices). */
+    /** Tick column, label, and on the right status glyphs (Wi-Fi networks, Bluetooth devices) or a [RowSpec.value] (speech models). */
     CHOICE,
 
     /** Label and an eye on the right; a grey cross when [RowSpec.checked] is false (the hidden items of a menu editor). */
