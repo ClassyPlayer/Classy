@@ -489,8 +489,7 @@ class SettingsController(
             return true
         }
         if (screen.drop()) return true
-        // The target is saved at each step: Auto uses it now, not at its next check
-        if (page == SettingsSubMode.Page("ChargeTarget")) ChargeSpeed.apply(activity, update = true)
+        // The target is saved at each step and Auto reads it at its next update (10 s at most): nothing to apply here
         onNavigateBack()
         return true
     }
