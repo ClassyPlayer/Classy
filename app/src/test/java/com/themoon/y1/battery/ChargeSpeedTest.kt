@@ -93,8 +93,8 @@ class ChargeAutoTest {
         // Never under the minimum (a measure of 0 at the end of the charge)
         assertEquals(200f, ChargeAuto.capped(1100f, 0), 0f)
         ChargeAuto.reset()
-        // 1 C over the target with 500 mA from the charger: 650 - 25, not 1100 - 25
-        assertEquals(625, ChargeAuto.update(410, 400, 500))
+        // 1 C over the target with 500 mA from the charger: 650 - 8 (KI for 10 s), not 1100 - 8
+        assertEquals(641, ChargeAuto.update(410, 400, 500))
         ChargeAuto.reset()
     }
 
@@ -122,16 +122,16 @@ class ChargeAutoTest {
 
     @Test
     fun aSlowPmicEndsNearTheTargetWithMostOfThePower() {
-        // A toy PMIC: 32 C plus 0.015 C for each mA of the limit, with a 10 min lag; one update each 30 s
+        // A toy PMIC: 32 C plus 0.015 C for each mA of the limit, with a 10 min lag; one update each UPDATE_MS
         ChargeAuto.reset()
         var temp = 300.0
         var ma = 1100
         var minMa = 1100
-        for (tick in 1..240) {
+        for (tick in 1..(240 * 30_000 / ChargeAuto.UPDATE_MS).toInt()) {
             val steady = 320.0 + 0.15 * ma
-            temp += (steady - temp) / 20.0
+            temp += (steady - temp) / (20.0 * 30_000 / ChargeAuto.UPDATE_MS)
             ma = ChargeAuto.update(temp.toInt(), 450).let { if (it < 0) 1100 else it }
-            if (tick > 160) minMa = minOf(minMa, ma)
+            if (tick > 160 * 30_000 / ChargeAuto.UPDATE_MS) minMa = minOf(minMa, ma)
         }
         assertTrue("PMIC $temp", temp in 435.0..465.0)
         assertTrue("limit $minMa", minMa >= 500)

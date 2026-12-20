@@ -9,7 +9,7 @@ import java.io.File
  * PMIC zone (the charger's chip, next to the battery; the CPU zone follows the load and is bad for a while after sleep),
  * [pmic]; the target is [ChargeTarget] (35 to 55 C, Settings → Battery → Charge Target).
  *
- * Each [update] (every 30 s while a charger is in) changes the limit by KI mA for each degree under the target (a
+ * Each [update] (every [UPDATE_MS] while a charger is in) changes the limit by KI mA for each degree under the target (a
  * negative change over it) and KD mA for each degree the PMIC rose since the last update (the PMIC lags the current:
  * this lowers the limit before the target is passed). The limit stays between [MIN_MA] and [MAX_MA]; at [MAX_MA] there is no
  * limit (-1). It starts with no limit at each charger plug ([reset]).
@@ -24,12 +24,19 @@ object ChargeAuto {
     const val MIN_MA = 200
     /** The charger's current (a Y2 wall charger gives 1100 mA): at this limit the app writes -1. */
     const val MAX_MA = 1100
+    /**
+     * The time between updates. The kernel takes a new limit at its battery thread's next tick (~10 s), and the measured
+     * current follows in ~2 s, so there is no use in going under 10 s.
+     */
+    const val UPDATE_MS = 10_000L
+    /** The gains are for 30 s (the first design); each is scaled to the update time. */
+    private const val SCALE = UPDATE_MS / 30_000f
     /** mA for each degree under (+) or over (-) the target, at each update. */
-    private const val KI = 25f
-    /** mA for each degree the PMIC rose since the last update (taken off). */
+    private const val KI = 25f * SCALE
+    /** mA for each degree the PMIC rose since the last update (taken off): the rises of all updates add up as before, so no scale. */
     private const val KD = 60f
-    private const val MAX_UP = 100f
-    private const val MAX_DOWN = 200f
+    private const val MAX_UP = 100f * SCALE
+    private const val MAX_DOWN = 200f * SCALE
     /** How far over the measured current the limit can stay (mA): the driver's steps and the noise of the reading. */
     private const val MARGIN_MA = 150
     /** The charger's sense resistor: 0.2 ohm (the calibration of tools/y2-adc-calibrate.sh: 59, 90, 139, 178, 218 mV at 300 to 1100 mA). */

@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 /**
  * Settings → Battery → Charge Speed (Y2): a wall charger charges the Y2 (1300 mAh) at 1100 mA (0.85 C), which heats it. The kernel module
  * y2_chargelimit (tools/y2_wheel) takes a limit in mA in [PARAM]; this writes it (with root) at each app start and
- * each time a charger comes, and when the setting changes (Auto: also every 30 s, by the PMIC temperature). The kernel keeps the limit until the next boot.
+ * each time a charger comes, and when the setting changes (Auto: also every ${ChargeAuto.UPDATE_MS / 1000} s, by the PMIC temperature). The kernel keeps the limit until the next boot.
  */
 object ChargeSpeed {
     private const val TAG = "ChargeSpeed"
@@ -51,7 +51,7 @@ object ChargeSpeed {
         val level = listOfNotNull(gauge?.toFloat(), mV?.let { BatteryGuardLogic.percentAt(it.toFloat()) }).minOrNull() ?: return false
         return level >= if (holding) FLOOR else FLOOR + BACK
     }
-    private const val AUTO_TICK_MS = 30_000L
+    private const val AUTO_TICK_MS = ChargeAuto.UPDATE_MS
 
     /** The limit in mA of a stored value (not Auto, see [ChargeAuto]); -1 = none. */
     fun limit(value: Int): Int = when (value) {
@@ -101,14 +101,20 @@ object ChargeSpeed {
                     update -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10, ChargeAuto.measuredMa())
                     else -> ChargeAuto.current()
                 }
-                // ...and writes only when the limit changed (plug, start, setting change and module install write always)
-                if (update && ma == applied) return@execute
+                // ...and writes only when the limit moved by a step or more (plug, start, setting change and module install
+                // write always): the driver rounds to its steps, and su is not run for a few mA
+                if (update && applied?.let { kotlin.math.abs(mA(ma) - mA(it)) < MIN_STEP_MA } == true) return@execute
                 if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
         }
     }
+
+    /** A limit in mA for a comparison: -1 (none) is the charger's full [ChargeAuto.MAX_MA]. */
+    private fun mA(limit: Int): Int = if (limit < 0) ChargeAuto.MAX_MA else limit
+
+    private const val MIN_STEP_MA = 25
 
     private fun int(name: String): Int? = try {
         File("/sys/class/power_supply/battery/$name").readText().trim().toIntOrNull()
