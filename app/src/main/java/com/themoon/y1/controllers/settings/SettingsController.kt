@@ -59,6 +59,7 @@ import com.themoon.y1.navigation.NavigationManager
 import com.themoon.y1.navigation.PadWheel
 import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.navigation.SettingsSubMode
+import com.themoon.y1.navigation.WheelKind
 import com.themoon.y1.sync.jellyfin.JellyfinSyncProvider
 import com.themoon.y1.sync.webdav.WebDavSyncProvider
 import com.themoon.y1.views.ListEdges
@@ -489,10 +490,14 @@ class SettingsController(
         }
         if (screen.drop()) return true
         // The target is saved at each step: Auto uses it now, not at its next check
-        if (page == SettingsSubMode.Page("ChargeTarget")) ChargeSpeed.apply(activity)
+        if (page == SettingsSubMode.Page("ChargeTarget")) ChargeSpeed.apply(activity, update = true)
         onNavigateBack()
         return true
     }
+
+    /** The Charge Target slider is a value slider: one degree a step in every Wheel Mode, like the other sliders. */
+    override fun wheelKind(): WheelKind =
+        if (page == SettingsSubMode.Page("ChargeTarget")) WheelKind.VALUE else super.wheelKind()
 
     override fun onWheel(delta: Int, event: KeyEvent): Boolean {
         if (page == SettingsSubMode.Page(BATTERY_USAGE)) {
