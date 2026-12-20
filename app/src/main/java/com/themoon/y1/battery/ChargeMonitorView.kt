@@ -62,7 +62,7 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
     /** The numbers of the charger; null = not readable. Temp in 0.1 C. */
     class Values(
         val status: String?, val charger: Int?, val sense: Int?, val battery: Int?, val cpu: Int?, val pmic: Int?,
-        val level: Int?, val limit: Int?, val shown: Int? = null, val buck: Int? = null
+        val level: Int?, val limit: Int?, val shown: Int? = null, val buck: Int? = null, val current: Int? = null
     )
 
     private fun read(): Values = Values(
@@ -84,7 +84,7 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
 
         /** The lines of the page; [localize] gives the label words (the numbers and units stay). */
         fun format(v: Values, localize: (String) -> String): String {
-            fun line(key: String, value: String) = localize(key).padEnd(12) + value
+            fun line(key: String, value: String) = key to value
             val diff = if (v.sense != null && v.battery != null) "${v.sense - v.battery} mV" else "?"
             return listOf(
                 line("Status", v.status ?: "?"),
@@ -106,7 +106,13 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
                 }),
                 // The PMIC's buck current meter: it changes every second (the battery numbers only each ~10 s); the unit is not known
                 line("Buck", v.buck?.toString() ?: "?"),
-            ).joinToString("\n")
+                // The charge current from the y2_adc module's live ADC reads (what Auto uses): 5 mA for each mV
+                line("Charge Current", v.current?.let { "$it mA" } ?: "?"),
+            ).let { rows ->
+                // The values start in one column, right after the longest label
+                val width = maxOf(12, rows.maxOf { localize(it.first).length } + 1)
+                rows.joinToString("\n") { localize(it.first).padEnd(width) + it.second }
+            }
         }
     }
 }

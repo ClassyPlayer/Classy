@@ -14,6 +14,10 @@ import java.io.File
  * this lowers the limit before the target is passed). The limit stays between [MIN_MA] and [MAX_MA]; at [MAX_MA] there is no
  * limit (-1). It starts with no limit at each charger plug ([reset]).
  *
+ * Real current ([measuredMa], the y2_adc module): when the charger gives less than the limit (a USB port, or the end of the
+ * charge when the current falls by itself) a higher limit does nothing, so the limit never stays more than [MARGIN_MA]
+ * over it: it does not wind up while it does nothing, and it can act at once when the PMIC warms.
+ *
  * shortcut: KI, KD and the 30 s are first estimates, with no logs of a charge yet: tune them from the Charge Monitor.
  */
 object ChargeAuto {
@@ -26,6 +30,10 @@ object ChargeAuto {
     private const val KD = 60f
     private const val MAX_UP = 100f
     private const val MAX_DOWN = 200f
+    /** How far over the measured current the limit can stay (mA): the driver's steps and the noise of the reading. */
+    private const val MARGIN_MA = 150
+    /** The charger's sense resistor: 0.2 ohm (the calibration of tools/y2-adc-calibrate.sh: 59, 90, 139, 178, 218 mV at 300 to 1100 mA). */
+    private const val MA_PER_MV = 5
     /** The limit when the temperature cannot be read: not full speed. */
     private const val UNKNOWN_MA = 400f
 
@@ -41,9 +49,12 @@ object ChargeAuto {
     /** The limit now (mA, -1 = none), without a new update. */
     @Synchronized fun current(): Int = toMa(limit)
 
-    /** One update for the PMIC [temp] and the [target] (both 0.1 C; temp null = unknown): the new limit (mA, -1 = none). */
-    @Synchronized fun update(temp: Int?, target: Int): Int {
-        limit = control(limit, temp, lastTemp, target)
+    /**
+     * One update for the PMIC [temp] and the [target] (both 0.1 C; temp null = unknown) and the [measured] charge current
+     * in mA (null = unknown): the new limit (mA, -1 = none).
+     */
+    @Synchronized fun update(temp: Int?, target: Int, measured: Int? = null): Int {
+        limit = control(capped(limit, measured), temp, lastTemp, target)
         lastTemp = temp
         return toMa(limit)
     }
@@ -55,6 +66,26 @@ object ChargeAuto {
         val rise = if (last == null) 0f else (temp - last) / 10f
         val change = (KI * under - KD * rise).coerceIn(-MAX_DOWN, MAX_UP)
         return (limit + change).coerceIn(MIN_MA.toFloat(), MAX_MA.toFloat())
+    }
+
+    /** The [limit] held to what the charger gives: at most [MARGIN_MA] over the [measured] current (null = no measure). */
+    fun capped(limit: Float, measured: Int?): Float =
+        if (measured == null) limit else minOf(limit, maxOf(MIN_MA, measured + MARGIN_MA).toFloat())
+
+    private const val ADC = "/sys/module/y2_adc/parameters"
+
+    /** The charge current in mA from the voltages [isenseMv] and [vbatMv] (-1 = a failed read); null when one failed. */
+    fun milliamps(isenseMv: Int, vbatMv: Int): Int? =
+        if (isenseMv < 0 || vbatMv < 0) null else ((isenseMv - vbatMv) * MA_PER_MV).coerceAtLeast(0)
+
+    /**
+     * The charge current now (mA): the median of 5 fresh reads of the y2_adc module (one read in some is wrong, when the
+     * battery thread uses the ADC too). Null when the module is not loaded or the reads fail.
+     */
+    fun measuredMa(): Int? {
+        fun read(name: String): Int = try { File("$ADC/$name").readText().trim().toInt() } catch (_: Exception) { -1 }
+        val reads = (1..5).mapNotNull { milliamps(read("isense_mv"), read("vbat_mv")) }.sorted()
+        return if (reads.size >= 3) reads[reads.size / 2] else null
     }
 
     private fun toMa(limit: Float): Int = if (limit >= MAX_MA) -1 else limit.toInt()

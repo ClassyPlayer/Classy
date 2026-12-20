@@ -22,3 +22,8 @@ fi
 if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_chargelimit.ko ] && [ ! -d /sys/module/y2_chargelimit ]; then
     insmod /system/lib/modules/y2_chargelimit.ko
 fi
+
+# Y2: live ADC reads for the charge controller (Charge Speed: Auto), tools/y2_wheel/y2_adc.c
+if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_adc.ko ] && [ ! -d /sys/module/y2_adc ]; then
+    insmod /system/lib/modules/y2_adc.ko
+fi

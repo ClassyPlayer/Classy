@@ -98,7 +98,7 @@ object ChargeSpeed {
                     value == OFF -> if (holds(int("capacity"), int("batt_vol"), applied == OFF_MA)) OFF_MA else -1
                     value != AUTO -> limit(value)
                     // Auto: the controller moves its limit only at an update
-                    update -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10)
+                    update -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10, ChargeAuto.measuredMa())
                     else -> ChargeAuto.current()
                 }
                 // ...and writes only when the limit changed (plug, start, setting change and module install write always)

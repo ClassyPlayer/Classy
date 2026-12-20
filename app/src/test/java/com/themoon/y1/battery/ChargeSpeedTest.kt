@@ -85,6 +85,28 @@ class ChargeAutoTest {
     }
 
     @Test
+    fun theLimitStaysNearTheCurrentThatTheChargerGives() {
+        // A USB port gives 500 mA: from a limit of 1100 the next one starts from 650, so a warm PMIC acts at once
+        assertEquals(650f, ChargeAuto.capped(1100f, 500), 0f)
+        assertEquals(400f, ChargeAuto.capped(400f, 500), 0f)
+        assertEquals(1100f, ChargeAuto.capped(1100f, null), 0f)
+        // Never under the minimum (a measure of 0 at the end of the charge)
+        assertEquals(200f, ChargeAuto.capped(1100f, 0), 0f)
+        ChargeAuto.reset()
+        // 1 C over the target with 500 mA from the charger: 650 - 25, not 1100 - 25
+        assertEquals(625, ChargeAuto.update(410, 400, 500))
+        ChargeAuto.reset()
+    }
+
+    @Test
+    fun theCurrentIsFivefoldTheSenseDifference() {
+        // From the calibration: 218 mV at 1100 mA
+        assertEquals(1090, ChargeAuto.milliamps(4118, 3900))
+        assertEquals(0, ChargeAuto.milliamps(3900, 3905))
+        assertEquals(null, ChargeAuto.milliamps(-1, 3900))
+    }
+
+    @Test
     fun anUnknownTemperatureGivesAMiddleLimit() {
         assertEquals(400f, ChargeAuto.control(1100f, null, 400, 400), 0f)
     }
