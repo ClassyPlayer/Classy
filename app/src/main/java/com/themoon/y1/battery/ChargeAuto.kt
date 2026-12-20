@@ -13,7 +13,7 @@ import java.io.File
  * negative change over it) and KD mA for each degree the PMIC rose since the last update (the PMIC lags the current:
  * this lowers the limit before the target is passed). The limit stays between [MIN_MA] and [MAX_MA]; at [MAX_MA] there is no
  * limit (-1). Over the target it goes under [MIN_MA], down to a pause ([ChargeSpeed.OFF_MA]: a 200 mA charge still heats a
- * PMIC that is 5 C over; [ChargeSpeed.autoLimit] keeps the pause away from a low battery). It starts with no limit at each charger plug ([reset]).
+ * PMIC that is 5 C over; [ChargeSpeed.autoLimit] keeps the pause away from a low battery). It starts from the limit the kernel has ([seed]), and a charger plug keeps it ([plugged]).
  *
  * Real current ([measuredMa], the y2_adc module): when the charger gives less than the limit (a USB port, or the end of the
  * charge when the current falls by itself) a higher limit does nothing, so the limit never stays more than [MARGIN_MA]
@@ -49,10 +49,31 @@ object ChargeAuto {
     private var limit = MAX_MA.toFloat()
     private var lastTemp: Int? = null
 
-    /** A charger came: full power again, and the temperature of the last update is not valid. */
+    private var seeded = false
+
+    /** Full power again, and the temperature of the last update is not valid (tests; a charger does not do this, see [plugged]). */
     @Synchronized fun reset() {
         limit = MAX_MA.toFloat()
         lastTemp = null
+        seeded = true
+    }
+
+    /**
+     * A charger came (or came again for a moment): the limit stays where it was, since the PMIC is as warm as it was, and
+     * only the temperature of the last update is not valid.
+     */
+    @Synchronized fun plugged() {
+        lastTemp = null
+    }
+
+    /**
+     * Starts from [ma], the limit that the kernel has (it keeps it until the next boot, also over a restart of the app), one
+     * time; -1 or more than the charger gives = full power.
+     */
+    @Synchronized fun seed(ma: Int) {
+        if (seeded) return
+        seeded = true
+        limit = if (ma < 0 || ma > MAX_MA) MAX_MA.toFloat() else ma.toFloat()
     }
 
     /** The limit now (mA, -1 = none), without a new update. */

@@ -125,6 +125,17 @@ class ChargeAutoTest {
     }
 
     @Test
+    fun aPlugKeepsTheLimitAndTheKernelLimitIsTheStart() {
+        ChargeAuto.reset() // seeded: the next seed does nothing
+        ChargeAuto.update(450, 400) // over the target: the limit goes down
+        val low = ChargeAuto.current()
+        ChargeAuto.plugged()
+        assertEquals(low, ChargeAuto.current())
+        assertTrue(low in 1..1099)
+        ChargeAuto.reset()
+    }
+
+    @Test
     fun theFirstUpdateAndTheLimitAfterAPlug() {
         ChargeAuto.reset()
         assertEquals(-1, ChargeAuto.current())

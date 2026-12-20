@@ -72,7 +72,7 @@ object ChargeSpeed {
         val c = context.applicationContext
         c.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                ChargeAuto.reset()
+                ChargeAuto.plugged()
                 apply(context)
                 // The kernel can set the current again while it identifies the charger
                 Handler(Looper.getMainLooper()).postDelayed({ apply(context) }, REAPPLY_MS)
@@ -96,6 +96,7 @@ object ChargeSpeed {
         worker.execute {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
+                if (value == AUTO) ChargeAuto.seed(kernelLimit())
                 // The 30 s tick does nothing without a charger, so it never runs su for nothing
                 if (update && (value == AUTO || value == OFF) && !charging()) return@execute
                 var ma = when {
@@ -114,6 +115,13 @@ object ChargeSpeed {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
         }
+    }
+
+    /** The limit that the module has (root only: the file is 0600); -1 when it cannot be read. */
+    private fun kernelLimit(): Int = try {
+        Runtime.getRuntime().exec(arrayOf("su", "-c", "cat $PARAM")).inputStream.bufferedReader().use { it.readText() }.trim().toInt()
+    } catch (_: Exception) {
+        -1
     }
 
     /** A limit in mA for a comparison: -1 (none) is the charger's full [ChargeAuto.MAX_MA]. */
