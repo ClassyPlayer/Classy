@@ -73,7 +73,8 @@ class ChargeAutoTest {
         assertTrue(ChargeAuto.control(600f, 450, 450, 400) < 600f)
         // The limit stays in its range, and the biggest change of one update is bounded
         assertEquals(1100f, ChargeAuto.control(1100f, 300, 300, 400), 0f)
-        assertEquals(200f, ChargeAuto.control(210f, 600, 600, 400), 0f)
+        // Over the target the limit goes under 200 mA, down to a pause
+        assertEquals(1f, ChargeAuto.control(5f, 600, 600, 400), 0f)
     }
 
     @Test
@@ -96,6 +97,18 @@ class ChargeAutoTest {
         // 1 C over the target with 500 mA from the charger: 650 - 8 (KI for 10 s), not 1100 - 8
         assertEquals(641, ChargeAuto.update(410, 400, 500))
         ChargeAuto.reset()
+    }
+
+    @Test
+    fun aLowBatteryDoesNotPause() {
+        // Enough charge: the pause (and what is under 200 mA) stays
+        assertEquals(1, ChargeSpeed.autoLimit(1, 70, 3900, true))
+        // Under the floor: 200 mA at least; unreadable: charge
+        assertEquals(200, ChargeSpeed.autoLimit(1, 15, 3900, true))
+        assertEquals(200, ChargeSpeed.autoLimit(50, 80, 3470, true))
+        assertEquals(200, ChargeSpeed.autoLimit(1, null, null, false))
+        // A limit in the normal range is not touched
+        assertEquals(600, ChargeSpeed.autoLimit(600, 10, 3400, false))
     }
 
     @Test

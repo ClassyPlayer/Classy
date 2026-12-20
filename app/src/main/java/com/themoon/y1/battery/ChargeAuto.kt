@@ -12,7 +12,8 @@ import java.io.File
  * Each [update] (every [UPDATE_MS] while a charger is in) changes the limit by KI mA for each degree under the target (a
  * negative change over it) and KD mA for each degree the PMIC rose since the last update (the PMIC lags the current:
  * this lowers the limit before the target is passed). The limit stays between [MIN_MA] and [MAX_MA]; at [MAX_MA] there is no
- * limit (-1). It starts with no limit at each charger plug ([reset]).
+ * limit (-1). Over the target it goes under [MIN_MA], down to a pause ([ChargeSpeed.OFF_MA]: a 200 mA charge still heats a
+ * PMIC that is 5 C over; [ChargeSpeed.autoLimit] keeps the pause away from a low battery). It starts with no limit at each charger plug ([reset]).
  *
  * Real current ([measuredMa], the y2_adc module): when the charger gives less than the limit (a USB port, or the end of the
  * charge when the current falls by itself) a higher limit does nothing, so the limit never stays more than [MARGIN_MA]
@@ -21,6 +22,7 @@ import java.io.File
  * shortcut: KI, KD and the 30 s are first estimates, with no logs of a charge yet: tune them from the Charge Monitor.
  */
 object ChargeAuto {
+    /** The lowest limit in the normal range; over the target the limit can go lower, to a pause ([ChargeSpeed.OFF_MA]). */
     const val MIN_MA = 200
     /** The charger's current (a Y2 wall charger gives 1100 mA): at this limit the app writes -1. */
     const val MAX_MA = 1100
@@ -72,7 +74,7 @@ object ChargeAuto {
         val under = (target - temp) / 10f
         val rise = if (last == null) 0f else (temp - last) / 10f
         val change = (KI * under - KD * rise).coerceIn(-MAX_DOWN, MAX_UP)
-        return (limit + change).coerceIn(MIN_MA.toFloat(), MAX_MA.toFloat())
+        return (limit + change).coerceIn(ChargeSpeed.OFF_MA.toFloat(), MAX_MA.toFloat())
     }
 
     /** The [limit] held to what the charger gives: at most [MARGIN_MA] over the [measured] current (null = no measure). */

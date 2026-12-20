@@ -63,6 +63,10 @@ object ChargeSpeed {
     /** The module is loaded (the Y2 with Classy's modules). */
     fun available(): Boolean = DeviceModel.isY2(Build.MODEL) && File(PARAM).exists()
 
+    /** Auto's limit [ma]: a limit under [ChargeAuto.MIN_MA] (down to a pause) is for a battery that can wait, see [holds]. */
+    fun autoLimit(ma: Int, gauge: Int?, mV: Int?, paused: Boolean): Int =
+        if (ma in 0 until ChargeAuto.MIN_MA && !holds(gauge, mV, paused)) ChargeAuto.MIN_MA else ma
+
     fun start(context: Context) {
         if (!DeviceModel.isY2(Build.MODEL)) return
         val c = context.applicationContext
@@ -94,13 +98,14 @@ object ChargeSpeed {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
                 // The 30 s tick does nothing without a charger, so it never runs su for nothing
                 if (update && (value == AUTO || value == OFF) && !charging()) return@execute
-                val ma = when {
+                var ma = when {
                     value == OFF -> if (holds(int("capacity"), int("batt_vol"), applied == OFF_MA)) OFF_MA else -1
                     value != AUTO -> limit(value)
                     // Auto: the controller moves its limit only at an update
                     update -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10, ChargeAuto.measuredMa())
                     else -> ChargeAuto.current()
                 }
+                if (value == AUTO) ma = autoLimit(ma, int("capacity"), int("batt_vol"), applied?.let { it in 0 until ChargeAuto.MIN_MA } == true)
                 // ...and writes only when the limit moved by a step or more (plug, start, setting change and module install
                 // write always): the driver rounds to its steps, and su is not run for a few mA
                 if (update && applied?.let { kotlin.math.abs(mA(ma) - mA(it)) < MIN_STEP_MA } == true) return@execute
