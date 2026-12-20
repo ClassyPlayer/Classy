@@ -945,6 +945,8 @@
   "not set by the app": "не задан приложением",
   "none": "нет",
   "Auto (by temperature)": "Авто (по температуре)",
+  "Off (no charging)": "Выкл. (без зарядки)",
+  "charging off": "зарядка выкл.",
   "Charge Target": "Температура зарядки",
   "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.": "Зарядка замедляется выше этой температуры PMIC. Обычно PMIC нагрет до около 40 °C. 45 °C — разумно. 55 °C — высоко."
 }

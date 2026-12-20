@@ -945,6 +945,8 @@
   "not set by the app": "no fijado por la app",
   "none": "ninguno",
   "Auto (by temperature)": "Auto (por temperatura)",
+  "Off (no charging)": "Apagado (sin cargar)",
+  "charging off": "carga apagada",
   "Charge Target": "Temperatura de carga",
   "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.": "La carga se ralentiza por encima de esta temperatura del PMIC. Normalmente el PMIC está a unos 40 °C. 45 °C es razonable. 55 °C es alto."
 }

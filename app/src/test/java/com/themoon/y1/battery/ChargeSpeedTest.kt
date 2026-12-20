@@ -1,6 +1,7 @@
 package com.themoon.y1.battery
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -9,7 +10,7 @@ class ChargeSpeedTest {
     @Test
     fun eachValueHasALimitAndAStrangeValueMeansNone() {
         // Auto (3) has no fixed limit: ChargeAuto gives it
-        assertEquals(listOf(-1, 500, 300, -1), ChargeSpeed.LABELS.indices.map(ChargeSpeed::limit))
+        assertEquals(listOf(-1, 500, 300, -1, -1), ChargeSpeed.LABELS.indices.map(ChargeSpeed::limit))
         assertEquals(-1, ChargeSpeed.limit(7))
     }
 
@@ -40,6 +41,28 @@ class ChargeMonitorFormatTest {
         val lines = ChargeMonitorView.format(ChargeMonitorView.Values(null, null, null, null, null, null, null, -1), same).lines()
         assertTrue(lines[4].endsWith("?"))
         assertTrue(lines[9].endsWith("none"))
+    }
+}
+
+class ChargeOffTest {
+    @Test
+    fun itHoldsAboveTheFloorAndChargesBelowIt() {
+        assertTrue(ChargeSpeed.holds(80, 4000, false))
+        assertFalse(ChargeSpeed.holds(22, 4000, false)) // not held yet: needs FLOOR + 5
+        assertTrue(ChargeSpeed.holds(22, 4000, true)) // held: stays down to FLOOR
+        assertFalse(ChargeSpeed.holds(19, 4000, true))
+    }
+
+    @Test
+    fun theLowerOfTheGaugeAndTheVoltageCounts() {
+        // The gauge says 89 % but the voltage is that of ~5 %
+        assertFalse(ChargeSpeed.holds(89, 3470, true))
+    }
+
+    @Test
+    fun nothingReadableMeansCharge() {
+        assertFalse(ChargeSpeed.holds(null, null, true))
+        assertTrue(ChargeSpeed.holds(70, null, false))
     }
 }
 
@@ -95,7 +118,8 @@ class ChargeAutoTest {
 
     @Test
     fun autoIsTheLastValue() {
-        assertEquals(ChargeSpeed.AUTO, ChargeSpeed.LABELS.size - 1)
+        assertEquals(ChargeSpeed.OFF, ChargeSpeed.LABELS.size - 1)
+        assertEquals(ChargeSpeed.AUTO, ChargeSpeed.OFF - 1)
     }
 }
 

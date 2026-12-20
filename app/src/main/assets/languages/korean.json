@@ -945,6 +945,8 @@
   "not set by the app": "앱에서 설정 안 함",
   "none": "없음",
   "Auto (by temperature)": "자동 (온도에 따라)",
+  "Off (no charging)": "끔 (충전 안 함)",
+  "charging off": "충전 꺼짐",
   "Charge Target": "충전 온도",
   "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.": "이 PMIC 온도 이상에서는 충전이 느려집니다. PMIC는 보통 약 40 °C입니다. 45 °C는 적절하고 55 °C는 높습니다."
 }

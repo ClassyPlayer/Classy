@@ -30,8 +30,24 @@ object ChargeSpeed {
         private set
 
     /** The labels of the values (translation keys). */
-    val LABELS = arrayOf("Fast", "Gentle (500 mA)", "Slow (300 mA)", "Auto (by temperature)")
+    val LABELS = arrayOf("Fast", "Gentle (500 mA)", "Slow (300 mA)", "Auto (by temperature)", "Off (no charging)")
     const val AUTO = 3
+    /** Charging held (the kernel's hold mode, [HOLD]); [applied] is 0 then. Safeguard: see [holds]. */
+    const val OFF = 4
+    private const val HOLD = "/sys/devices/platform/battery/Charging_CallState"
+    /** Off holds charging only from this level; below [FLOOR] it charges again, until [FLOOR] + [BACK] (no flicker at the edge). */
+    const val FLOOR = 20
+    private const val BACK = 5
+
+    /**
+     * Off: whether charging is held, from the gauge in % and the battery voltage in mV (null = unreadable) and whether it is
+     * held now. The lower of the two levels counts: the Y2's gauge stays too high while the battery empties (BatteryGuardLogic),
+     * so the voltage gives the level too. Nothing readable: charge.
+     */
+    fun holds(gauge: Int?, mV: Int?, holding: Boolean): Boolean {
+        val level = listOfNotNull(gauge?.toFloat(), mV?.let { BatteryGuardLogic.percentAt(it.toFloat()) }).minOrNull() ?: return false
+        return level >= if (holding) FLOOR else FLOOR + BACK
+    }
     private const val AUTO_TICK_MS = 30_000L
 
     /** The limit in mA of a stored value (not Auto, see [ChargeAuto]); -1 = none. */
@@ -60,7 +76,7 @@ object ChargeSpeed {
         val main = Handler(Looper.getMainLooper())
         main.postDelayed(object : Runnable {
             override fun run() {
-                if (Prefs.CHARGE_SPEED.get(AppPrefs.get(c)) == AUTO) apply(c, update = true)
+                if (Prefs.CHARGE_SPEED.get(AppPrefs.get(c)).let { it == AUTO || it == OFF }) apply(c, update = true)
                 main.postDelayed(this, AUTO_TICK_MS)
             }
         }, AUTO_TICK_MS)
@@ -74,8 +90,9 @@ object ChargeSpeed {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
                 // The 30 s tick does nothing without a charger, so it never runs su for nothing
-                if (update && value == AUTO && !charging()) return@execute
+                if (update && (value == AUTO || value == OFF) && !charging()) return@execute
                 val ma = when {
+                    value == OFF -> if (holds(int("capacity"), int("batt_vol"), applied == 0)) 0 else -1
                     value != AUTO -> limit(value)
                     // Auto: the controller moves its limit only at an update
                     update -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10)
@@ -83,11 +100,19 @@ object ChargeSpeed {
                 }
                 // ...and writes only when the limit changed (plug, start, setting change and module install write always)
                 if (update && ma == applied) return@execute
-                if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
+                // Hold mode ends first, so no setting but Off leaves the charging held
+                val cmd = if (ma == 0) "echo 1 > $HOLD" else "echo 0 > $HOLD; echo $ma > $PARAM"
+                if (Runtime.getRuntime().exec(arrayOf("su", "-c", cmd)).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
         }
+    }
+
+    private fun int(name: String): Int? = try {
+        File("/sys/class/power_supply/battery/$name").readText().trim().toIntOrNull()
+    } catch (_: Exception) {
+        null
     }
 
     private fun charging(): Boolean = listOf("ac", "usb").any {
