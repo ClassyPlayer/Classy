@@ -75,11 +75,12 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
     private fun read(): Values = Values(
         try { File("$DIR/status").readText().trim() } catch (_: Exception) { null },
         int("ChargerVoltage"), int("ISenseVoltage"), int("batt_vol"), ChargeAuto.zone("mtktscpu"), ChargeAuto.zone("mtktspmic"), int("capacity"), ChargeSpeed.applied,
-        BatteryGuard.percent().takeIf { it >= 0 }
+        BatteryGuard.percent().takeIf { it >= 0 },
+        int("/sys/devices/platform/mt-pmic/BUCK_CURRENT_METER"), ChargeAuto.measuredMa()
     )
 
     private fun int(name: String): Int? = try {
-        File("$DIR/$name").readText().trim().toIntOrNull()
+        File(if (name.startsWith("/")) name else "$DIR/$name").readText().trim().toIntOrNull()
     } catch (_: Exception) {
         null
     }

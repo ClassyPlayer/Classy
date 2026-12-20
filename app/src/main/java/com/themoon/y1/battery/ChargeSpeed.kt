@@ -121,7 +121,8 @@ object ChargeSpeed {
                 if (value == AUTO) ma = autoLimit(ma, int("capacity"), int("batt_vol"), applied?.let { it in 0 until ChargeAuto.MIN_MA } == true)
                 // ...and writes only when the limit moved by a step or more (plug, start, setting change and module install
                 // write always): the driver rounds to its steps, and su is not run for a few mA
-                if (update && applied?.let { kotlin.math.abs(mA(ma) - mA(it)) < MIN_STEP_MA } == true) return@execute
+                // (a limit that comes back over the floor of Auto is written too, even for a few mA)
+                if (update && applied?.let { kotlin.math.abs(mA(ma) - mA(it)) < MIN_STEP_MA && !(it in 0 until ChargeAuto.MIN_MA && ma >= ChargeAuto.MIN_MA) } == true) return@execute
                 if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
