@@ -19,7 +19,8 @@ import java.io.File
  * charge when the current falls by itself) a higher limit does nothing, so the limit never stays more than [MARGIN_MA]
  * over it: it does not wind up while it does nothing, and it can act at once when the PMIC warms.
  *
- * shortcut: KI, KD and the 30 s are first estimates, with no logs of a charge yet: tune them from the Charge Monitor.
+ * shortcut: KD and the fall were tuned on one log and a model (one Y2, one start from 34 C); KI is still the first estimate.
+ * Tune again from a charge log (tools/y2-thermal-monitor.sh) if the drift is not small.
  */
 object ChargeAuto {
     /** The lowest limit in the normal range; over the target the limit can go lower, to a pause ([ChargeSpeed.OFF_MA]). */
@@ -35,10 +36,16 @@ object ChargeAuto {
     private const val SCALE = UPDATE_MS / 30_000f
     /** mA for each degree under (+) or over (-) the target, at each update. */
     private const val KI = 25f * SCALE
-    /** mA for each degree the PMIC rose since the last update (taken off): the rises of all updates add up as before, so no scale. */
-    private const val KD = 60f
+    /**
+     * mA for each degree the PMIC rose since the last update (taken off): the rises of all updates add up as before, so no scale.
+     * From a charge log (the PMIC rose 7 C in 40 s at full current, and 5 C over the target before the limit was low) and a
+     * two-pole model of it (tools/y2-charge-sim.py: a die term of 25 s and a board term of 10 min): 150 and a fast fall keep the peak under
+     * +0.5 C (with 60 and a fall of 67 mA each 10 s: +3.8 C, 6 min over 41 C) at the same mean current.
+     */
+    private const val KD = 150f
     private const val MAX_UP = 100f * SCALE
-    private const val MAX_DOWN = 200f * SCALE
+    /** The fall is fast and the rise slow: heat comes at once, and the PMIC takes minutes to cool. */
+    private const val MAX_DOWN = 400f
     /** How far over the measured current the limit can stay (mA): the driver's steps and the noise of the reading. */
     private const val MARGIN_MA = 150
     /** The charger's sense resistor: 0.2 ohm (the calibration of tools/y2-adc-calibrate.sh: 59, 90, 139, 178, 218 mV at 300 to 1100 mA). */
