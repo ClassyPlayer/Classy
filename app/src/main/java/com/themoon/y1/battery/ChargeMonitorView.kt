@@ -101,7 +101,7 @@ class ChargeMonitorView(context: Context, private val localize: (String) -> Stri
                 line("Limit", when (v.limit) {
                     null -> localize("not set by the app")
                     -1 -> localize("none")
-                    0 -> localize("charging off")
+                    ChargeSpeed.OFF_MA -> localize("charging off")
                     else -> "${v.limit} mA"
                 }),
             ).joinToString("\n")

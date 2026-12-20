@@ -32,9 +32,12 @@ object ChargeSpeed {
     /** The labels of the values (translation keys). */
     val LABELS = arrayOf("Fast", "Gentle (500 mA)", "Slow (300 mA)", "Auto (by temperature)", "Off (no charging)")
     const val AUTO = 3
-    /** Charging held (the kernel's hold mode, [HOLD]); [applied] is 0 then. Safeguard: see [holds]. */
+    /**
+     * No charging: the limit is [OFF_MA], and [applied] is that then. Safeguard: see [holds]. (The kernel's hold mode,
+     * Charging_CallState, did not stop a USB charge on the Y2; a limit of 1 mA does: no current.)
+     */
     const val OFF = 4
-    private const val HOLD = "/sys/devices/platform/battery/Charging_CallState"
+    const val OFF_MA = 1
     /** Off holds charging only from this level; below [FLOOR] it charges again, until [FLOOR] + [BACK] (no flicker at the edge). */
     const val FLOOR = 20
     private const val BACK = 5
@@ -92,7 +95,7 @@ object ChargeSpeed {
                 // The 30 s tick does nothing without a charger, so it never runs su for nothing
                 if (update && (value == AUTO || value == OFF) && !charging()) return@execute
                 val ma = when {
-                    value == OFF -> if (holds(int("capacity"), int("batt_vol"), applied == 0)) 0 else -1
+                    value == OFF -> if (holds(int("capacity"), int("batt_vol"), applied == OFF_MA)) OFF_MA else -1
                     value != AUTO -> limit(value)
                     // Auto: the controller moves its limit only at an update
                     update -> ChargeAuto.update(ChargeAuto.pmic(), ChargeTarget.clamp(Prefs.CHARGE_TARGET.get(AppPrefs.get(context))) * 10)
@@ -100,9 +103,7 @@ object ChargeSpeed {
                 }
                 // ...and writes only when the limit changed (plug, start, setting change and module install write always)
                 if (update && ma == applied) return@execute
-                // Hold mode ends first, so no setting but Off leaves the charging held
-                val cmd = if (ma == 0) "echo 1 > $HOLD" else "echo 0 > $HOLD; echo $ma > $PARAM"
-                if (Runtime.getRuntime().exec(arrayOf("su", "-c", cmd)).waitFor() == 0) applied = ma
+                if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
             } catch (e: Throwable) {
                 Log.w(TAG, "Could not set the charge limit", e)
             }
