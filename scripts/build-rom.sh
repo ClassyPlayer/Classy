@@ -77,6 +77,8 @@ Y1_TESTADC_SHA256="d28b74087240acddfeca38d5a761830ab63fd896a4ec5f226d19b9a4f5f87
 Y1_WHEELFW_SHA256="ba1aa976a37e6e436ec945dbe5e84e806ab436769f4ed4749b84d590299eb9ad"
 Y2_WHEELANGLE_SHA256="62906621a2e17255bd12b61773f7d4979e7f5eaab7d56d54694229f2f5275267"
 Y2_WHEELFW_SHA256="16a10d1fb595ff991883c55494c7259904f52ead148d13df54df3a1d63413c7b"
+Y2_CHARGELIMIT_SHA256="fbe9512f09397aa514f11dde5c9d56f6a563088f7bc9de69d1d528e31454169a"
+Y2_ADC_SHA256="f534df9974b06f417af87b3407d897af93baad3a807e574ddaf2053c069f19bd"
 
 usage() {
     cat >&2 <<EOF
@@ -253,7 +255,7 @@ wheel_flavor() {
 # The wheel kernel modules of ROM type $1, as "<file>:<SHA-256>": the first one is the one that install-recovery.sh loads
 wheel_modules() {
     if [ "$1" = "y2" ]; then
-        echo "y2_wheelangle.ko:$Y2_WHEELANGLE_SHA256 y2_wheelfw.ko:$Y2_WHEELFW_SHA256"
+        echo "y2_wheelangle.ko:$Y2_WHEELANGLE_SHA256 y2_wheelfw.ko:$Y2_WHEELFW_SHA256 y2_chargelimit.ko:$Y2_CHARGELIMIT_SHA256 y2_adc.ko:$Y2_ADC_SHA256"
     else
         echo "y1_testadc.ko:$Y1_TESTADC_SHA256 y1_wheelfw.ko:$Y1_WHEELFW_SHA256"
     fi

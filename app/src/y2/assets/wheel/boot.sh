@@ -20,3 +20,13 @@ if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_wheel
         insmod /system/lib/modules/y2_wheelangle.ko
     fi
 fi
+
+# Y2: a charge current limit (Settings > Battery > Charge Speed), tools/y2_wheel/y2_chargelimit.c
+if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_chargelimit.ko ] && [ ! -d /sys/module/y2_chargelimit ]; then
+    insmod /system/lib/modules/y2_chargelimit.ko
+fi
+
+# Y2: live ADC reads for the charge controller (Charge Speed: Auto), tools/y2_wheel/y2_adc.c
+if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_adc.ko ] && [ ! -d /sys/module/y2_adc ]; then
+    insmod /system/lib/modules/y2_adc.ko
+fi
