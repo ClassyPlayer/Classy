@@ -103,10 +103,11 @@ object WheelModules {
             val modules = ctx.assets.list(ASSET_DIR)?.filter { it.endsWith(".ko") }.orEmpty().sorted()
             if (modules.isEmpty()) return false
             val diff = findDiff(ctx, modules)
-            val needsReloadOnly = synchronized(stateLock) { state.pending == PendingWork.RELOAD }
+            val (needsReloadOnly, genBefore) = synchronized(stateLock) {
+                (state.pending == PendingWork.RELOAD) to screenOnGen
+            }
             if (diff == null && !needsReloadOnly) return false
 
-            val genBefore = synchronized(stateLock) { screenOnGen }
             if (!ApiCompat.isInteractive(ctx)) {
                 synchronized(stateLock) {
                     if (diff != null) state.onDeferredAsleep()
@@ -138,8 +139,6 @@ object WheelModules {
                         if (onChanged != null) pendingCallback = onChanged
                         if (screenOnGen != genAfter || (interactiveNow && screenOnGen != genBefore)) {
                             scheduleLocked(ctx, MAX_AWAKE_RETRIES)
-                        } else {
-                            cancelScheduledLocked()
                         }
                     }
                 }
@@ -186,10 +185,9 @@ object WheelModules {
     private fun runPendingRetry(appCtx: Context, retriesRemaining: Int) {
         var callbackToRun: (() -> Unit)? = null
         synchronized(execLock) {
-            val work = synchronized(stateLock) { state.pending }
+            val (work, genBefore) = synchronized(stateLock) { state.pending to screenOnGen }
             if (work == PendingWork.NONE) return
 
-            val genBefore = synchronized(stateLock) { screenOnGen }
             if (!ApiCompat.isInteractive(appCtx)) {
                 synchronized(stateLock) {
                     if (screenOnGen != genBefore) scheduleLocked(appCtx, MAX_AWAKE_RETRIES)
@@ -239,8 +237,6 @@ object WheelModules {
                     RetryDecision.WAIT_FOR_SCREEN_ON -> {
                         if (screenOnGen != genAfter || (interactiveNow && screenOnGen != genBefore)) {
                             scheduleLocked(appCtx, MAX_AWAKE_RETRIES)
-                        } else {
-                            cancelScheduledLocked()
                         }
                     }
                     RetryDecision.STOP -> clearPendingLocked()
