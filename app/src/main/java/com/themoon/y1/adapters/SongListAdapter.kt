@@ -313,7 +313,11 @@ class SongListAdapter(
             AudioPlayerManager.getInstance().playTrackList(shuffled, 0)
             main.changeScreen(3)
         }
-        row.setOnLongClickListener(null)
+        row.setOnLongClickListener {
+            main?.clickFeedback()
+            main?.turnOffScreen() // no hold of its own: Screen Off, as on the main menu
+            true
+        }
 
         return row
     }

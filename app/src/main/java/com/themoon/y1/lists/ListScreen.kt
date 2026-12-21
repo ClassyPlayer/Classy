@@ -373,8 +373,9 @@ class ListScreen(
                 if (row.feedbackAfter) clickFeedback()
             }
         }
-        val hold = if (spec.reorder != null) ({ pickUp(view) }) else row.onHold
-        if (hold != null) {
+        // A row with no hold of its own: hold = Screen Off, as on the main menu
+        val hold = (if (spec.reorder != null) ({ pickUp(view) }) else row.onHold) ?: ({ com.themoon.y1.MainActivity.instance?.turnOffScreen(); Unit })
+        if (click != null || spec.reorder != null || row.onHold != null) {
             view.isLongClickable = true
             view.setOnLongClickListener {
                 clickFeedback()

@@ -436,6 +436,16 @@ class InputRouter private constructor() {
         if (activeController?.onKeyLongPress(keyCode, event) == true) {
             return true
         }
+        // Screens without their own Center hold: hold = Screen Off, as on the main menu
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == 23 || keyCode == KeyEvent.KEYCODE_ENTER) {
+            val main = MainActivity.instance
+            if (main != null) {
+                main.isLongPressConsumed = true
+                main.clickFeedback()
+                main.turnOffScreen()
+                return true
+            }
+        }
         // Screens without their own Play/Pause hold: hold = Stop
         if (isPlayPauseKey(keyCode) && isPlayPauseTracked) {
             val main = MainActivity.instance
