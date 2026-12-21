@@ -230,4 +230,32 @@ class PadTrackTest {
         assertEquals(1, f.step)
         assertEquals(PadDecoder.POSITIONS, PadSource.follower(useAngle = false).positionsPerTurn)
     }
+
+    @Test
+    fun wheelModeDefaultsToFineWithAngleAndFallsBackToSmoothWithout() {
+        assertEquals(WheelMode.FINE, WheelMode.DEFAULT)
+        assertEquals(WheelMode.FINE, com.themoon.y1.Prefs.WHEEL_MODE.default)
+        assertEquals(listOf("Classic", "Smooth", "Quick", "Fine"), WheelMode.labels(hasAngle = true).toList())
+        assertEquals(listOf("Classic", "Smooth", "Quick"), WheelMode.labels(hasAngle = false).toList())
+
+        // Unset pref (DEFAULT = Fine): Fine with angle, Smooth without (Y1 / no angle module)
+        assertEquals(WheelMode.FINE, WheelMode.resolve(WheelMode.DEFAULT, hasAngle = true))
+        assertEquals(true, WheelMode.isFine(WheelMode.DEFAULT, hasAngle = true))
+        assertEquals(WheelMode.FALLBACK, WheelMode.resolve(WheelMode.DEFAULT, hasAngle = false))
+        assertEquals(false, WheelMode.isFine(WheelMode.DEFAULT, hasAngle = false))
+
+        // Explicit Classic / Smooth / Quick stay as chosen on both players
+        for (stored in 0..2) {
+            assertEquals(stored, WheelMode.resolve(stored, hasAngle = true))
+            assertEquals(stored, WheelMode.resolve(stored, hasAngle = false))
+            assertEquals(false, WheelMode.isFine(stored, hasAngle = true))
+            assertEquals(false, WheelMode.isFine(stored, hasAngle = false))
+        }
+
+        // Out-of-range stored values fall back to Smooth (never out of bounds on Y1)
+        for (bad in listOf(-1, 4, 99)) {
+            assertEquals(WheelMode.FALLBACK, WheelMode.resolve(bad, hasAngle = true))
+            assertEquals(WheelMode.FALLBACK, WheelMode.resolve(bad, hasAngle = false))
+        }
+    }
 }

@@ -21,8 +21,8 @@ import kotlin.math.abs
 
 /**
  * The wheel from its touch pads (the controller's test mode, /proc/tpd_testAdcCh, as the games use it) instead of
- * its step keys. Settings → Click Wheel → Wheel Mode: Classic (the step keys), Smooth (the default), Quick or Fine
- * (with the angle only: [FineRows]; Cover Flow too, through [FineWheel]); the rows a
+ * its step keys. Settings → Click Wheel → Wheel Mode: Classic (the step keys), Smooth (fallback without the angle),
+ * Quick or Fine (the default with the angle: [FineRows]; Cover Flow too, through [FineWheel]); the rows a
  * turn come from [WheelPads.geometry]: Y2 9, 10 and 15 (15 pads), Y1 8, 8 and 16 (8 pads). On the Y1 the file comes
  * from the Classy ROM (a kernel module and the Classy wheel firmware); there the controller keeps its step keys in the
  * test mode, and [filterKey] drops them while the thumb is on the pads. A turn moves the same rows in all menus and lists, with no speed-up: the letter
@@ -53,13 +53,13 @@ import kotlin.math.abs
  */
 object PadWheel {
     /** Settings → Click Wheel → Wheel Mode; the index is the pref value. */
-    val MODE_LABELS = arrayOf("Classic", "Smooth", "Quick", "Fine")
+    val MODE_LABELS = WheelMode.LABELS
 
     /** The modes of this player: Fine needs the controller's own angle ([WheelProc.ANGLE]). */
-    fun modeLabels(): Array<String> = if (WheelProc.ANGLE.exists()) MODE_LABELS else MODE_LABELS.copyOfRange(0, FINE_MODE)
+    fun modeLabels(): Array<String> = WheelMode.labels(WheelProc.ANGLE.exists())
 
     /** Fine: the highlight follows the thumb between the rows and snaps to a row at the lift ([FineRows]). */
-    private const val FINE_MODE = 3
+    private const val FINE_MODE = WheelMode.FINE
     private const val FINE_PER_TURN = 10
     /** From this thumb speed (turns a second) a Fine step jumps. */
     private const val FINE_JUMP_TURNS = 3.5
@@ -83,7 +83,7 @@ object PadWheel {
      * each third position.
      */
     private val PER_TURN: IntArray get() = WheelPads.geometry.perTurn
-    const val DEFAULT_MODE = 1
+    const val DEFAULT_MODE = WheelMode.DEFAULT
 
     /** No thumb: a short spike of the wheel's own key must be seen (re-arm check); the chip updates every 8–10 ms. */
     private const val IDLE_POLL_MS = 8L
@@ -388,14 +388,10 @@ object PadWheel {
 
     /** True while Wheel Mode is Fine: its lists never loop round an end. */
     fun isFine(prefs: android.content.SharedPreferences): Boolean =
-        Prefs.WHEEL_MODE.get(prefs) == FINE_MODE && WheelProc.ANGLE.exists()
+        WheelMode.isFine(Prefs.WHEEL_MODE.get(prefs), WheelProc.ANGLE.exists())
 
-    private fun mode(a: MainActivity): Int {
-        val mode = Prefs.WHEEL_MODE.get(a.prefs)
-        // Also the default for a Fine setting imported onto a player without the angle
-        val count = if (mode == FINE_MODE && !WheelProc.ANGLE.exists()) FINE_MODE else MODE_LABELS.size
-        return if (mode in 0 until count) mode else DEFAULT_MODE
-    }
+    private fun mode(a: MainActivity): Int =
+        WheelMode.resolve(Prefs.WHEEL_MODE.get(a.prefs), WheelProc.ANGLE.exists())
 
     private fun isGame(a: MainActivity): Boolean =
         a.getActiveScreenController() is com.themoon.y1.controllers.games.GamePlayerController
