@@ -19,13 +19,11 @@ if [ "$(getprop ro.product.model)" = "Y1" ] && [ -f /system/lib/modules/y1_testa
     fi
     set -- $(cat /proc/tpd_y1_regs 2>/dev/null)
     [ "$1" = 55 ] || exit 2
-    if [ "$loaded" = 1 ]; then
-        if [ "$mode" = reload ] || { [ "${10}" = a5 ] && [ ! -e /proc/tpd_testAdcCh ]; }; then
-            rmmod y1_testadc || exit 3
-            insmod /system/lib/modules/y1_testadc.ko || exit 3
-            set -- $(cat /proc/tpd_y1_regs 2>/dev/null)
-            [ "$1" = 55 ] || exit 2
-        fi
+    if { [ "$loaded" = 1 ] && [ "$mode" = reload ]; } || { [ "${10}" = a5 ] && [ ! -e /proc/tpd_testAdcCh ]; }; then
+        rmmod y1_testadc || exit 3
+        insmod /system/lib/modules/y1_testadc.ko || exit 3
+        set -- $(cat /proc/tpd_y1_regs 2>/dev/null)
+        [ "$1" = 55 ] || exit 2
     fi
     if [ "${10}" != a5 ]; then
         insmod /system/lib/modules/y1_wheelfw.ko mode=install

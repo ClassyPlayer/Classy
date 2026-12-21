@@ -22,13 +22,11 @@ if [ "$(getprop ro.product.model)" = "Y2" ] && [ -f /system/lib/modules/y2_wheel
     fi
     set -- $(cat /proc/tpd_y2_regs 2>/dev/null)
     [ "$1" = aa ] || exit 2
-    if [ "$loaded" = 1 ]; then
-        if [ "$mode" = reload ] || { [ "${17}" = classy ] && [ "${18}" = 1 ] && [ ! -e /proc/tpd_wheelAngle ]; }; then
-            rmmod y2_wheelangle || exit 3
-            insmod /system/lib/modules/y2_wheelangle.ko || exit 3
-            set -- $(cat /proc/tpd_y2_regs 2>/dev/null)
-            [ "$1" = aa ] || exit 2
-        fi
+    if { [ "$loaded" = 1 ] && [ "$mode" = reload ]; } || { [ "${17}" = classy ] && [ "${18}" = 1 ] && [ ! -e /proc/tpd_wheelAngle ]; }; then
+        rmmod y2_wheelangle || exit 3
+        insmod /system/lib/modules/y2_wheelangle.ko || exit 3
+        set -- $(cat /proc/tpd_y2_regs 2>/dev/null)
+        [ "$1" = aa ] || exit 2
     fi
     if [ "${17}" = classy ] && [ "${18}" = 0 ]; then
         insmod /system/lib/modules/y2_wheelfw.ko mode=install

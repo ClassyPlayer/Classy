@@ -53,37 +53,54 @@ object WheelModules {
         var pending: PendingWork = PendingWork.NONE
             private set
 
+        /** True when a `.ko` changed and a deferred [PendingWork.RELOAD] must pass `reload` to [BOOT_SCRIPT]. */
+        var reloadModule: Boolean = false
+            private set
+
         val hasPending: Boolean get() = pending != PendingWork.NONE
 
         fun onDeferredAsleep() {
             pending = PendingWork.INSTALL
         }
 
-        fun onBootResult(exitCode: Int, interactive: Boolean, retriesRemaining: Int): RetryDecision = when (exitCode) {
+        fun onBootResult(
+            exitCode: Int,
+            interactive: Boolean,
+            retriesRemaining: Int,
+            forceReload: Boolean = reloadModule
+        ): RetryDecision = when (exitCode) {
             EXIT_OK -> {
                 pending = PendingWork.NONE
+                reloadModule = false
                 RetryDecision.SUCCEEDED
             }
             EXIT_ASLEEP -> {
                 pending = PendingWork.RELOAD
+                reloadModule = reloadModule || forceReload
                 if (interactive && retriesRemaining > 0) RetryDecision.SCHEDULE_RETRY
                 else RetryDecision.WAIT_FOR_SCREEN_ON
             }
             else -> {
                 pending = PendingWork.NONE
+                reloadModule = false
                 RetryDecision.STOP
             }
         }
 
         fun clear() {
             pending = PendingWork.NONE
+            reloadModule = false
         }
     }
+
+    private data class EnsureSnapshot(val needsReloadOnly: Boolean, val forceReload: Boolean, val genBefore: Long)
+    private data class RetrySnapshot(val work: PendingWork, val forceReload: Boolean, val genBefore: Long, val isCurrent: Boolean)
 
     private val execLock = Any()
     private val stateLock = Any()
     private val state = ReloadState()
     private var screenOnGen = 0L
+    private var scheduleToken = 0L
     private var scheduledTask: ScheduledFuture<*>? = null
     private var pendingCallback: (() -> Unit)? = null
 
@@ -103,16 +120,16 @@ object WheelModules {
             val modules = ctx.assets.list(ASSET_DIR)?.filter { it.endsWith(".ko") }.orEmpty().sorted()
             if (modules.isEmpty()) return false
             val diff = findDiff(ctx, modules)
-            val (needsReloadOnly, genBefore) = synchronized(stateLock) {
-                (state.pending == PendingWork.RELOAD) to screenOnGen
+            val snap = synchronized(stateLock) {
+                EnsureSnapshot(state.pending == PendingWork.RELOAD, state.reloadModule, screenOnGen)
             }
-            if (diff == null && !needsReloadOnly) return false
+            if (diff == null && !snap.needsReloadOnly) return false
 
             if (!ApiCompat.isInteractive(ctx)) {
                 synchronized(stateLock) {
                     if (diff != null) state.onDeferredAsleep()
                     if (onChanged != null) pendingCallback = onChanged
-                    if (screenOnGen != genBefore) scheduleLocked(ctx, MAX_AWAKE_RETRIES)
+                    if (screenOnGen != snap.genBefore) scheduleLocked(ctx, MAX_AWAKE_RETRIES)
                 }
                 Log.i(TAG, "Screen is off: deferring wheel module ${if (diff != null) "install" else "reload"} until wake")
                 return false
@@ -124,11 +141,22 @@ object WheelModules {
                 return false
             }
 
-            val exitCode = if (diff != null) install(ctx, diff.changed, diff.addHook) else reloadOnly()
+            if (diff != null && !ApiCompat.isInteractive(ctx)) {
+                synchronized(stateLock) {
+                    state.onDeferredAsleep()
+                    if (onChanged != null) pendingCallback = onChanged
+                    if (screenOnGen != snap.genBefore) scheduleLocked(ctx, MAX_AWAKE_RETRIES)
+                }
+                Log.i(TAG, "Screen turned off during root check: deferring wheel module install until wake")
+                return false
+            }
+
+            val forceReload = if (diff != null) hasModuleChange(diff.changed.values) else snap.forceReload
+            val exitCode = if (diff != null) install(ctx, diff.changed, diff.addHook) else reloadOnly(forceReload)
             val genAfter = synchronized(stateLock) { screenOnGen }
             val interactiveNow = ApiCompat.isInteractive(ctx)
             val decision = synchronized(stateLock) {
-                val d = state.onBootResult(exitCode, interactiveNow, MAX_AWAKE_RETRIES)
+                val d = state.onBootResult(exitCode, interactiveNow, MAX_AWAKE_RETRIES, forceReload)
                 when (d) {
                     RetryDecision.SUCCEEDED, RetryDecision.STOP -> clearPendingLocked()
                     RetryDecision.SCHEDULE_RETRY -> {
@@ -137,7 +165,7 @@ object WheelModules {
                     }
                     RetryDecision.WAIT_FOR_SCREEN_ON -> {
                         if (onChanged != null) pendingCallback = onChanged
-                        if (screenOnGen != genAfter || (interactiveNow && screenOnGen != genBefore)) {
+                        if (screenOnGen != genAfter || (interactiveNow && screenOnGen != snap.genBefore)) {
                             scheduleLocked(ctx, MAX_AWAKE_RETRIES)
                         }
                     }
@@ -164,8 +192,9 @@ object WheelModules {
 
     private fun scheduleLocked(appCtx: Context, retriesRemaining: Int) {
         cancelScheduledLocked()
+        val token = ++scheduleToken
         scheduledTask = scheduler.schedule(
-            { runPendingRetry(appCtx, retriesRemaining) },
+            { runPendingRetry(appCtx, retriesRemaining, token) },
             RETRY_DELAY_MS,
             TimeUnit.MILLISECONDS
         )
@@ -177,25 +206,29 @@ object WheelModules {
     }
 
     private fun clearPendingLocked() {
+        scheduleToken++
         cancelScheduledLocked()
         state.clear()
         pendingCallback = null
     }
 
-    private fun runPendingRetry(appCtx: Context, retriesRemaining: Int) {
+    private fun runPendingRetry(appCtx: Context, retriesRemaining: Int, token: Long) {
         var callbackToRun: (() -> Unit)? = null
         synchronized(execLock) {
-            val (work, genBefore) = synchronized(stateLock) { state.pending to screenOnGen }
-            if (work == PendingWork.NONE) return
+            val snap = synchronized(stateLock) {
+                RetrySnapshot(state.pending, state.reloadModule, screenOnGen, token == scheduleToken)
+            }
+            if (!snap.isCurrent || snap.work == PendingWork.NONE) return
 
             if (!ApiCompat.isInteractive(appCtx)) {
                 synchronized(stateLock) {
-                    if (screenOnGen != genBefore) scheduleLocked(appCtx, MAX_AWAKE_RETRIES)
+                    if (screenOnGen != snap.genBefore) scheduleLocked(appCtx, MAX_AWAKE_RETRIES)
                 }
                 return
             }
 
-            val exitCode = when (work) {
+            var forceReload = snap.forceReload
+            val exitCode = when (snap.work) {
                 PendingWork.INSTALL -> {
                     if (!DeviceModel.isY1(Build.MODEL) && !DeviceModel.isY2(Build.MODEL)) {
                         synchronized(stateLock) { clearPendingLocked() }
@@ -212,6 +245,13 @@ object WheelModules {
                         synchronized(stateLock) { clearPendingLocked() }
                         return
                     }
+                    if (!ApiCompat.isInteractive(appCtx)) {
+                        synchronized(stateLock) {
+                            if (screenOnGen != snap.genBefore) scheduleLocked(appCtx, MAX_AWAKE_RETRIES)
+                        }
+                        return
+                    }
+                    forceReload = hasModuleChange(diff.changed.values)
                     install(appCtx, diff.changed, diff.addHook)
                 }
                 PendingWork.RELOAD -> {
@@ -219,7 +259,7 @@ object WheelModules {
                         synchronized(stateLock) { clearPendingLocked() }
                         return
                     }
-                    reloadOnly()
+                    reloadOnly(forceReload)
                 }
                 PendingWork.NONE -> return
             }
@@ -227,7 +267,7 @@ object WheelModules {
             val genAfter = synchronized(stateLock) { screenOnGen }
             val interactiveNow = ApiCompat.isInteractive(appCtx)
             synchronized(stateLock) {
-                val decision = state.onBootResult(exitCode, interactiveNow, retriesRemaining)
+                val decision = state.onBootResult(exitCode, interactiveNow, retriesRemaining, forceReload)
                 when (decision) {
                     RetryDecision.SUCCEEDED -> {
                         callbackToRun = pendingCallback
@@ -235,7 +275,7 @@ object WheelModules {
                     }
                     RetryDecision.SCHEDULE_RETRY -> scheduleLocked(appCtx, retriesRemaining - 1)
                     RetryDecision.WAIT_FOR_SCREEN_ON -> {
-                        if (screenOnGen != genAfter || (interactiveNow && screenOnGen != genBefore)) {
+                        if (screenOnGen != genAfter || (interactiveNow && screenOnGen != snap.genBefore)) {
                             scheduleLocked(appCtx, MAX_AWAKE_RETRIES)
                         }
                     }
@@ -278,14 +318,16 @@ object WheelModules {
         }
     }
 
-    private fun reloadOnly(): Int = try {
-        val exitCode = runSu(reloadScript())
+    private fun reloadOnly(forceReload: Boolean): Int = try {
+        val exitCode = runSu(reloadScript(forceReload))
         Log.i(TAG, "Wheel module reload: su exit $exitCode")
         exitCode
     } catch (e: Throwable) {
         Log.e(TAG, "Failed to reload the wheel modules", e)
         1
     }
+
+    private fun hasModuleChange(targets: Collection<String>): Boolean = targets.any { it.endsWith(".ko") }
 
     private fun runSu(script: String): Int {
         val process = ProcessBuilder("su").redirectErrorStream(true).start()
@@ -323,13 +365,17 @@ object WheelModules {
         }
         append("sync\n")
         append("set +e\n")
-        append("mount -o remount,ro /system 2>/dev/null\n")
-        append("trap - EXIT\n")
-        // Now, as at the next boot: reload the module when the controller is awake, and flash if its marker is missing
-        append("sh $BOOT_SCRIPT reload; exit \$?\n")
+        append("if mount -o remount,ro /system 2>/dev/null; then\n")
+        append("  trap - EXIT\n")
+        append("else\n")
+        append("  trap 'rc=\$?; mount -o remount,ro /system 2>/dev/null; exit \$rc' EXIT\n")
+        append("fi\n")
+        // Now, as at the next boot: reload only when a .ko changed (otherwise keep a working loader and self-heal if missing)
+        append(reloadScript(forceReload = hasModuleChange(staged.map { it.second })))
     }
 
-    internal fun reloadScript(): String = "sh $BOOT_SCRIPT reload; exit \$?\n"
+    internal fun reloadScript(forceReload: Boolean = true): String =
+        if (forceReload) "sh $BOOT_SCRIPT reload; exit \$?\n" else "sh $BOOT_SCRIPT; exit \$?\n"
 
     private fun asset(context: Context, name: String): ByteArray = context.assets.open(name).use { it.readBytes() }
 
