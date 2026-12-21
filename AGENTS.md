@@ -45,7 +45,7 @@ The app has two flavors with the same `applicationId`: `y2` (Android 4.4, API 19
 - When the library scan reads something new, raise `CACHE_VERSION` in `MediaLibraryManager` and in
   `tools/build_library_cache.py` together. The app then discards the old cache and scans again (no migration).
 - The native game core binds its JNI symbols to `com.themoon.y1.games.FliwheelBridge`. Renaming or moving that class
-  needs a rebuild of `libfliwheel_android.so`.
+  needs a rebuild of `liblitewheel_android.so`.
 - New icons come from Tabler Icons.
 
 ## Texts

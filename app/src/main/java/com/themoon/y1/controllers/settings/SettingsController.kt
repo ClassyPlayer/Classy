@@ -884,7 +884,7 @@ class SettingsController(
                 "- ExoPlayer (Apache License 2.0)\n" +
                 "- FFmpeg (LGPL 2.1 or later), libFLAC and libopus (BSD 3-Clause)\n" +
                 "- LibVLC (LGPL 2.1)\n" +
-                "- fliwheel (GPL 3.0)\n" +
+                "- litewheel (GPL 3.0)\n" +
                 "- sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT)\n" +
                 "- Moonshine speech model, English (MIT; a separate download)\n" +
                 "- ZIPA speech model by Zhu et al. (CC BY 4.0; a separate download)\n" +
