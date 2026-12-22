@@ -50,6 +50,7 @@ sealed interface ScreenState {
     /** iPod smart playlist in Music -> Playlists: Recently Played or Top 25 Most Played. */
     data class SmartPlaylistSongs(val kind: PlayHistoryManager.Kind) : ScreenState
     data object Podcasts : ScreenState
+    data object WebRadio : ScreenState
     data class PodcastEpisodes(val channelTitle: String, val rssUrl: String) : ScreenState
     data object PodcastManage : ScreenState
     data object Equalizer : ScreenState

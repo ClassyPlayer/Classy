@@ -309,6 +309,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     lateinit var equalizerController: EqualizerController
     lateinit var fmRadioController: FmRadioController
     lateinit var podcastController: PodcastController
+    lateinit var webRadioController: com.themoon.y1.controllers.webradio.WebRadioController
     lateinit var musicQuizController: MusicQuizController
     lateinit var videoBrowserController: VideoBrowserController
     fun isVideosControllerInitialized(): Boolean = ::videoBrowserController.isInitialized
@@ -730,7 +731,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 }
             }
             is ScreenState.Playlists, is ScreenState.M3uPlaylistSongs, is ScreenState.SmartPlaylistSongs -> STATE_BROWSER
-            is ScreenState.Podcasts, is ScreenState.PodcastEpisodes, is ScreenState.PodcastManage -> STATE_BROWSER
+            is ScreenState.WebRadio, is ScreenState.Podcasts, is ScreenState.PodcastEpisodes, is ScreenState.PodcastManage -> STATE_BROWSER
             is ScreenState.Equalizer -> STATE_EQUALIZER
             is ScreenState.FmRadio, is ScreenState.FmRadioMenu, is ScreenState.FmRadioSaved -> STATE_FM_RADIO
             is ScreenState.Jellyfin -> STATE_JELLYFIN

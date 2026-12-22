@@ -341,6 +341,16 @@ internal fun MainActivity.initControllers() {
         localize = { t(it) }
     )
 
+    webRadioController = com.themoon.y1.controllers.webradio.WebRadioController(
+        activity = this,
+        rootView = layoutBrowserMode as ViewGroup,
+        containerBrowserItems = containerBrowserItems,
+        listVirtualSongs = listVirtualSongs,
+        clickFeedback = { clickFeedback() },
+        localize = { t(it) },
+        onNavigateToPlayer = { changeScreen(MainActivity.STATE_PLAYER) }
+    )
+
     podcastController = PodcastController(
         activity = this,
         rootView = layoutBrowserMode as ViewGroup,
@@ -705,6 +715,7 @@ internal fun MainActivity.initControllers() {
         registerController(ScreenState.M3uPlaylistSongs::class.java, playlistController)
         registerController(ScreenState.SmartPlaylistSongs::class.java, playlistController)
         registerController(ScreenState.Podcasts::class.java, podcastController)
+        registerController(ScreenState.WebRadio::class.java, webRadioController)
         registerController(ScreenState.PodcastEpisodes::class.java, podcastController)
         registerController(ScreenState.PodcastManage::class.java, podcastController)
         registerController(ScreenState.Player::class.java, playerController)
@@ -761,6 +772,9 @@ internal fun MainActivity.handleMainMenuAction(action: String) {
         }
         "OPEN_VIDEOS" -> {
             changeScreen(ScreenState.Videos(VideoMode.Root))
+        }
+        "OPEN_WEBRADIO" -> {
+            changeScreen(ScreenState.WebRadio)
         }
         "OPEN_PODCASTS" -> {
             changeScreen(ScreenState.Podcasts)

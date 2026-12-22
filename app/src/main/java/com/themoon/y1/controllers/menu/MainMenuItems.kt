@@ -15,6 +15,7 @@ object MainMenuItems : MenuItems(
         MenuItem("btn_audiobooks", "Audiobooks", "OPEN_AUDIOBOOKS"),
         MenuItem("btn_books", "Books", "OPEN_BOOKS"),
         MenuItem("btn_radio", "FM Radio", "OPEN_RADIO"),
+        MenuItem("btn_webradio", "Web Radio", "OPEN_WEBRADIO"),
         MenuItem("btn_bt", "Bluetooth", "OPEN_BLUETOOTH"),
         MenuItem("btn_wifi", "Wi-Fi", "OPEN_WIFI"),
         MenuItem("btn_play_on", "Play On", "OPEN_PLAY_ON"),
