@@ -660,8 +660,9 @@ internal class CoverFlowPanel(
 
     /** The long title of the selected track moves ([on]). The focus starts it; a turn stops it (the panel is one texture then). */
     private fun showMarquee(on: Boolean) {
-        val title = (list?.focusedChild as? ViewGroup)?.getChildAt(0) ?: return
-        if (title.isSelected != on) title.isSelected = on
+        // Not isSelected: the text keeps the rowSelected of its FocusLook over that
+        val title = (list?.focusedChild as? ViewGroup)?.getChildAt(0) as? ClassyTextView ?: return
+        if (title.rowSelected != on) title.rowSelected = on
     }
 
     private fun setTextIfChanged(view: TextView?, text: String) {

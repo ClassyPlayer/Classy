@@ -89,7 +89,7 @@ object ListItemViewFactory {
         val look = FocusLook.of(row).reset()
             .text(row.getChildAt(0) as TextView) { normalColor }
             .text(text) { normalColor }
-        look.marquee = text
+        look.marquee = text as? ClassyTextView
         look.arrow = row.getChildAt(2)
         if (onFocus != null) look.onFocus(onFocus)
         return look.refresh()
@@ -97,7 +97,7 @@ object ListItemViewFactory {
 
     /**
      * An audiobook or podcast row with a saved position: the background shows the progress (the row keeps its
-     * texts; no arrow).
+     * texts, and the long title of the selected row scrolls; no arrow).
      */
     fun setupAudiobookProgress(btn: View, pos: Int, dur: Int) {
         if (pos <= 0 || dur <= 0) return
@@ -108,6 +108,8 @@ object ListItemViewFactory {
             else -> emptyList()
         }
         for (tv in texts) look.text(tv)
+        // The long title of the selected row scrolls, as on the rows without a position (menuRowLook)
+        look.marquee = texts.lastOrNull() as? ClassyTextView
         look.progress = intArrayOf(pos, dur)
         look.refresh()
     }

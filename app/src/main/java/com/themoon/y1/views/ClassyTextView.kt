@@ -57,6 +57,20 @@ open class ClassyTextView @JvmOverloads constructor(
      */
     protected var ownBitmapOnly = false
 
+    /**
+     * Whether the text scrolls (marquee) as the text of the selected row; null: it follows [setSelected]. A ListView
+     * calls setSelected(false) on the row that just took the focus (Android 4.2/4.4: ListView.layoutChildren), and
+     * the row gives it to its texts: the marquee then stopped before it moved. A row with a focus look sets this
+     * ([FocusLook]), and the calls of the ListView do not change it.
+     */
+    var rowSelected: Boolean? = null
+        set(value) {
+            field = value
+            if (value != null) super.setSelected(value)
+        }
+
+    override fun setSelected(selected: Boolean) = super.setSelected(rowSelected ?: selected)
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (ownBitmapOnly && w > 0 && h > 0 && w.toLong() * h <= MAX_PIXELS) ownBitmap(w, h)
