@@ -120,7 +120,7 @@ class ArtRow private constructor(context: Context, inListView: Boolean) {
         .onFocus { focused ->
             val ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
             if (subtitle.ellipsize != ellipsize && !subtitleFits()) subtitle.ellipsize = ellipsize
-            subtitle.isSelected = focused
+            subtitle.rowSelected = focused
         }
         .also {
             it.marquee = title

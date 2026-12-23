@@ -26,7 +26,7 @@ class FocusLook private constructor(private val row: View) : View.OnFocusChangeL
     var arrow: View? = null
 
     /** The text that scrolls (marquee) on the selected row. */
-    var marquee: TextView? = null
+    var marquee: ClassyTextView? = null
 
     /** An audiobook or podcast row: the background shows the position [0] of the length [1] (ms). Null: plain. */
     var progress: IntArray? = null
@@ -87,7 +87,7 @@ class FocusLook private constructor(private val row: View) : View.OnFocusChangeL
         }
         val focusedText = ThemeManager.getListButtonFocusedTextColor()
         for (i in texts.indices) texts[i].setTextColor(if (focused) focusedText else normals[i]())
-        marquee?.isSelected = focused
+        marquee?.rowSelected = focused
         arrow?.visibility = if (focused) View.VISIBLE else View.INVISIBLE
         for (extra in extras) extra(focused)
     }
