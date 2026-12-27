@@ -32,6 +32,9 @@ object ChargeSpeed {
     @Volatile var applied: Int? = null
         private set
 
+    /** The last write failed (no root, or an error): the tick tries again, also in a fixed mode. */
+    @Volatile private var failed = false
+
     /** The labels of the values (translation keys). */
     val LABELS = arrayOf("Fast", "Gentle (500 mA)", "Slow (300 mA)", "Auto (by temperature)", "Off (no charging)")
     const val AUTO = 3
@@ -93,7 +96,8 @@ object ChargeSpeed {
         val main = Handler(Looper.getMainLooper())
         main.postDelayed(object : Runnable {
             override fun run() {
-                if (Prefs.CHARGE_SPEED.get(AppPrefs.get(c)).let { it == AUTO || it == OFF }) apply(c, update = true)
+                val speed = Prefs.CHARGE_SPEED.get(AppPrefs.get(c))
+                if (speed == AUTO || speed == OFF) apply(c, update = true) else if (failed) apply(c)
                 main.postDelayed(this, AUTO_TICK_MS)
             }
         }, AUTO_TICK_MS)
@@ -123,8 +127,10 @@ object ChargeSpeed {
                 // write always): the driver rounds to its steps, and su is not run for a few mA
                 // (a limit that comes back over the floor of Auto is written too, even for a few mA)
                 if (update && applied?.let { kotlin.math.abs(mA(ma) - mA(it)) < MIN_STEP_MA && !(it in 0 until ChargeAuto.MIN_MA && ma >= ChargeAuto.MIN_MA) } == true) return@execute
-                if (Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() == 0) applied = ma
+                failed = Runtime.getRuntime().exec(arrayOf("su", "-c", "echo $ma > $PARAM")).waitFor() != 0
+                if (!failed) applied = ma
             } catch (e: Throwable) {
+                failed = true
                 Log.w(TAG, "Could not set the charge limit", e)
             }
         }
@@ -163,11 +169,15 @@ object ChargeSpeed {
         null
     }
 
-    private fun charging(): Boolean = listOf("ac", "usb").any {
-        try {
-            File("/sys/class/power_supply/$it/online").readText().trim() == "1"
-        } catch (_: Exception) {
-            false
-        }
+    /** A charger is in. Unreadable status (null) is not "out" while a limit under [ChargeAuto.MIN_MA] holds: the floor check must go on. */
+    fun chargerIn(ac: String?, usb: String?, restricted: Boolean): Boolean =
+        ac == "1" || usb == "1" || (ac == null && usb == null && restricted)
+
+    private fun online(name: String): String? = try {
+        File("/sys/class/power_supply/$name/online").readText().trim()
+    } catch (_: Exception) {
+        null
     }
+
+    private fun charging(): Boolean = chargerIn(online("ac"), online("usb"), applied?.let { it in 0 until ChargeAuto.MIN_MA } == true)
 }

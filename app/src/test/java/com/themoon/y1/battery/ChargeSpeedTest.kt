@@ -46,6 +46,15 @@ class ChargeMonitorFormatTest {
 
 class ChargeOffTest {
     @Test
+    fun anUnreadableChargerIsNotOutWhileALimitUnderTheFloorHolds() {
+        assertTrue(ChargeSpeed.chargerIn("1", null, false))
+        assertTrue(ChargeSpeed.chargerIn("0", "1", false))
+        assertFalse(ChargeSpeed.chargerIn("0", "0", true))
+        assertFalse(ChargeSpeed.chargerIn(null, null, false))
+        assertTrue(ChargeSpeed.chargerIn(null, null, true))
+    }
+
+    @Test
     fun itHoldsAboveTheFloorAndChargesBelowIt() {
         assertTrue(ChargeSpeed.holds(80, 4000, false))
         assertFalse(ChargeSpeed.holds(22, 4000, false)) // not held yet: needs FLOOR + 5
