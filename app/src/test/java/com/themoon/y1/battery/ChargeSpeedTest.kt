@@ -46,12 +46,12 @@ class ChargeMonitorFormatTest {
 
 class ChargeOffTest {
     @Test
-    fun anUnreadableChargerIsNotOutWhileALimitUnderTheFloorHolds() {
-        assertTrue(ChargeSpeed.chargerIn("1", null, false))
-        assertTrue(ChargeSpeed.chargerIn("0", "1", false))
-        assertFalse(ChargeSpeed.chargerIn("0", "0", true))
-        assertFalse(ChargeSpeed.chargerIn(null, null, false))
-        assertTrue(ChargeSpeed.chargerIn(null, null, true))
+    fun anUnreadableChargerStatusCountsAsIn() {
+        assertTrue(ChargeSpeed.chargerIn("1", null))
+        assertTrue(ChargeSpeed.chargerIn("0", "1"))
+        assertTrue(ChargeSpeed.chargerIn("0", null))
+        assertTrue(ChargeSpeed.chargerIn(null, null))
+        assertFalse(ChargeSpeed.chargerIn("0", "0"))
     }
 
     @Test

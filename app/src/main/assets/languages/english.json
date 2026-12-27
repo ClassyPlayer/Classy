@@ -916,5 +916,7 @@
   "Off (no charging)": "Off (no charging)",
   "charging off": "charging off",
   "Charge Target": "Charge Target",
-  "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.": "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high."
+  "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.": "Charging slows down above this PMIC temperature. The PMIC is normally at about 40 °C. 45 °C is reasonable. 55 °C is high.",
+  "CPU": "CPU",
+  "PMIC": "PMIC"
 }

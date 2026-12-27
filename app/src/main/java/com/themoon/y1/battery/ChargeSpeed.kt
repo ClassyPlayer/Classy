@@ -111,10 +111,10 @@ object ChargeSpeed {
         worker.execute {
             try {
                 val value = Prefs.CHARGE_SPEED.get(AppPrefs.get(context))
-                // The kernel's limit is read one time (su): not at each tick
-                if (value == AUTO && !ChargeAuto.isSeeded()) ChargeAuto.seed(kernelLimit())
                 // The tick does nothing without a charger, so it never runs su for nothing
                 if (update && (value == AUTO || value == OFF) && !charging()) return@execute
+                // The kernel's limit is read one time (su): not at each tick
+                if (value == AUTO && !ChargeAuto.isSeeded()) ChargeAuto.seed(kernelLimit())
                 var ma = when {
                     value == OFF -> if (holds(int("capacity"), int("batt_vol"), applied == OFF_MA)) OFF_MA else -1
                     value != AUTO -> limit(value)
@@ -169,9 +169,8 @@ object ChargeSpeed {
         null
     }
 
-    /** A charger is in. Unreadable status (null) is not "out" while a limit under [ChargeAuto.MIN_MA] holds: the floor check must go on. */
-    fun chargerIn(ac: String?, usb: String?, restricted: Boolean): Boolean =
-        ac == "1" || usb == "1" || (ac == null && usb == null && restricted)
+    /** A charger is in. A status that cannot be read (null) counts as in: the floor check and Auto's temperature must go on. */
+    fun chargerIn(ac: String?, usb: String?): Boolean = ac == "1" || usb == "1" || ac == null || usb == null
 
     private fun online(name: String): String? = try {
         File("/sys/class/power_supply/$name/online").readText().trim()
@@ -179,5 +178,5 @@ object ChargeSpeed {
         null
     }
 
-    private fun charging(): Boolean = chargerIn(online("ac"), online("usb"), applied?.let { it in 0 until ChargeAuto.MIN_MA } == true)
+    private fun charging(): Boolean = chargerIn(online("ac"), online("usb"))
 }
