@@ -1115,7 +1115,11 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 val count = mgr.applyPendingMigrations()
                 com.themoon.y1.migrations.Migration003MigrateVideoDirectories.updateSyncLedgerPaths()
                 // Not a migration: a new module version must also arrive with a later app update
-                val reopenWheel = { runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() } }
+                // The charge module loads (or loads again, without its limit) only with the install, also a deferred one
+                val reopenWheel = {
+                    runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                    com.themoon.y1.battery.ChargeSpeed.apply(applicationContext)
+                }
                 if (com.themoon.y1.managers.WheelModules.ensure(applicationContext, onChanged = reopenWheel)) {
                     reopenWheel()
                 }
@@ -1547,6 +1551,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                     com.themoon.y1.navigation.PadWheel.onScreenOn()
                     com.themoon.y1.managers.WheelModules.onScreenOn(applicationContext) {
                         runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                        // A deferred install ends here: the charge module is new, without its limit
+                        com.themoon.y1.battery.ChargeSpeed.apply(applicationContext)
                     }
                     powerBacklightManager?.resetTimer()
                     updateScreenOffFeedback(true)

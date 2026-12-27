@@ -76,7 +76,7 @@ tools/wheel_kmod/build.sh y2
 Needs Docker. As for the Y1 (the same script and image), but against Linux 3.4.67 (`vexpress_defconfig` +
 `y2_config`), into `app/src/y2/assets/wheel/` (with `boot.sh`, the boot block); it checks the vermagic (`3.4.67 SMP preempt mod_unload ARMv7 `) and the size of
 `struct module` (0x13c; the stock kernel calls `init` at 0xbc and `exit` at 0x134). After a change, update
-`Y2_WHEELANGLE_SHA256` and `Y2_WHEELFW_SHA256` in `scripts/build-rom.sh`.
+`Y2_WHEELANGLE_SHA256`, `Y2_WHEELFW_SHA256` and `Y2_CHARGELIMIT_SHA256` and `Y2_ADC_SHA256` in `scripts/build-rom.sh`.
 
 ## Test on a Y2 (root)
 
@@ -95,3 +95,22 @@ Back to stock:
 `am force-stop com.themoon.y1`, `rmmod y2_wheelangle`, `insmod y2_wheelfw.ko mode=stock`, then remove the two modules
 from `/system/lib/modules`. Also remove `/system/etc/classy_wheel.sh`. Note: the app
 (`WheelModules`) installs all of it again at its next start.
+
+## Charge limit (`y2_chargelimit.ko`)
+
+A wall charger charges the Y2 at 1100 mA, which heats it; the stock kernel has no setting for it (`Charging_CallState`
+only pauses the charge). The module finds the battery driver's `set_bat_charging_current_limit(mA)` (not exported; -1 = no
+limit) and gives it `/sys/module/y2_chargelimit/parameters/ma` (root, -1 to 2000). The app's Settings → Battery → Charge
+Speed (`ChargeSpeed`) writes there the limit of its setting (Gentle 500, Slow 300, Auto from the PMIC temperature, Off 1 = no current; Fast -1) at each start, each charger plug and each setting change, and Auto each 10 s; `boot.sh` loads the module. Measured
+on a Y2: the charger's sense voltage above the battery falls from ~170 mV to ~120 mV (300 mA) and ~85 mV (200 mA).
+
+## Live ADC reads (`y2_adc.ko`)
+
+The battery thread of the stock kernel measures the charger's sense voltage and the battery voltage about every 10 s, and
+sysfs (`ISenseVoltage`, `batt_vol`) shows its last numbers (`batt_vol` is also an average of some minutes). The module finds
+the driver's own ADC readers, `read_adc_v_i_sense` and `read_adc_v_bat_sense` (not exported), and gives each read of
+`/sys/module/y2_adc/parameters/isense_mv` and `vbat_mv` (mV, a fresh measurement; `samples`, default 5, is the ADC's
+average). The difference follows the charge current within ~2 s (the kernel's own numbers: ~10 s): 5 mA for each mV, from
+a calibration with `tools/y2-adc-calibrate.sh` (59, 90, 139, 178, 218 mV at limits of 300 to 1100 mA, so a sense resistor
+of 0.2 ohm). One read in some is wrong (the battery thread uses the ADC too): use the median of some reads.
+`ChargeAuto.measuredMa()` does, and keeps the limit of Auto near the current that the charger gives.

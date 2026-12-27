@@ -59,6 +59,7 @@ internal object SettingsBackupUi {
             AudioEffectManager.getInstance().applySoundCheck()
             AudioEffectManager.getInstance().applyEqProfile()
         } catch (_: Exception) {}
+        com.themoon.y1.battery.ChargeSpeed.apply(activity)
         Notice.showAfterRecreate(LanguageManager.getInstance(activity).t("Settings imported."))
         // The activity reads the theme, the menus and the other settings again in onCreate.
         activity.recreate()

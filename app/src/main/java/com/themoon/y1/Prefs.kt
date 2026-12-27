@@ -242,6 +242,10 @@ object Prefs {
 
     // --- Connectivity ---
     /** USB Drive: Ask, Always or Never ([UsbDrive]). */
+    /** Settings → Battery → Charge Speed: index in [com.themoon.y1.battery.ChargeSpeed.LABELS]; 0 = no limit. */
+    val CHARGE_SPEED = add(IntPref("charge_speed", 0, PrefGroup.GENERAL, resettable = true))
+    /** Settings → Battery → Charge Target: the PMIC temperature in C that Auto keeps ([com.themoon.y1.battery.ChargeTarget]). */
+    val CHARGE_TARGET = add(IntPref(com.themoon.y1.battery.ChargeTarget.PREF, com.themoon.y1.battery.ChargeTarget.DEFAULT, PrefGroup.GENERAL, resettable = true))
     val USB_DRIVE = add(IntPref(UsbDrive.PREF, UsbDrive.ASK, PrefGroup.CONNECTIVITY))
 
     // --- Date & Time ---
