@@ -1551,6 +1551,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                     com.themoon.y1.navigation.PadWheel.onScreenOn()
                     com.themoon.y1.managers.WheelModules.onScreenOn(applicationContext) {
                         runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                        // A deferred install ends here: the charge module is new, without its limit
+                        com.themoon.y1.battery.ChargeSpeed.apply(applicationContext)
                     }
                     powerBacklightManager?.resetTimer()
                     updateScreenOffFeedback(true)
