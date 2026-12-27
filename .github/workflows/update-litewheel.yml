@@ -1,0 +1,119 @@
+name: Update litewheel
+
+on:
+  schedule:
+    # Weekly on Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Specific litewheel release tag to pull (leave blank for latest)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-litewheel
+  cancel-in-progress: false
+
+jobs:
+  update-litewheel:
+    name: Pull Latest litewheel Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch and Verify litewheel Release
+        id: fetch
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          DEST_SO: app/src/main/jniLibs/armeabi-v7a/liblitewheel_android.so
+          NOTICES_FILE: app/src/main/assets/licenses/THIRD_PARTY_NOTICES.md
+        run: |
+          set -euo pipefail
+
+          REPO="JonaszPotoniec/litewheel"
+          if [ -n "$INPUT_TAG" ]; then
+            API_URL="https://api.github.com/repos/${REPO}/releases/tags/${INPUT_TAG}"
+          else
+            API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+          fi
+
+          WORK="$RUNNER_TEMP/litewheel"
+          mkdir -p "$WORK"
+          curl -fsSL -H "Accept: application/vnd.github+json" "$API_URL" -o "$WORK/release.json"
+
+          eval "$(python3 - "$WORK/release.json" << 'PY'
+          import json, shlex, sys
+
+          data = json.load(open(sys.argv[1]))
+          tag = data["tag_name"]
+          so_name = f"litewheel-{tag}-armeabi-v7a.so"
+          assets = {a["name"]: a["browser_download_url"] for a in data.get("assets", [])}
+          if so_name not in assets or "SHA256SUMS.txt" not in assets:
+              sys.exit(f"Release {tag} is missing {so_name} or SHA256SUMS.txt")
+          for k, v in [
+              ("TAG", tag),
+              ("RELEASE_URL", data["html_url"]),
+              ("SO_NAME", so_name),
+              ("SO_URL", assets[so_name]),
+              ("SUMS_URL", assets["SHA256SUMS.txt"]),
+          ]:
+              print(f"{k}={shlex.quote(v)}")
+          PY
+          )"
+
+          curl -fsSL "$SO_URL" -o "$WORK/$SO_NAME"
+          curl -fsSL "$SUMS_URL" -o "$WORK/SHA256SUMS.txt"
+
+          (
+            cd "$WORK"
+            grep -F "  ${SO_NAME}" SHA256SUMS.txt | sha256sum --check -
+          )
+          SHA256=$(sha256sum "$WORK/$SO_NAME" | awk '{print $1}')
+
+          if [ -f "$DEST_SO" ] && cmp -s "$WORK/$SO_NAME" "$DEST_SO"; then
+            echo "Already up to date with litewheel ${TAG} (${SHA256})."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          cp "$WORK/$SO_NAME" "$DEST_SO"
+          chmod 644 "$DEST_SO"
+
+          python3 - "$NOTICES_FILE" "$TAG" << 'PY'
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          tag = sys.argv[2]
+          marker = "https://github.com/JonaszPotoniec/litewheel/tree/"
+          text = path.read_text(encoding="utf-8")
+          old_tag = text.split(marker, 1)[1].split()[0]
+          path.write_text(text.replace(marker + old_tag, marker + tag), encoding="utf-8")
+          PY
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "release_url=${RELEASE_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or Replace Pull Request
+        if: steps.fetch.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: chore/update-litewheel
+          delete-branch: true
+          commit-message: "chore(games): update litewheel to ${{ steps.fetch.outputs.tag }}"
+          title: "chore(games): update litewheel to ${{ steps.fetch.outputs.tag }}"
+          body: |
+            Updates the bundled ARMv7 iPod game core (`liblitewheel_android.so`) and `THIRD_PARTY_NOTICES.md` to litewheel `${{ steps.fetch.outputs.tag }}`.
+
+            Release: ${{ steps.fetch.outputs.release_url }}
+            SHA-256: `${{ steps.fetch.outputs.sha256 }}`

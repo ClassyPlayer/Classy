@@ -4,7 +4,7 @@ import android.view.KeyEvent
 
 /** What a Y2 button does in a game. */
 sealed interface GameInput {
-    /** A button of the game ([code]: the Android key code that the core maps, see fliwheel/android). */
+    /** A button of the game ([code]: the Android key code that the core maps, see litewheel/android). */
     data class Key(val code: Int, val down: Boolean) : GameInput
 
     /** A wheel turn; negative = counter-clockwise. */

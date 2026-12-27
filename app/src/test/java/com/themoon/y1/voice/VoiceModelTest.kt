@@ -67,7 +67,7 @@ class VoiceModelTest {
     /** The sizes in the choice of the model, and in the docs. */
     @Test
     fun theSizesForTheUser() {
-        assertEquals(listOf(44L, 70L), VoiceModel.values().map { it.megabytes })
+        assertEquals(listOf("44 MB", "70 MB"), VoiceModel.values().map { it.sizeText() })
     }
 
     @Test

@@ -17,15 +17,17 @@ import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.navigation.SettingsSubMode
 import com.themoon.y1.sync.SyncLocks
 import com.themoon.y1.views.Notice
+import com.themoon.y1.voice.VoiceDownload
 import com.themoon.y1.voice.VoiceEngine
 import com.themoon.y1.voice.VoiceModel
 import com.themoon.y1.voice.VoiceModelDownload
 import com.themoon.y1.voice.VoiceModels
+import com.themoon.y1.voice.VoiceReadings
 import com.themoon.y1.voice.VoiceSearch
 
 /**
  * The rows of Settings → Voice Search: the Voice Search switch, and the list of speech models (select, download, copy from
- * the storage, remove). The models stay on the player, so a change needs no new download. The download can end after the activity was made again, so this takes the activity of now
+ * the storage, remove), and the dictionaries of Name Readings (download, remove). The models stay on the player, so a change needs no new download. The download can end after the activity was made again, so this takes the activity of now
  * ([MainActivity.instance]) each time. All of it is for the main thread.
  */
 internal object VoiceSettings {
@@ -33,6 +35,8 @@ internal object VoiceSettings {
     const val GROUP = "Voice Search"
     /** The page with the list of models. With an argument, a model that is selected there turns Voice Search on. */
     const val MODELS = "SpeechModel"
+    /** The page with the list of dictionaries for names with Chinese characters. */
+    const val READINGS = "NameReadings"
 
     private const val TAG = "VoiceSettings"
     private const val SPACE_MARGIN = 10_000_000L
@@ -59,7 +63,7 @@ internal object VoiceSettings {
     fun setVoiceSearch(main: MainActivity, on: Boolean) {
         if (!on) return turnOff(main)
         if (VoiceEngine.active(main) != null) return turnOn(main)
-        if (VoiceModelDownload.percent != null) {
+        if (VoiceModelDownload.what is VoiceModel) {
             turnOnAfter = true
             return openProgress(main)
         }
@@ -70,13 +74,16 @@ internal object VoiceSettings {
 
     /** The value of the Speech Model row. */
     fun modelValue(context: Context, localize: (String) -> String): String {
-        val percent = VoiceModelDownload.percent
+        val percent = percentOf { it is VoiceModel }
         return when {
             percent != null -> percentText(percent, localize)
             copying != null -> localize("Copying...")
             else -> VoiceEngine.active(context)?.let { name(it.builtIn, it.name, localize) } ?: localize("Not Downloaded")
         }
     }
+
+    /** The progress of the download that runs, if it is the one that is asked for. */
+    private fun percentOf(wanted: (VoiceDownload) -> Boolean): Int? = VoiceModelDownload.what?.takeIf(wanted)?.let { VoiceModelDownload.percent }
 
     private fun percentText(percent: Int, localize: (String) -> String) =
         if (percent == VoiceModelDownload.CONNECTING) localize("Downloading...") else "$percent%"
@@ -98,13 +105,13 @@ internal object VoiceSettings {
             val installed = choice.installed
             val source = choice.source
             val builtIn = choice.builtIn
-            val percent = VoiceModelDownload.percent?.takeIf { builtIn != null && VoiceModelDownload.model == builtIn }
+            val percent = percentOf { it == builtIn }
             val value = when {
                 percent != null -> percentText(percent) { main.t(it) }
                 copying == choice.id -> main.t("Copying...")
                 installed != null -> ""
                 source != null -> main.t(if (StoragePaths.isOnSecondary(source.dir)) "MicroSD Card" else "Internal Storage")
-                builtIn != null -> "${builtIn.megabytes} MB"
+                builtIn != null -> builtIn.sizeText()
                 else -> main.t("Files Missing")
             }
             rows += RowSpec(
@@ -129,6 +136,49 @@ internal object VoiceSettings {
         }
         return ListSpec(main.t("Speech Model"), rows, focus = Focus.CHECKED)
     }
+
+    /** The value of the Name Readings row. */
+    fun readingsValue(context: Context, localize: (String) -> String): String {
+        val percent = percentOf { it is VoiceReadings }
+        if (percent != null) return percentText(percent, localize)
+        return VoiceReadings.installed(context.filesDir).joinToString(", ") { localize(it.label) }.ifEmpty { localize("None") }
+    }
+
+    /** Settings → Voice Search → Name Readings. The ticks are at the dictionaries on the player. A push downloads one, a hold removes it. */
+    fun readingsList(main: MainActivity): ListSpec {
+        val rows = arrayListOf(RowSpec(main.t("For names in Chinese characters, such as 米津玄師."), RowLook.INFO))
+        // A model that writes words has nothing to compare the readings with
+        if (VoiceEngine.active(main)?.bySound != true) rows += RowSpec(main.t("Works only with ZIPA (Any Language)."), RowLook.INFO)
+        for (readings in VoiceReadings.values()) {
+            val installed = readings.isInstalled(main.filesDir)
+            val percent = percentOf { it == readings }
+            rows += RowSpec(
+                main.t(readings.label), RowLook.CHOICE, value = if (percent != null) percentText(percent) { main.t(it) } else if (installed) "" else readings.sizeText(),
+                checked = installed, key = readings.name,
+                onClick = {
+                    when {
+                        percent != null -> openProgress(main)
+                        installed -> removeReadings(main, readings)
+                        else -> download(main, readings, turnOn = false)
+                    }
+                },
+                onHold = if (installed) ({ removeReadings(main, readings) }) else null
+            )
+        }
+        return ListSpec(main.t("Name Readings"), rows)
+    }
+
+    private fun removeReadings(main: MainActivity, readings: VoiceReadings) =
+        // No row is selected at the start: one centre push must not remove it
+        ActionScreens.open(ActionScreens.Spec(
+            main.t(readings.label), listOf(main.t("Remove these name readings?")),
+            listOf(ActionScreens.Action(main.t("Remove")) {
+                readings.remove(main.filesDir)
+                VoiceSearch.onLibraryChanged(main)
+                refreshPage()
+            }),
+            selectAction = false
+        ))
 
     /** Selects the model [id], which is on the player. */
     private fun use(main: MainActivity, id: String, turnOn: Boolean) {
@@ -199,15 +249,15 @@ internal object VoiceSettings {
         VoiceSearch.onSettingChanged(main, false)
     }
 
-    private fun download(main: MainActivity, model: VoiceModel, turnOn: Boolean) {
+    private fun download(main: MainActivity, what: VoiceDownload, turnOn: Boolean) {
         val app = main.applicationContext
-        if (!VoiceModelDownload.start(app, model, onProgress = { onProgress() }, onEnd = { onEnd(app, model, it) })) {
+        if (!VoiceModelDownload.start(app, what, onProgress = { onProgress() }, onEnd = { onEnd(app, what, it) })) {
             // A cancelled download can still wait for its server
             Notice.show(main, main.t("Please wait a moment..."))
             return
         }
         turnOnAfter = turnOn
-        downloadRequest = ++requests
+        if (what is VoiceModel) downloadRequest = ++requests
         openProgress(main)
         refreshPage()
     }
@@ -216,7 +266,7 @@ internal object VoiceSettings {
     private fun openProgress(main: MainActivity) {
         val percent = VoiceModelDownload.percent ?: return
         val spec = ActionScreens.Spec(
-            main.t(VoiceModelDownload.model?.label ?: "Speech Model"),
+            main.t(VoiceModelDownload.what?.label ?: "Speech Model"),
             progressInfo(main, percent),
             listOf(ActionScreens.Action(main.t("Cancel Download")) {
                 turnOnAfter = false
@@ -231,8 +281,8 @@ internal object VoiceSettings {
 
     private fun progressInfo(main: MainActivity, percent: Int): List<String> {
         if (percent == VoiceModelDownload.CONNECTING) return listOf(main.t("Connecting to server..."))
-        val totalMb = VoiceModelDownload.model?.megabytes ?: return emptyList()
-        return listOf("$percent%   (${totalMb * percent / 100} MB / $totalMb MB)")
+        val what = VoiceModelDownload.what ?: return emptyList()
+        return listOf("$percent%   (${what.sizeText(percent)} / ${what.sizeText()})")
     }
 
     private fun progressBar(percent: Int): List<Int?> = listOf(percent.coerceAtLeast(0))
@@ -244,7 +294,7 @@ internal object VoiceSettings {
         refreshPage()
     }
 
-    private fun onEnd(app: Context, model: VoiceModel, result: VoiceModelDownload.Result) {
+    private fun onEnd(app: Context, what: VoiceDownload, result: VoiceModelDownload.Result) {
         val turnOn = turnOnAfter
         turnOnAfter = false
         val key = progressKey
@@ -254,13 +304,17 @@ internal object VoiceSettings {
 
         val main = MainActivity.instance
         if (main == null) {
-            if (result == VoiceModelDownload.Result.DONE) whenReady(app, model.name, turnOn, downloadRequest)
+            if (result == VoiceModelDownload.Result.DONE && what is VoiceModel) whenReady(app, what.name, turnOn, downloadRequest)
             return
         }
         when (result) {
-            VoiceModelDownload.Result.DONE -> {
-                whenReady(app, model.name, turnOn, downloadRequest)
-                if (!VoiceSearch.isEnabled(main) || VoiceEngine.active(main)?.id != model.name) Notice.show(main, main.t("Speech model downloaded."))
+            VoiceModelDownload.Result.DONE -> if (what is VoiceModel) {
+                whenReady(app, what.name, turnOn, downloadRequest)
+                if (!VoiceSearch.isEnabled(main) || VoiceEngine.active(main)?.id != what.name) Notice.show(main, main.t("Speech model downloaded."))
+            } else {
+                // The names are read again
+                VoiceSearch.onLibraryChanged(main)
+                Notice.show(main, main.t("Name readings downloaded."))
             }
             VoiceModelDownload.Result.CANCELLED -> {}
             VoiceModelDownload.Result.NO_WIFI -> {
@@ -295,10 +349,10 @@ internal object VoiceSettings {
         ))
     }
 
-    /** Settings → Voice Search or the list of models shows the new values, if it is the screen that shows. */
+    /** Settings → Voice Search or one of its lists shows the new values, if it is the screen that shows. */
     private fun refreshPage() {
         val nav = NavigationManager.getInstance()
         val page = (nav.currentState as? ScreenState.Settings)?.subMode
-        if (page == SettingsSubMode.Group(GROUP) || (page as? SettingsSubMode.Page)?.id == MODELS) nav.activeController?.onRefreshUI()
+        if (page == SettingsSubMode.Group(GROUP) || (page as? SettingsSubMode.Page)?.id.let { it == MODELS || it == READINGS }) nav.activeController?.onRefreshUI()
     }
 }

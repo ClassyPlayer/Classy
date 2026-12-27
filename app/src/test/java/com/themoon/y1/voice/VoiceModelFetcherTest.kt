@@ -8,9 +8,11 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.GZIPOutputStream
 
 class VoiceModelFetcherTest {
 
@@ -132,5 +134,23 @@ class VoiceModelFetcherTest {
         File(dir, "one.bin").writeText("old")
         assertThrows(IOException::class.java) { fetcher { throw IOException("no network") }.fetch {} }
         assertEquals("old", File(dir, "one.bin").readText())
+    }
+
+    /** A dictionary comes packed: the size and the checksum are of the packed file. */
+    @Test
+    fun aPackedFileIsUnpacked() {
+        val packed = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(two) } }.toByteArray()
+        fun fetcher(content: ByteArray) = VoiceModelFetcher(
+            listOf(VoiceModel.ModelFile("two.tsv", packed.size.toLong(), UpdateSignature.sha256Hex(packed), "https://example.org/two.tsv.gz", gzip = true)), dir
+        ) { content.inputStream() }
+        val seen = ArrayList<Int>()
+        fetcher(packed).apply { fetch { seen += it }; install() }
+        assertEquals(listOf("two.tsv"), names())
+        assertArrayEquals(two, File(dir, "two.tsv").readBytes())
+        assertEquals(100, seen.last())
+        for (wrong in listOf(packed.copyOf(packed.size - 9), packed + 1, two, packed.copyOf().also { it[4] = 7 })) {
+            assertThrows(VoiceModelFetcher.WrongFileException::class.java) { fetcher(wrong).fetch {} }
+            assertEquals(listOf("two.tsv"), names())
+        }
     }
 }

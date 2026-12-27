@@ -13,8 +13,8 @@ short ones are at the end of this file.
 | libFLAC 1.4.3 | FLAC decoder | BSD-3-Clause | https://github.com/xiph/flac |
 | libopus 1.5.2 | Opus decoder | BSD-3-Clause | https://github.com/xiph/opus |
 | LibVLC 3.3.14 | Video playback | LGPL-2.1 | https://code.videolan.org/videolan/libvlcjni |
-| fliwheel (`libfliwheel_android.so`) | iPod games | GPL-3.0 | https://github.com/JonaszPotoniec/fliwheel/tree/db9064f |
-| armv4t_emu, in fliwheel | iPod games | MIT | https://github.com/JonaszPotoniec/fliwheel/tree/db9064f/vendor/armv4t_emu |
+| litewheel (`liblitewheel_android.so`) | iPod games | GPL-3.0 | https://github.com/JonaszPotoniec/litewheel/tree/20261218 |
+| armv4t_emu, in litewheel | iPod games | MIT | https://github.com/JonaszPotoniec/litewheel/tree/20261218/vendor/armv4t_emu |
 | sherpa-onnx (`libclassy_asr.so`) | Voice Search | Apache-2.0 | https://github.com/k2-fsa/sherpa-onnx |
 | ONNX Runtime 1.28.2, in `libclassy_asr.so` | Voice Search | MIT | https://github.com/microsoft/onnxruntime |
 | kaldi-native-fbank, kaldi-decoder, kaldi-hmm-gmm, kaldifst, OpenFst, simple-sentencepiece, in `libclassy_asr.so` | Voice Search | Apache-2.0 | `cmake/` in sherpa-onnx |
@@ -30,7 +30,7 @@ short ones are at the end of this file.
 | Kotlin, kotlinx.coroutines, AndroidX (Palette, MultiDex) | App | Apache-2.0 | https://github.com/JetBrains/kotlin, https://github.com/Kotlin/kotlinx.coroutines, https://github.com/androidx/androidx |
 
 How the native libraries are built: `docs/exoplayer-extensions.md` (FFmpeg, libFLAC, libopus) and `tools/voice_search/`
-(sherpa-onnx, with the exact commit) in https://github.com/ClassyPlayer/Classy. The Rust libraries in fliwheel are in its
+(sherpa-onnx, with the exact commit) in https://github.com/ClassyPlayer/Classy. The Rust libraries in litewheel are in its
 `Cargo.lock`. ONNX Runtime lists the parts it contains in
 https://github.com/microsoft/onnxruntime/blob/v1.28.2/ThirdPartyNotices.txt.
 

@@ -13,7 +13,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * One game session of the fliwheel core (libfliwheel_android.so, built from fliwheel/android).
+ * One game session of the litewheel core (liblitewheel_android.so, built from litewheel/android).
  *
  * The core runs the game on its own thread from [init] to [destroy]. This class takes the frames
  * ([renderFrame]), gives it the buttons, and plays the sounds the core asks for: .wav files as effects
@@ -355,10 +355,10 @@ class FliwheelBridge {
         private fun ensureLoaded(): Boolean {
             if (isLoaded) return true
             try {
-                System.loadLibrary("fliwheel_android")
+                System.loadLibrary("litewheel_android")
                 isLoaded = true
             } catch (t: Throwable) {
-                lastError = "Could not load libfliwheel_android.so: ${t.message}"
+                lastError = "Could not load liblitewheel_android.so: ${t.message}"
                 log(lastError!!)
             }
             return isLoaded
