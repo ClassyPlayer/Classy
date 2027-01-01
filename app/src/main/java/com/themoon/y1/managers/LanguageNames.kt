@@ -8,6 +8,7 @@ object LanguageNames {
     /** The built-in language files (the name without .json, in lowercase) and the name of each language. */
     private val NAMES = mapOf(
         "english" to "English",
+        "german" to "Deutsch",
         "spanish" to "Español",
         "polish" to "Polski",
         "russian" to "Русский",
