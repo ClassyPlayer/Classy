@@ -52,6 +52,7 @@ import com.themoon.y1.models.AlbumKey
 import com.themoon.y1.navigation.LetterJump
 import com.themoon.y1.navigation.NavigationManager
 import com.themoon.y1.navigation.PadWheel
+import com.themoon.y1.navigation.WheelMode
 import com.themoon.y1.navigation.ScreenState
 import com.themoon.y1.navigation.SettingsSubMode
 import com.themoon.y1.sync.jellyfin.JellyfinSyncProvider
@@ -107,10 +108,12 @@ class SettingsController(
 
     private val rows = SettingRows(prefs, localize) { refresh() }
 
-    // The two kinds of the Wheel Mode row (in the groups below)
-    private val wheelModes by lazy {
+    // The two kinds of the Wheel Mode row (in the groups below); labels are read dynamically so Fine appears as soon
+    // as WheelModules loads the angle module without restarting the app
+    private val wheelModes = SettingRow("Wheel Mode") {
         val labels = PadWheel.modeLabels()
-        rows.cycle("Wheel Mode", Prefs.WHEEL_MODE, labels, { if (it in labels.indices) it else PadWheel.DEFAULT_MODE })
+        val hasAngle = labels.size == PadWheel.MODE_LABELS.size
+        rows.cycle("Wheel Mode", Prefs.WHEEL_MODE, labels, { WheelMode.resolve(it, hasAngle) }).make()
     }
     private val wheelFirmware = rows.action("Wheel Mode", value = { localize("Classic") }, opens = false) {
         Notice.show(activity, localize("For Smooth and Quick, install the new firmware with Innioasis Updater CE (innioasis.app)."))

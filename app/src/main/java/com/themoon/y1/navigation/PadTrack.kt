@@ -320,3 +320,27 @@ class PadSpeed(
         return v
     }
 }
+
+/**
+ * Settings → Click Wheel → Wheel Mode: Classic (0, the wheel's step keys), Smooth (1), Quick (2), or Fine (3, needs
+ * the controller's own angle [WheelProc.ANGLE]). Defaults to Fine when the angle is available, falling back to Smooth
+ * otherwise (Y1, unrooted Y2, unknown kernel, or before the angle module loads).
+ */
+object WheelMode {
+    val LABELS = arrayOf("Classic", "Smooth", "Quick", "Fine")
+    const val FALLBACK = 1
+    const val FINE = 3
+    const val DEFAULT = FINE
+
+    /** The labels shown in Settings for a player with ([hasAngle] = true) or without the controller's angle. */
+    fun labels(hasAngle: Boolean): Array<String> = if (hasAngle) LABELS else LABELS.copyOfRange(0, FINE)
+
+    /** Resolves a stored [com.themoon.y1.Prefs.WHEEL_MODE] value for a player with or without the angle. */
+    fun resolve(stored: Int, hasAngle: Boolean): Int {
+        val count = if (hasAngle) LABELS.size else FINE
+        return if (stored in 0 until count) stored else FALLBACK
+    }
+
+    /** True when the effective mode is Fine (its lists never loop round an end). */
+    fun isFine(stored: Int, hasAngle: Boolean): Boolean = resolve(stored, hasAngle) == FINE
+}
