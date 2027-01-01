@@ -1116,7 +1116,11 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 com.themoon.y1.migrations.Migration003MigrateVideoDirectories.updateSyncLedgerPaths()
                 // Not a migration: a new module version must also arrive with a later app update
                 if (com.themoon.y1.managers.WheelModules.ensure(applicationContext)) {
-                    runOnUiThread { com.themoon.y1.navigation.PadWheel.reopen() }
+                    runOnUiThread {
+                        com.themoon.y1.navigation.PadWheel.reopen()
+                        // An open Click Wheel page still has the Wheel Mode choices from before the install
+                        if (NavigationManager.getInstance().currentState is ScreenState.Settings) getActiveScreenController()?.onRefreshUI()
+                    }
                 }
                 if (count > 0 && mgr.migrationContext?.isMediaRescanRequested == true) {
                     runOnUiThread {

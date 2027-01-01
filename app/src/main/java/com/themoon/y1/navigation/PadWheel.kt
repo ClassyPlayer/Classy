@@ -390,8 +390,14 @@ object PadWheel {
     fun isFine(prefs: android.content.SharedPreferences): Boolean =
         WheelMode.isFine(Prefs.WHEEL_MODE.get(prefs), WheelProc.ANGLE.exists())
 
-    private fun mode(a: MainActivity): Int =
-        WheelMode.resolve(Prefs.WHEEL_MODE.get(a.prefs), WheelProc.ANGLE.exists())
+    /**
+     * The mode of the wheel now. While a poll runs, the angle counts only when that poll reads it: the module can load
+     * under a poll that reads the mask, and Fine needs the angle's positions (until [reopen]).
+     */
+    private fun mode(a: MainActivity): Int {
+        val hasAngle = if (isActive) positionsPerTurn == PadAngle.POSITIONS else WheelProc.ANGLE.exists()
+        return WheelMode.resolve(Prefs.WHEEL_MODE.get(a.prefs), hasAngle)
+    }
 
     private fun isGame(a: MainActivity): Boolean =
         a.getActiveScreenController() is com.themoon.y1.controllers.games.GamePlayerController
