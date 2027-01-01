@@ -1108,6 +1108,13 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
     fun rebuildUniqueAlbumList(libraryChanged: Boolean = false) = rebuildUniqueAlbumListInternal(libraryChanged)
     fun scanVideos() = scanVideosInternal()
 
+    /** New wheel modules are in place (any thread): the wheel's files in /proc can have changed. */
+    private fun onWheelModulesChanged() = runOnUiThread {
+        com.themoon.y1.navigation.PadWheel.reopen()
+        // An open Click Wheel page still has the Wheel Mode choices from before the install
+        if (NavigationManager.getInstance().currentState is ScreenState.Settings) getActiveScreenController()?.onRefreshUI()
+    }
+
     fun runMigrationsAsync(onComplete: (() -> Unit)? = null) {
         Thread({
             try {
@@ -1115,12 +1122,8 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 val count = mgr.applyPendingMigrations()
                 com.themoon.y1.migrations.Migration003MigrateVideoDirectories.updateSyncLedgerPaths()
                 // Not a migration: a new module version must also arrive with a later app update
-                if (com.themoon.y1.managers.WheelModules.ensure(applicationContext)) {
-                    runOnUiThread {
-                        com.themoon.y1.navigation.PadWheel.reopen()
-                        // An open Click Wheel page still has the Wheel Mode choices from before the install
-                        if (NavigationManager.getInstance().currentState is ScreenState.Settings) getActiveScreenController()?.onRefreshUI()
-                    }
+                if (com.themoon.y1.managers.WheelModules.ensure(applicationContext, onChanged = ::onWheelModulesChanged)) {
+                    onWheelModulesChanged()
                 }
                 if (count > 0 && mgr.migrationContext?.isMediaRescanRequested == true) {
                     runOnUiThread {
@@ -1548,6 +1551,7 @@ class MainActivity : Activity(), InputRouter.VolumeAdjuster {
                 Intent.ACTION_SCREEN_ON -> {
                     isScreenSleeping = false
                     com.themoon.y1.navigation.PadWheel.onScreenOn()
+                    com.themoon.y1.managers.WheelModules.onScreenOn(applicationContext, ::onWheelModulesChanged)
                     powerBacklightManager?.resetTimer()
                     updateScreenOffFeedback(true)
                     updateStatusBarClock()
