@@ -13,6 +13,7 @@ class LanguageNamesTest {
     fun builtInLanguagesHaveTheirOwnNames() {
         assertEquals("English", LanguageNames.of(LanguageManager.DEFAULT))
         assertEquals("English", LanguageNames.of("english.json"))
+        assertEquals("Deutsch", LanguageNames.of("german.json"))
         assertEquals("Español", LanguageNames.of("spanish.json"))
         assertEquals("Polski", LanguageNames.of("polish.json"))
         assertEquals("Русский", LanguageNames.of("russian.json"))
